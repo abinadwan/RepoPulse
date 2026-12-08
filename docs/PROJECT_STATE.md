@@ -1,0 +1,18 @@
+# Project state
+
+Checkpoint: P00 foundation candidate; committed revision is resolved from the feature branch. P01 must not start until owner acceptance of P00. Baseline: `509c58525046872117f630cd8e3a5375067bbe29`; remote `main` contained only the MIT license. Local `develop` remains at baseline and `feature/p00-foundation` carries foundation work.
+
+## Observed environment and actions
+
+- DSH desktop package 0.2.2-rc.5, DevOrch 0.2.0, PowerShell 7.6.10, Git for Windows 2.51.0 and GitHub CLI 2.95.0. Exact DevOrch skills loaded for discovery, orchestration, planning, execution, debugging, and verification. Native PowerShell ran in the authorized workspace.
+- GitHub MCP account lookup passed but private branch listing returned 404. GitHub CLI read confirmed private visibility, default main, baseline, MIT classification, and no remote develop. Main was reported unprotected. No remote changes were made.
+- Default Git HTTPS clone failed in Schannel. With verified TLS using OpenSSL, sandboxed Git shell could not create its signal pipe for the credential helper. A one-shot approved retry with the existing GitHub CLI credential helper cloned successfully without disabling TLS verification or persisting a credential setting.
+- P00-01: local repository root and exact baseline verified; both requested branches created. The enclosing home-directory Git repository is outside project scope.
+- Node v26.10.0 executed but did not report an LTS designation; no LTS runtime was verified. Recommend patched Node.js 24 LTS. No installs or system changes.
+- Executable product tests, live collection, browser checks, GitHub Actions and independent code review: NOT RUN. No product code in P00. Review support and live permissions remain future gates.
+
+## Privacy and next action
+
+Keep actual monitored targets, metrics and credentials in a separate private instance. Do not commit inventories of personal targets to reusable source. Git records authorship separately from file content; contributor metadata must be checked before any transfer or publication. Document any privacy implications without copying addresses into project documents.
+
+P00-03 verification is performed against the candidate by checking the diff, original license, links, bounded secret/privacy indicators and checkout identity. Automated pattern checks are not proof that arbitrary secrets cannot exist. After P00 acceptance, run P01 against current official GitHub API documentation. No push, tag, deployment, release or settings change is authorized.
