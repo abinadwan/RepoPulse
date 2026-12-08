@@ -2,9 +2,9 @@
 
 See the [phase gates](docs/DEVELOPMENT_PLAN.md) and [verification matrix](docs/ACCEPTANCE_CRITERIA.md). Statuses reflect completed evidence, not forecast dates.
 
-- P00 — Foundation and baseline verification
-- P01 — Architecture and data contracts
-- P02 — GitHub API client and collector
+- P00 — Foundation and baseline verification: accepted with limitations
+- P01 — Architecture and data contracts: accepted with limitations
+- P02 — GitHub API client and collector: local verification; live collection not run
 - P03 — Persistence, migration, and aggregation
 - P04 — Bilingual dashboard; visual direction requires approval
 - P05 — Scheduled and manual automation

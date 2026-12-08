@@ -25,7 +25,7 @@ test('isolates rename, slug reuse and separate repository IDs',async()=>{
 });
 test('withholds cross-release duplicates in either order',async()=>{
   for(const ids of [[7,8],[8,7]]){
-    const {results:[r]}=await run(async u=>u.pathname.endsWith('/project')?Response.json(meta()):u.pathname.endsWith('/releases')?Response.json(ids.map(rel)):u.pathname.endsWith('/assets')?Response.json([asset(9)]):fallback(u));
+    const {results:[r]}=await run(async u=>u.pathname.endsWith('/project')?Response.json(meta()):u.pathname.endsWith('/releases')?Response.json(ids.map(rel)):u.pathname.endsWith('/assets')?Response.json(u.pathname.includes('/7/') ? [asset(9), {...asset(9),download_count:1}] : [asset(9)]):fallback(u));
     assert.equal(r.operations.releases.outcome,'partial');
     assert.ok(r.operations.releases.value.releases.every(x=>x.assetsState==='partial'&&x.assets.length===0));
   }

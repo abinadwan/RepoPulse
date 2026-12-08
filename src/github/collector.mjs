@@ -45,9 +45,9 @@ export async function collect(configuration, { log = () => {}, now = Date.now, .
               verified(await client.get(slug, 'metadata', undefined, 2), target.pin, slug);
               const assets = normalizeInventory(await client.pages(slug, 'assets', release.id, 2), 'asset');
               verified(await client.get(slug, 'metadata', undefined, 1), target.pin, slug);
-              for (const asset of assets.items) {
-                if (assetsSeen.has(asset.id)) conflicts.add(asset.id);
-                assetsSeen.set(asset.id, release.id);
+              for (const assetId of assets.observed) {
+                if (assetsSeen.has(assetId)) conflicts.add(assetId);
+                assetsSeen.set(assetId, release.id);
               }
               partial ||= assets.partial;
               releases.push({ ...release, assetsState: assets.partial ? 'partial' : 'available', assets: assets.items });

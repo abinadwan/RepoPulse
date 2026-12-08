@@ -38,7 +38,7 @@ export function rankings(op, raw, slug) {
   return { windowDays: 14, items };
 }
 export function normalizeInventory(raw, kind) {
-  const seen = new Map(), bad = new Set(); let partial = false;
+  const seen = new Map(), bad = new Set(), observed = new Set(); let partial = false;
   for (const row of raw) {
     const x = object(row), key = id(x.id);
     let record;
@@ -49,8 +49,9 @@ export function normalizeInventory(raw, kind) {
       check(x.state === 'uploaded' || x.state === 'open');
       record = x.state === 'open' ? null : { id: key, nodeId: label(x.node_id), name: label(x.name), downloads: counter(x.download_count) };
     }
+    if (record) observed.add(key);
     if (seen.has(key)) { partial = true; if (JSON.stringify(seen.get(key)) !== JSON.stringify(record)) bad.add(key); }
     else seen.set(key, record);
   }
-  return { partial, items: [...seen].filter(([key, record]) => record && !bad.has(key)).map(([, record]) => record) };
+  return { partial, observed, items: [...seen].filter(([key, record]) => record && !bad.has(key)).map(([, record]) => record) };
 }
