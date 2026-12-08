@@ -10,7 +10,7 @@ function verified(input, pin, slug) {
 const safe = error => error instanceof ApiError ? { kind: error.kind, httpStatus: error.httpStatus, retryable: error.retryable } : { kind: 'invalid_response', httpStatus: null, retryable: false };
 
 export async function collect(configuration, { log = () => {}, now = Date.now, ...options } = {}) {
-  if (configuration?.schemaVersion !== 1 || !Array.isArray(configuration.repositories) || configuration.repositories.length > 100) throw new ApiError('invalid_response');
+  if (Object.keys(configuration ?? {}).some(key => !['schemaVersion', 'repositories'].includes(key)) || configuration?.schemaVersion !== 1 || !Array.isArray(configuration.repositories) || configuration.repositories.length > 100) throw new ApiError('invalid_response');
   const slugs = new Set(), ids = new Set();
   const targets = configuration.repositories.map(target => {
     if (typeof target?.owner !== 'string' || typeof target.repo !== 'string' || typeof target.enabled !== 'boolean') throw new ApiError('invalid_response');
@@ -24,7 +24,7 @@ export async function collect(configuration, { log = () => {}, now = Date.now, .
   for (const target of targets.filter(t => t.enabled)) {
     const result = { expectedId: target.pin, identity: null, operations: {} };
     let resolved, resolutionError;
-    try { resolved = verified(await client.resolve(target.slug), target.pin); } catch (error) { resolutionError = error; }
+    try { resolved = verified(await client.resolve(target.slug, target.pin), target.pin); } catch (error) { resolutionError = error; }
     const slug = resolved?.identity.slug;
     if (resolved) result.identity = resolved.identity;
     for (const op of series) {
@@ -39,14 +39,16 @@ export async function collect(configuration, { log = () => {}, now = Date.now, .
         else {
           const inventory = normalizeInventory(await client.pages(slug, 'releases'), 'release');
           partial = inventory.partial;
-          const releases = [], assetsSeen = new Set();
+          const releases = [], assetsSeen = new Map(), conflicts = new Set();
           for (const release of inventory.items) {
             try {
-              verified(await client.get(slug, 'metadata'), target.pin, slug);
-              const assets = normalizeInventory(await client.pages(slug, 'assets', release.id), 'asset');
-              verified(await client.get(slug, 'metadata'), target.pin, slug);
-              if (assets.items.some(asset => assetsSeen.has(asset.id))) throw new ApiError('incomplete');
-              for (const asset of assets.items) assetsSeen.add(asset.id);
+              verified(await client.get(slug, 'metadata', undefined, 2), target.pin, slug);
+              const assets = normalizeInventory(await client.pages(slug, 'assets', release.id, 2), 'asset');
+              verified(await client.get(slug, 'metadata', undefined, 1), target.pin, slug);
+              for (const asset of assets.items) {
+                if (assetsSeen.has(asset.id)) conflicts.add(asset.id);
+                assetsSeen.set(asset.id, release.id);
+              }
               partial ||= assets.partial;
               releases.push({ ...release, assetsState: assets.partial ? 'partial' : 'available', assets: assets.items });
             } catch (error) {
@@ -54,6 +56,12 @@ export async function collect(configuration, { log = () => {}, now = Date.now, .
               partial = true;
               releases.push({ ...release, assetsState: 'unavailable', assets: null, error: safe(error) });
             }
+          }
+          for (const release of releases) {
+            if (!release.assets?.some(asset => conflicts.has(asset.id))) continue;
+            release.assets = release.assets.filter(asset => !conflicts.has(asset.id));
+            release.assetsState = 'partial';
+            partial = true;
           }
           value = { releases };
         }

@@ -37,7 +37,7 @@ async function json(response) {
   let text = '', bytes = 0, complete = false;
   try {
     while (true) {
-      const { value, done } = await reader.read();
+      const { value, done } = await reader.read().catch(() => { throw new ApiError('transient', null, true); });
       if (done) { complete = true; break; }
       bytes += value.byteLength;
       if (bytes > limits.bytes) throw new ApiError('invalid_response');
@@ -51,8 +51,27 @@ async function json(response) {
       if (item !== null && typeof item === 'object') for (const child of Object.values(item)) stack.push([child, depth + 1]);
     }
     return value;
-  } catch { throw new ApiError('invalid_response'); }
+  } catch (error) { throw error instanceof ApiError ? error : new ApiError('invalid_response'); }
   finally { if (!complete) void reader.cancel().catch(() => {}); }
+}
+function nextLink(header) {
+  if (!header) return null;
+  const entry = /\s*<([^<>]+)>((?:\s*;\s*[\w-]+(?:\s*=\s*(?:"(?:[^"\\]|\\.)*"|[^\s,;]+))?)*)\s*(,|$)/gy;
+  const parameter = /;\s*([\w-]+)(?:\s*=\s*(?:"((?:[^"\\]|\\.)*)"|([^\s,;]+)))?/g;
+  let offset = 0, next = null;
+  while (offset < header.length) {
+    entry.lastIndex = offset;
+    const match = entry.exec(header);
+    if (!match) throw new ApiError('invalid_response');
+    offset = entry.lastIndex;
+    const relations = [...match[2].matchAll(parameter)].filter(p => p[1].toLowerCase() === 'rel');
+    if (relations.length > 1) throw new ApiError('invalid_response');
+    if (relations.some(p => (p[2] ?? p[3] ?? '').toLowerCase().split(/\s+/).includes('next'))) {
+      if (next !== null) throw new ApiError('invalid_response');
+      next = match[1];
+    }
+  }
+  return next;
 }
 function retryDelay(headers, now) {
   const retry = headers.get('retry-after');
@@ -64,12 +83,12 @@ function retryDelay(headers, now) {
   if (headers.get('x-ratelimit-remaining') === '0' && /^\d+$/.test(reset ?? '')) return Math.max(0, Number(reset) * 1000 - now);
   return null;
 }
-export function createClient({ transport = fetch, auth = environmentAuth, now = Date.now, sleep = ms => new Promise(resolve => setTimeout(resolve, ms)), random = Math.random } = {}) {
+export function createClient({ transport = fetch, auth = environmentAuth, now = Date.now, sleep = ms => new Promise(resolve => setTimeout(resolve, ms)), random = Math.random, schedule = setTimeout, unschedule = clearTimeout } = {}) {
   const end = now() + limits.duration;
   let requests = 0, blockedUntil = 0;
-  async function request(url, acceptRedirect) {
+  async function request(url, acceptRedirect, reserve = 0) {
     for (let i = 0; i < limits.attempts; i++) {
-      if (now() >= end || requests >= limits.requests) throw new ApiError('incomplete');
+      if (now() >= end || requests >= limits.requests - reserve) throw new ApiError('incomplete');
       if (now() < blockedUntil) throw new ApiError('throttled', null, true);
       let token;
       try { token = auth(); } catch { throw new ApiError('authentication'); }
@@ -77,7 +96,7 @@ export function createClient({ transport = fetch, auth = environmentAuth, now = 
       const control = new AbortController();
       let timer, error, delay, response;
       try {
-        const timeout = new Promise((_, reject) => { timer = setTimeout(() => { reject(new ApiError('transient', null, true)); control.abort(); }, Math.min(limits.timeout, end - now())); });
+        const timeout = new Promise((_, reject) => { timer = schedule(() => { reject(new ApiError('transient', null, true)); control.abort(); }, Math.min(limits.timeout, end - now())); });
         const perform = async () => {
           requests++;
           response = await transport(url, { method: 'GET', redirect: 'manual', signal: control.signal, headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2026-03-10' } });
@@ -104,7 +123,7 @@ export function createClient({ transport = fetch, auth = environmentAuth, now = 
         };
         return await Promise.race([timeout, perform()]);
       } catch (cause) { error = cause instanceof ApiError ? cause : new ApiError('transient', null, true); }
-      finally { clearTimeout(timer); if (response?.body && !response.bodyUsed) void response.body.cancel().catch(() => {}); }
+      finally { unschedule(timer); if (response?.body && !response.bodyUsed) void response.body.cancel().catch(() => {}); }
       if (!error.retryable) throw error;
       const wait = delay ?? (error.kind === 'throttled' ? 60000 : 250 * 2 ** i + Math.floor(random() * 250));
       if (error.kind === 'throttled') blockedUntil = Math.max(blockedUntil, now() + wait);
@@ -113,11 +132,11 @@ export function createClient({ transport = fetch, auth = environmentAuth, now = 
       if (error.kind === 'throttled' && now() < blockedUntil) throw error;
     }
   }
-  async function get(slug, operation, id) {
+  async function get(slug, operation, id, reserve = 0) {
     const route = endpoint(slug, operation, id);
-    return (await request(new URL(origin + route.path + route.query), false)).value;
+    return (await request(new URL(origin + route.path + route.query), false, reserve)).value;
   }
-  async function resolve(slug) {
+  async function resolve(slug, pin) {
     const route = endpoint(slug, 'metadata');
     const first = new URL(origin + route.path);
     const result = await request(first, true);
@@ -125,10 +144,10 @@ export function createClient({ transport = fetch, auth = environmentAuth, now = 
     let target;
     try { target = new URL(result.redirect, first); } catch { throw new ApiError('invalid_response'); }
     if (target.origin !== origin || target.username || target.password || target.search || target.hash || !/^\/(?:repositories\/[1-9]\d{0,15}|repos\/[a-z0-9-]+\/[a-z0-9_.-]+)$/i.test(target.pathname)) throw new ApiError('invalid_response');
-    if (target.pathname.startsWith('/repos/')) repositorySlug(target.pathname.slice(6));
+    if (typeof pin !== 'string' || target.pathname !== `/repositories/${pin}`) throw new ApiError('identity_mismatch');
     return (await request(target, false)).value;
   }
-  async function pages(slug, operation, id) {
+  async function pages(slug, operation, id, reserve = 0) {
     const route = endpoint(slug, operation, id);
     if (!route.paged) throw new ApiError('invalid_response');
     let url = pageUrl(origin + route.path + route.query, route);
@@ -136,12 +155,11 @@ export function createClient({ transport = fetch, auth = environmentAuth, now = 
     while (url) {
       if (seen.has(url.href) || seen.size >= limits.pages) throw new ApiError('incomplete');
       seen.add(url.href);
-      const { value, link } = await request(url, false);
+      const { value, link } = await request(url, false, reserve);
       if (!Array.isArray(value) || value.length > 100) throw new ApiError('invalid_response');
       items.push(...value);
-      const next = [...(link ?? '').matchAll(/<([^>]+)>\s*;\s*rel="next"/g)];
-      if (next.length > 1 || (!next.length && /rel\s*=\s*"?next/i.test(link ?? ''))) throw new ApiError('invalid_response');
-      url = next.length ? pageUrl(next[0][1], route, url) : null;
+      const next = nextLink(link);
+      url = next ? pageUrl(next, route, url) : null;
     }
     return items;
   }
