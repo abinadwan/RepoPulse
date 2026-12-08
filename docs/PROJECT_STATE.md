@@ -15,6 +15,10 @@ Checkpoint: P00 ACCEPTED WITH LIMITATIONS by the owner at `ce60391865c85455753ee
 
 The owner superseded the Node 26-only requirement and halted the download. Runtime suitability PASS: DSH workspace-dependencies tool resolves the installed bundled Node executable (`dsh-primary-runtime/dependencies/node/bin/node.exe`); direct invocation reported v24.21.0 Krypton, win32 x64, matching executable path and project working directory. Native `node:test` and native Fetch passed a local synthetic smoke test. This is not independent binary provenance attestation. Node 26 LTS and live GitHub collection are NOT RUN. The standard test runner spawn is denied in this sandbox; `--test-isolation=none` uses the native runner without spawning. Initial transport tests failed before implementation and then passed (3/3). Eleven synthetic private paths were ignored and seven intended public paths remained visible.
 
+## P02 local candidate evidence
+
+Code candidate `e34a75076cc0dcb15152076ce4dab358a4fb130b`: 25 synthetic tests passed (Node v24.21.0, `node --test --test-isolation=none`). Independent static review and targeted re-reviews covered redirect pinning, conflicting asset ownership, interrupted response streams, Link parsing, request-cap recovery and bare HTTP 429 handling; the final targeted review confirmed resolution of the last reported conflict. The checkpoint after that candidate changes documentation only. Live verification and Node 26 execution remain NOT RUN. Do not integrate or start P03 before owner acceptance. P03 will implement atomic replacement, writer protection, interruption/recovery, idempotence, asset discontinuities, growth limits, migration and UTC aggregation; verify filesystem behavior on Windows and Linux.
+
 ## Privacy and next action
 
 Keep actual monitored targets, metrics and credentials in a separate private instance. Do not commit inventories of personal targets to reusable source. Git records authorship separately from file content; contributor metadata must be checked before any transfer or publication. Document any privacy implications without copying addresses into project documents.
