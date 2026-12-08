@@ -17,7 +17,7 @@ DEC-01 through DEC-12 were accepted for foundation planning. New material decisi
 | DEC-11 | Protect main and develop before public release | Protection must be verified; this ADR does not authorize changing remote settings. |
 | DEC-12 | DevOrch lifecycle | Use evidence-based phase gates, recovery checkpoints, and independent review where required. |
 
-## P01 proposals — awaiting owner approval
+## P01 decisions — accepted with limitations at `738537bb5d5b04b1f44e9cc28e7e15a539f75dfa`
 
 - ADR-01: A single private JSON dataset with one writer and a validated recovery copy rather than per-repository shards. This minimizes v1 operational complexity and supports a whole-dataset replace; large datasets and cross-platform crash behavior are risks that must be tested.
 - ADR-02: Local import for private dashboards; packaged synthetic-only public demo rather than relying on Pages visibility or running an authentication service. This trades automatic dashboard refresh for a clear credential and privacy boundary.
