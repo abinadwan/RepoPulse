@@ -1,0 +1,41 @@
+# JSON v1 contract (proposed)
+
+Configuration is private, `{schemaVersion:1,repositories:[{owner,repo,expectedId,enabled}]}`. Require distinct case-insensitive slugs and distinct pinned IDs. Enrollment resolves the ID using metadata and shows it to the operator before collection; no slug-only enrollment or automatic pin change. `expectedId` is the canonical decimal string form of GitHub's positive integer repository ID. Reject unsafe numeric IDs rather than rounding. The collector never reads credentials from JSON. Reject unknown schema versions and unsupported configuration keys.
+
+History is a single private JSON document `{schemaVersion:1,datasetKind,repositories}` with `datasetKind` either `private` or `synthetic`. Repositories are keyed by stable repository ID; each stores `identity:{id,nodeId,slug,private,lastSeenAt}`, named `series` below, and operation health records. `nodeId` is opaque; the numeric ID is canonical and the node ID is corroborating metadata. Repository names and release tags are display labels, not keys. All timestamps are canonical UTC ISO strings and date keys are real Gregorian dates. Counters are nonnegative safe integers.
+
+| Series | Key inside repository | Value when available |
+| --- | --- | --- |
+| views / clones | UTC date | `{count,uniques}`; source timestamp starts at midnight UTC |
+| metrics | observation UTC date | `{stars,forks,subscribers}` |
+| releases | observation UTC date | `{releases:[{id,nodeId,tag,name,prerelease,publishedAt,assets:[{id,nodeId,name,downloads}]}]}` |
+| referrers | observation UTC date | `{windowDays:14,items:[{label,count,uniques}]}` |
+| paths | observation UTC date | `{windowDays:14,items:[{path,count,uniques}]}` |
+
+Records use `{observedAt,state,value}`; `state` is `available`, `partial`, or `unavailable`. `available` includes an explicit zero or an empty authoritative list. `partial` has only validated evidence; unavailable has `null` value. Missing is absence of a dated record, never zero. A traffic row for the current UTC day is partial. An omitted traffic date does not reclassify existing evidence. Health is separate: one latest `{attemptedAt,lastSuccessAt,outcome,error}` per operation, with last success nullable and advanced only on valid complete results. Error is `null` or `{kind,httpStatus,retryable}`, with `authentication`, `forbidden`, `inaccessible`, `throttled`, `transient`, `invalid_response`, `identity_mismatch`, or `incomplete` and no upstream message. Freshness derives from each operation's success and from data date coverage, not file modification time.
+
+```mermaid
+erDiagram
+  DATASET ||--o{ REPOSITORY : stores
+  REPOSITORY ||--o{ DATED_RECORD : owns
+  REPOSITORY ||--o{ OPERATION_HEALTH : tracks
+  DATED_RECORD ||--o{ RELEASE : describes
+  RELEASE ||--o{ ASSET : contains
+```
+
+Upsert by repository, series and date. Prefer newer complete observations, never replace complete data with partial/unavailable, and make an identical replay a no-op. Reject conflicting same-timestamp values. No record for a failed operation overwrites good data. Accept confirmed rename only after stable ID match, halt automatic attribution on slug reuse, and require explicit replacement configuration. Preserve missing repositories and historical entities; complete visible release inventories may mark previously visible IDs as absent from that observation, but not prove deletion. Detect drops per stable asset ID using the previously accepted observation, including within the same day. Store durable `assetDiscontinuities` per asset ID as sorted unique UTC observation timestamps, independent of daily upserts; late or replayed input cannot erase them. Do not assume an unobserved asset was deleted or reset its baseline. Recreated assets get new IDs. Current-day data is revisitable within the traffic window.
+
+Synthetic shape examples (one series, not a full dataset):
+
+```json
+{
+  "2026-01-01": {"observedAt":"2026-01-03T01:00:00Z","state":"available","value":{"count":0,"uniques":0}},
+  "2026-01-02": {"observedAt":"2026-01-03T01:00:00Z","state":"available","value":{"count":5,"uniques":3}},
+  "2026-01-03": {"observedAt":"2026-01-03T01:00:00Z","state":"partial","value":{"count":2,"uniques":1}},
+  "2026-01-04": {"observedAt":"2026-01-04T01:00:00Z","state":"unavailable","value":null}
+}
+```
+
+January 5 is missing, not zero. Exact replay keeps these four keys, and a newer complete January 3 observation replaces its partial value rather than adding to it.
+
+Migration is an explicit local operation: validate v1 on read, reject future versions without modifying them, and require future migrations to preserve IDs, counts, gaps and timestamps. Validate converted output before replace, with a retained validated prior copy. No migration beyond v1 is defined in P01.

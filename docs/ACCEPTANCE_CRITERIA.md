@@ -15,3 +15,14 @@ Results must identify the candidate, platform, effective runtime, checks run and
 | P08 | Credential-free demo and authorized private installation/upgrade rehearsals follow documentation successfully; destructive recovery is not required to upgrade. |
 | P09 | Every mandatory criterion has recorded current evidence. Package inventory excludes private data, SHA-256 is reproducible for the candidate artifact, and release notes identify limitations. |
 | P10 | Verify both protections, explicit owner authorization, approved source/target revisions, intended visibility and template settings before authorized publication. Verify the published tag, artifacts and demo afterward. |
+
+## Component traceability
+
+| Component | Requirements | Required observable checks |
+| --- | --- | --- |
+| API client and authentication | FR-01, FR-02, FR-05 | All seven endpoint contracts covered; off-origin redirects blocked; pagination loops terminate; no write methods or leaked response tokens; permission errors stay distinct from throttling. |
+| Collector | FR-01–FR-03 | Two synthetic repository identities stay isolated; one endpoint failure preserves previous good rows and reports partial status; changed slug cannot merge a different ID. |
+| Validation and history | FR-03, FR-07 | Verify zero, missing, partial, unavailable, unknown version and integer overflow fixtures. Replay yields no duplicate date keys; interrupted replace retains valid history; two writers cannot silently overwrite. |
+| Analytics | FR-03, FR-04 | Two daily unique values 2 and 3 yield labeled sum 5, not period uniques; two overlapping rankings show one snapshot; cumulative asset decreases produce no download delta. |
+| Dashboard and template | FR-04, FR-06, FR-07 | Demo boots without credentials or CDN; private import makes no outbound analytics request; both locales, directions, layouts and exports pass; public package contains only synthetic fixture data. |
+| Automation and recovery | FR-03, FR-05, FR-07 | Observe manual and scheduled runs; validate concurrency and non-fast-forward rejection; rollback drill recovers validated bytes; redacted output reports partial failures. |

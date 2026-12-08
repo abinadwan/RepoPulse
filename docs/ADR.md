@@ -17,4 +17,9 @@ DEC-01 through DEC-12 were accepted for foundation planning. New material decisi
 | DEC-11 | Protect main and develop before public release | Protection must be verified; this ADR does not authorize changing remote settings. |
 | DEC-12 | DevOrch lifecycle | Use evidence-based phase gates, recovery checkpoints, and independent review where required. |
 
-Baseline toolchain recommendation: Node.js 24 LTS, latest supported patched 24.x release available at provisioning time. Confirm against the official Node.js release schedule and actual `process.release.lts` before using it as verification evidence. No installation or system changes are included in P00.
+## P01 proposals — awaiting owner approval
+
+- ADR-01: A single private JSON dataset with one writer and a validated recovery copy rather than per-repository shards. This minimizes v1 operational complexity and supports a whole-dataset replace; large datasets and cross-platform crash behavior are risks that must be tested.
+- ADR-02: Local import for private dashboards; packaged synthetic-only public demo rather than relying on Pages visibility or running an authentication service. This trades automatic dashboard refresh for a clear credential and privacy boundary.
+- ADR-03: Selected-repository read-only credentials separate from the private persistence token. Enable only the metrics the credential can read; no fallback to broad tokens. A token without traffic permission cannot satisfy the traffic acceptance criterion.
+- ADR-04: The [official Node.js Release schedule](https://raw.githubusercontent.com/nodejs/Release/main/schedule.json) places Node 26 Lithium in LTS from 2026-10-28, the newest LTS series as of 2026-12-09. The [official distribution index](https://nodejs.org/dist/index.json) lists v26.14.0 as the latest Lithium release on that date. Prefer a current patched 26.x LTS build for implementation verification, superseding the preliminary 24.x recommendation if accepted. Local v26.10.0 does not report LTS; verify `process.release.lts` on the actual selected build. No installation is authorized.
