@@ -1,0 +1,14 @@
+/.toolchain/
+node_modules/
+.env
+.env.*
+!.env.example
+/config/repositories.json
+/config/private/
+/data/private/
+/imports/private/
+/logs/
+/tmp/
+/test-results/
+/coverage/
+/recovery/
