@@ -10,15 +10,15 @@ function verified(input, pin, slug) {
 const safe = error => error instanceof ApiError ? { kind: error.kind, httpStatus: error.httpStatus, retryable: error.retryable } : { kind: 'invalid_response', httpStatus: null, retryable: false };
 
 export async function collect(configuration, { log = () => {}, now = Date.now, ...options } = {}) {
-  if (Object.keys(configuration ?? {}).some(key => !['schemaVersion', 'repositories'].includes(key)) || configuration?.schemaVersion !== 1 || !Array.isArray(configuration.repositories) || configuration.repositories.length > 100) throw new ApiError('invalid_response');
-  const slugs = new Set(), ids = new Set();
-  const targets = configuration.repositories.map(target => {
-    if (typeof target?.owner !== 'string' || typeof target.repo !== 'string' || typeof target.enabled !== 'boolean') throw new ApiError('invalid_response');
+  if (!configuration || typeof configuration !== 'object' || Array.isArray(configuration) || Object.keys(configuration).some(key => !['schemaVersion', 'repositories'].includes(key)) || configuration.schemaVersion !== 1 || !Array.isArray(configuration.repositories) || configuration.repositories.length > 100) throw new ApiError('invalid_response');
+  const slugs = new Set(), ids = new Set(), targets = [];
+  for (const target of configuration.repositories) {
+    if (!target || typeof target !== 'object' || Array.isArray(target) || Object.keys(target).some(key => !['owner', 'repo', 'expectedId', 'enabled'].includes(key)) || typeof target.owner !== 'string' || typeof target.repo !== 'string' || typeof target.enabled !== 'boolean') throw new ApiError('invalid_response');
     const slug = repositorySlug(`${target.owner}/${target.repo}`), pin = target.expectedId;
     if (typeof pin !== 'string' || !/^[1-9]\d{0,15}$/.test(pin) || !Number.isSafeInteger(Number(pin)) || slugs.has(slug) || ids.has(pin)) throw new ApiError('invalid_response');
     slugs.add(slug); ids.add(pin);
-    return { slug, pin, enabled: target.enabled };
-  });
+    targets.push({ slug, pin, enabled: target.enabled });
+  }
   const client = createClient({ ...options, now });
   const results = [];
   for (const target of targets.filter(t => t.enabled)) {
@@ -34,20 +34,25 @@ export async function collect(configuration, { log = () => {}, now = Date.now, .
         const before = verified(await client.get(slug, 'metadata'), target.pin, slug);
         let value, partial = false;
         if (op === 'metadata') value = before.metrics;
-        else if (op === 'views' || op === 'clones') value = traffic(op, await client.get(slug, op), attemptedAt.slice(0, 10));
-        else if (op === 'referrers' || op === 'paths') value = rankings(op, await client.get(slug, op), slug);
+        else if (op === 'views' || op === 'clones') {
+          const response = await client.get(slug, op);
+          value = traffic(op, response, new Date(now()).toISOString().slice(0, 10));
+        } else if (op === 'referrers' || op === 'paths') value = rankings(op, await client.get(slug, op), slug);
         else {
           const inventory = normalizeInventory(await client.pages(slug, 'releases'), 'release');
           partial = inventory.partial;
-          const releases = [], assetsSeen = new Map(), conflicts = new Set();
+          const releases = [], assetsSeen = new Map(), conflicts = new Set(), conflictedReleases = new Set();
           for (const release of inventory.items) {
             try {
               verified(await client.get(slug, 'metadata', undefined, 2), target.pin, slug);
               const assets = normalizeInventory(await client.pages(slug, 'assets', release.id, 2), 'asset');
               verified(await client.get(slug, 'metadata', undefined, 1), target.pin, slug);
               for (const assetId of assets.observed) {
-                if (assetsSeen.has(assetId)) conflicts.add(assetId);
-                assetsSeen.set(assetId, release.id);
+                if (assetsSeen.has(assetId)) {
+                  conflicts.add(assetId);
+                  conflictedReleases.add(assetsSeen.get(assetId));
+                  conflictedReleases.add(release.id);
+                } else assetsSeen.set(assetId, release.id);
               }
               partial ||= assets.partial;
               releases.push({ ...release, assetsState: assets.partial ? 'partial' : 'available', assets: assets.items });
@@ -58,7 +63,7 @@ export async function collect(configuration, { log = () => {}, now = Date.now, .
             }
           }
           for (const release of releases) {
-            if (!release.assets?.some(asset => conflicts.has(asset.id))) continue;
+            if (!conflictedReleases.has(release.id)) continue;
             release.assets = release.assets.filter(asset => !conflicts.has(asset.id));
             release.assetsState = 'partial';
             partial = true;

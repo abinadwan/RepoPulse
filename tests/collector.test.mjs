@@ -30,6 +30,48 @@ test('normalizes all seven GitHub endpoints', async () => {
   assert.equal(o.releases.value.releases[0].prerelease, true);
   assert.doesNotMatch(JSON.stringify(result), /not-to-be-copied|discarded/);
 });
+test('marks traffic received after UTC midnight as current-day partial', async () => {
+  let current = Date.parse('2026-01-02T23:59:59Z');
+  const { results: [result] } = await collect(config, {
+    ...options(path => {
+      if (!path.endsWith('/views')) return fixture(path);
+      current = Date.parse('2026-01-03T00:00:01Z');
+      return Response.json({ count: 2, uniques: 1, views: [{ timestamp: '2026-01-03T00:00:00Z', count: 2, uniques: 1 }] });
+    }),
+    now: () => current,
+  });
+  assert.equal(result.operations.views.attemptedAt, '2026-01-02T23:59:59.000Z');
+  assert.deepEqual(result.operations.views.value, [{ date: '2026-01-03', state: 'partial', value: { count: 2, uniques: 1 } }]);
+});
+
+test('rejects invalid or duplicate traffic rows without suppressing other metrics', async () => {
+  const day = { timestamp: '2026-01-02T00:00:00Z', count: 2, uniques: 1 };
+  for (const views of [[day, day], [{ ...day, count: Number.MAX_SAFE_INTEGER + 1 }], [{ ...day, timestamp: '2026-02-30T00:00:00Z' }]]) {
+    const { results: [result] } = await collect(config, options(path => path.endsWith('/views')
+      ? Response.json({ count: 2, uniques: 1, views })
+      : fixture(path)));
+    assert.equal(result.operations.views.outcome, 'unavailable');
+    assert.equal(result.operations.views.value, null);
+    assert.equal(result.operations.views.error.kind, 'invalid_response');
+    assert.equal(result.operations.clones.outcome, 'available');
+    assert.equal(result.operations.releases.outcome, 'available');
+  }
+});
+
+test('redacts upstream response text, authorization and private target from log events', async () => {
+  const logs = [];
+  const { results: [result] } = await collect(config, {
+    ...options(path => path.endsWith('/views')
+      ? Response.json({ message: 'synthetic-response-detail', token: 'synthetic' }, { status: 403 })
+      : fixture(path)),
+    log: event => logs.push(event),
+  });
+  assert.deepEqual(result.operations.views.error, { kind: 'forbidden', httpStatus: 403, retryable: false });
+  assert.deepEqual(logs.filter(event => event.operation === 'views'), [{ operation: 'views', outcome: 'unavailable', kind: 'forbidden' }]);
+  assert.doesNotMatch(JSON.stringify(logs), /synthetic|example\/project|Bearer/);
+  assert.doesNotMatch(JSON.stringify(result.operations.views), /synthetic|Bearer/);
+});
+
 test('failed final identity check discards staged views', async () => {
   let bad = false;
   const { results: [result] } = await collect(config, options(path => {

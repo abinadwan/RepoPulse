@@ -49,7 +49,7 @@ export function normalizeInventory(raw, kind) {
       check(x.state === 'uploaded' || x.state === 'open');
       record = x.state === 'open' ? null : { id: key, nodeId: label(x.node_id), name: label(x.name), downloads: counter(x.download_count) };
     }
-    if (record) observed.add(key);
+    if (kind === 'asset') observed.add(key);
     if (seen.has(key)) { partial = true; if (JSON.stringify(seen.get(key)) !== JSON.stringify(record)) bad.add(key); }
     else seen.set(key, record);
   }

@@ -14,6 +14,51 @@ for (const [status, headers, body, delay] of [[429, {'retry-after':'2'}, '', 200
   await client.get(slug,'metadata');
   assert.equal(calls,2);
 });
+test('defers primary throttling when reset is later than Retry-After', async () => {
+  let calls = 0;
+  const client = make(async () => {
+    calls++;
+    return new Response(null, { status: 403, headers: { 'retry-after': '2', 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': '90' } });
+  }, { now: () => 0, sleep: async () => assert.fail('must not retry before reset') });
+  await assert.rejects(client.get(slug, 'metadata'), { kind: 'throttled', httpStatus: 403 });
+  await assert.rejects(client.get(slug, 'views'), { kind: 'throttled' });
+  assert.equal(calls, 1);
+});
+
+test('uses the conservative fallback when an exhausted quota reset is stale', async () => {
+  let calls = 0, time = 3000;
+  const client = make(async () => ++calls === 1
+    ? new Response(null, { status: 403, headers: { 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': '2' } })
+    : Response.json({}), {
+    now: () => time,
+    sleep: async ms => { assert.equal(ms, 60000); time += ms; },
+  });
+  await client.get(slug, 'metadata');
+  assert.equal(calls, 2);
+});
+
+test('recognizes a primary rate-limit error without timing headers', async () => {
+  let calls = 0, time = 0;
+  const client = make(async () => ++calls === 1
+    ? Response.json({ message: 'API rate limit exceeded for synthetic actor.' }, { status: 403 })
+    : Response.json({ id: 42 }), {
+    now: () => time,
+    sleep: async ms => { assert.equal(ms, 60000); time += ms; },
+  });
+  assert.deepEqual(await client.get(slug, 'metadata'), { id: 42 });
+  assert.equal(calls, 2);
+});
+
+test('bare HTTP 429 waits for the conservative fallback before retrying', async () => {
+  let time = 0, calls = 0;
+  const client = make(async () => ++calls === 1 ? new Response(null, { status: 429 }) : Response.json({}), {
+    now: () => time,
+    sleep: async ms => { assert.equal(ms, 60000); time += ms; },
+  });
+  await client.get(slug, 'metadata');
+  assert.equal(calls, 2);
+});
+
 for (const [label, makeResponse] of [['malformed',()=>new Response('{')],['oversized',()=>new Response('x'.repeat(limits.bytes+1))],['depth',()=>new Response('['.repeat(limits.depth+2)+'0'+']'.repeat(limits.depth+2))],['array',()=>Response.json(Array(limits.array+1).fill(0))]]) test(`rejects ${label} payload`, async () => {
   await assert.rejects(make(async()=>makeResponse()).get(slug,'metadata'),{kind:'invalid_response'});
 });
@@ -70,6 +115,15 @@ test('parses multi-token Link relations and retries interrupted bodies', async (
   assert.deepEqual(await client.pages(slug,'releases'),[1,2]);
   assert.equal(calls,3);
 });
+test('retries an interrupted 403 body before classifying its permissions', async () => {
+  let calls = 0;
+  const client = make(async () => ++calls === 1
+    ? new Response(new ReadableStream({ start(controller) { controller.error(new Error('synthetic interruption')); } }), { status: 403 })
+    : new Response(null, { status: 403 }), { sleep: async () => {} });
+  await assert.rejects(client.get(slug, 'metadata'), { kind: 'forbidden', httpStatus: 403, retryable: false });
+  assert.equal(calls, 2);
+});
+
 test('retries a transport rejection without exposing its error', async () => {
   let calls=0;
   const client=make(async()=>{calls++;throw new Error('private-response');},{sleep:async()=>{}});

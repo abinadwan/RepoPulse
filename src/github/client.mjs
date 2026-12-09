@@ -75,13 +75,21 @@ function nextLink(header) {
 }
 function retryDelay(headers, now) {
   const retry = headers.get('retry-after');
-  if (retry !== null) {
-    const ms = /^\d+$/.test(retry) ? Number(retry) * 1000 : Date.parse(retry) - now;
-    if (Number.isFinite(ms)) return Math.max(0, ms);
-  }
+  const retryMs = retry === null ? NaN : /^\d+$/.test(retry) ? Number(retry) * 1000 : Date.parse(retry) - now;
   const reset = headers.get('x-ratelimit-reset');
-  if (headers.get('x-ratelimit-remaining') === '0' && /^\d+$/.test(reset ?? '')) return Math.max(0, Number(reset) * 1000 - now);
-  return null;
+  const resetMs = headers.get('x-ratelimit-remaining') === '0' && /^\d+$/.test(reset ?? '') ? Number(reset) * 1000 - now : NaN;
+  const hints = [retryMs, resetMs].filter(ms => ms > 0);
+  if (hints.length) return Math.max(...hints);
+  return retry === '0' && headers.get('x-ratelimit-remaining') !== '0' ? 0 : null;
+}
+function redirectsRepository(url, location) {
+  if (!location) return false;
+  let target;
+  try { target = new URL(location, url); } catch { return false; }
+  if (target.origin !== origin || target.username || target.password) return false;
+  const slug = path => /^\/repos\/([^/]+\/[^/]+)(?:\/|$)/i.exec(path)?.[1]?.toLowerCase();
+  const from = slug(url.pathname), to = slug(target.pathname);
+  return Boolean(from && ((to && to !== from) || /^\/repositories\/[1-9]\d*(?:\/|$)/.test(target.pathname)));
 }
 export function createClient({ transport = fetch, auth = environmentAuth, now = Date.now, sleep = ms => new Promise(resolve => setTimeout(resolve, ms)), random = Math.random, schedule = setTimeout, unschedule = clearTimeout } = {}) {
   const end = now() + limits.duration;
@@ -104,7 +112,7 @@ export function createClient({ transport = fetch, auth = environmentAuth, now = 
           if (status >= 300 && status < 400) {
             const location = response.headers.get('location');
             if (acceptRedirect && location) return { redirect: location };
-            throw new ApiError('invalid_response', status);
+            throw new ApiError(redirectsRepository(url, location) ? 'identity_mismatch' : 'invalid_response', status);
           }
           if (status === 200) {
             const value = await json(response);
@@ -113,11 +121,17 @@ export function createClient({ transport = fetch, auth = environmentAuth, now = 
           if (status === 401) throw new ApiError('authentication', status);
           if (status === 404) throw new ApiError('inaccessible', status);
           delay = retryDelay(response.headers, now());
-          let secondary = false;
+          let indicatedThrottle = false;
           if (status === 403 && delay === null && response.headers.get('x-ratelimit-remaining') !== '0') {
-            try { const body = await json(response); secondary = typeof body?.message === 'string' && /secondary rate limit|abuse detection/i.test(body.message); } catch { /* Never expose error bodies. */ }
+            try {
+              const body = await json(response);
+              indicatedThrottle = typeof body?.message === 'string' && /\b(?:secondary rate limit|API rate limit exceeded|abuse detection)\b/i.test(body.message);
+            } catch (error) {
+              if (error instanceof ApiError && error.retryable) throw error;
+              // An unreadable error payload supplies no evidence of throttling.
+            }
           }
-          if (status === 429 || (status === 403 && (delay !== null || secondary || response.headers.get('x-ratelimit-remaining') === '0'))) throw new ApiError('throttled', status, true);
+          if (status === 429 || (status === 403 && (delay !== null || indicatedThrottle || response.headers.get('x-ratelimit-remaining') === '0'))) throw new ApiError('throttled', status, true);
           if (status >= 500) throw new ApiError('transient', status, true);
           throw new ApiError(status === 403 ? 'forbidden' : 'invalid_response', status);
         };
