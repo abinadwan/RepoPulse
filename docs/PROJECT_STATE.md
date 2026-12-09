@@ -19,6 +19,29 @@ The owner superseded the Node 26-only requirement and halted the download. Runti
 
 Code candidate `e34a75076cc0dcb15152076ce4dab358a4fb130b`: 25 synthetic tests passed (Node v24.21.0, `node --test --test-isolation=none`). Independent static review and targeted re-reviews covered redirect pinning, conflicting asset ownership, interrupted response streams, Link parsing, request-cap recovery and bare HTTP 429 handling; the final targeted review confirmed resolution of the last reported conflict. The checkpoint after that candidate changes documentation only. Live verification and Node 26 execution remain NOT RUN. Do not integrate or start P03 before owner acceptance. P03 will implement atomic replacement, writer protection, interruption/recovery, idempotence, asset discontinuities, growth limits, migration and UTC aggregation; verify filesystem behavior on Windows and Linux.
 
+## GitHub integration closure
+
+**ACCEPTED WITH LIMITATIONS** by the owner. This closes GitHub integration verification only; P00 and P01 remain accepted with limitations, and P02 remains paused. Overall accepted-phase progress: 2/11 (18.18%). Node.js 26 LTS verification and live metrics collection: NOT RUN. The earlier provisioning and authentication notes remain historical evidence.
+
+| Check | Result and evidence source |
+| --- | --- |
+| GitHub MCP discovery and read access | PASS — 17 tools in the reported prior configuration; 47 in the current active loader inventory. MCP independently confirmed authenticated account `abinadwan`, private repository `abinadwan/RepoPulse`, stable ID `1489047638`, and readable remote refs. |
+| MCP test branch creation and cleanup | PASS — a previously authorized MCP call created `test/dsh-mcp-write-verification` at the existing `main` SHA without creating a commit. The owner reported manually deleting the branch; independent MCP readback confirmed it is absent. |
+| Native Git transport inside DSH | BLOCKED — the previous Schannel probe failed at `AcquireCredentialsHandle`; the scoped OpenSSL probe failed at the Windows signal pipe before Git could obtain a username. Not retried during closure. |
+| Owner-managed PowerShell Git transport | PASS — owner evidence, outside DSH. |
+| Atomic Dry Run | PASS — owner evidence. |
+| Atomic Git Push | PASS — owner evidence; remote readback does not independently establish atomic execution. |
+| Post-Push Verification | PASS — independent MCP readback matched the original nine outgoing commit SHAs and their local parent chain. Closure readback confirmed exactly the three refs below. |
+| Token scope and effective branch protection | Token scope UNKNOWN. Effective branch protection UNVERIFIED: MCP reported `protected: false` for the three refs, but effective rulesets were not verified. |
+
+| Remote branch | Verified SHA |
+| --- | --- |
+| `main` | `509c58525046872117f630cd8e3a5375067bbe29` |
+| `develop` | `738537bb5d5b04b1f44e9cc28e7e15a539f75dfa` |
+| `feature/p02-metrics-collector` | `acc9c4fe2de65e8e3f3db026060ec9862a90ea3c` |
+
+Before this documentation edit, the local working tree was clean on `feature/p02-metrics-collector` at the verified remote SHA. The approved workflow is DSH for development, testing, documentation and authorized local commits; PowerShell outside DSH for owner-managed native Git pushes; and GitHub MCP for remote verification and explicitly authorized remote operations. No commit, push, merge, settings change, or P02 resumption is authorized by this closure.
+
 ## Privacy and next action
 
 Keep actual monitored targets, metrics and credentials in a separate private instance. Do not commit inventories of personal targets to reusable source. Git records authorship separately from file content; contributor metadata must be checked before any transfer or publication. Document any privacy implications without copying addresses into project documents.
