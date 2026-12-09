@@ -2,7 +2,13 @@
 
 Checkpoint: P00 ACCEPTED WITH LIMITATIONS by the owner at `ce60391865c85455753ee6f445abf55d11eb167c`. A clean local `develop` fast-forwarded from `509c58525046872117f630cd8e3a5375067bbe29` to the accepted revision; `feature/p00-foundation` was retained and `feature/p01-architecture` started from that result. Remote `main` was unchanged. P01 is authorized for local design only; P02 requires owner acceptance.
 
-## Current checkpoint — P02 resumed (2026-12-09, Asia/Riyadh)
+## Current decision — P02 accepted for development
+
+The owner accepted code candidate `bd3353a59c58b7074420822190ec94858fc25bce` (**ACCEPTED WITH LIMITATIONS**) at evidence checkpoint `796dc2cda3bbdb1b4c7b1cc1c73db9bf759e87fc`. Accepted progress: **3/11 (27.27%)**. The owner-operated read-only run at `2026-12-09T20:01:32.119Z` (PowerShell 7.6.11, Node v24.21.0 LTS, Windows x64) verified repository identity and HTTP 200 for metadata, views, clones, referrers, paths and releases. Assets **NOT RUN** (no asset request observed); overall **INCOMPLETE**, exit 2. This does not establish an asset permission failure.
+
+The owner explicitly deferred the live asset check to mandatory P09 evidence before first release-candidate acceptance: use a separately authorized target with an existing published release and uploaded asset, and verify live HTTP 200 and normalized asset data without recording private values. Supported Node 26 LTS verification remains **NOT RUN** and mandatory in the pre-release runtime matrix. No release or integration operation is implied by development acceptance. P03 uses the approved JSON v1 persistence design after the `develop` integration prerequisite; P04 still requires visual approval.
+
+## Historical checkpoint — P02 resumed (2026-12-09, Asia/Riyadh)
 
 Accepted progress remains **2/11 (18.18%)**. P02 local synthetic verification **PASS**; full phase acceptance **BLOCKED**. The resumed work started at `1881a449b3261d33aac088d278d9b55b7d17bb5a` on `feature/p02-metrics-collector`; the local code candidate is `bd3353a59c58b7074420822190ec94858fc25bce` (`fix(collector): enforce response and identity boundaries`). GitHub MCP verified the private repository identity, the baseline feature tip, and unchanged `main` and `develop` before candidate synchronization. Synchronization is subject to separate native dry-run and push approvals; publishing a checkpoint does not constitute acceptance.
 
