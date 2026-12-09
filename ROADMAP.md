@@ -4,7 +4,7 @@ See the [phase gates](docs/DEVELOPMENT_PLAN.md) and [verification matrix](docs/A
 
 - P00 — Foundation and baseline verification: accepted with limitations
 - P01 — Architecture and data contracts: accepted with limitations
-- P02 — GitHub API client and collector: local verification; live collection not run
+- P02 — GitHub API client and collector: local synthetic verification passed; acceptance blocked pending authorized live verification and owner acceptance
 - P03 — Persistence, migration, and aggregation
 - P04 — Bilingual dashboard; visual direction requires approval
 - P05 — Scheduled and manual automation
