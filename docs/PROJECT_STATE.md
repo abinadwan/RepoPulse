@@ -42,6 +42,24 @@ Code candidate `e34a75076cc0dcb15152076ce4dab358a4fb130b`: 25 synthetic tests pa
 
 Before this documentation edit, the local working tree was clean on `feature/p02-metrics-collector` at the verified remote SHA. The approved workflow is DSH for development, testing, documentation and authorized local commits; PowerShell outside DSH for owner-managed native Git pushes; and GitHub MCP for remote verification and explicitly authorized remote operations. No commit, push, merge, settings change, or P02 resumption is authorized by this closure.
 
+## DSH Native Git Integration — ACCEPTED WITH LIMITATIONS
+
+Verified execution environment: DSH Desktop 0.2.2-rc.5 on Windows, `pwsh` 7.6.11, and Git for Windows 2.51.0.windows.1. The default session policy remains `workspace-write` according to the tool contract. Each wider execution was approved for one exact command; no persistent permission was granted.
+
+| Check | Decision and evidence |
+| --- | --- |
+| GT-01 | PASS — reproduced restricted Schannel `AcquireCredentialsHandle` failure (`SEC_E_NO_CREDENTIALS`, explicitly reported exit 128) and Git shell initialization failure (`signal pipe`, Win32 error 5). Owner evidence showed both operations succeed outside DSH. |
+| GT-02 | ACCEPTED WITH LIMITATIONS — the tool contract explicitly prohibits named pipes in restricted Windows execution. Evidence strongly links this restriction to Git shell failure; the underlying Schannel cause remains UNKNOWN. |
+| GT-03 | PASS — native per-command approval let the harmless Git shell command complete without output or an error marker. |
+| GT-04 / GT-05 | PASS — approved native Git execution and HTTPS read returned `refs/heads/main` at `509c58525046872117f630cd8e3a5375067bbe29`. |
+| GT-06 | PASS — the approved push dry run reported the proposed test ref; independent MCP readback confirmed it was not created. |
+| GT-07 | PASS WITHIN SCOPE — the approved native push created `test/dsh-native-git-transport` at `3a3a75763c28d93bd7b79cb468d3812de617b24b`. MCP matched all 11 commit SHAs in order against local history, preserving commit identity and ancestry. The commit already existed remotely. |
+| GT-08 | PASS — a single approved conditional deletion used an explicit lease on the test ref at its verified SHA. Git reported deletion; independent MCP confirmed absence and exactly three remaining refs. The local HEAD and clean worktree were verified before this documentation edit. |
+
+Successful scoped execution calls did not print explicit numeric exit codes. Success was inferred from completion without a nonzero exit marker and, for remote mutations, independently confirmed by MCP readback. After cleanup, `main` remained at `509c58525046872117f630cd8e3a5375067bbe29`, `develop` at `738537bb5d5b04b1f44e9cc28e7e15a539f75dfa`, and `feature/p02-metrics-collector` at `3a3a75763c28d93bd7b79cb468d3812de617b24b`.
+
+Native Git inside DSH is verified only for the tested, individually approved operations. Uploading new Git objects, writing to protected branches, and transport under the default sandbox remain unverified or blocked by prior evidence. No standing approval follows from this record. P02 remains paused.
+
 ## Privacy and next action
 
 Keep actual monitored targets, metrics and credentials in a separate private instance. Do not commit inventories of personal targets to reusable source. Git records authorship separately from file content; contributor metadata must be checked before any transfer or publication. Document any privacy implications without copying addresses into project documents.
