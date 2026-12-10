@@ -33,5 +33,8 @@ jobs:
           REPOPULSE_STORAGE_TOKEN: ${{ secrets.REPOPULSE_STORAGE_TOKEN }}
           REPOPULSE_TARGETS_JSON: ${{ secrets.REPOPULSE_TARGETS_JSON }}
         run: |
-          history=$(mktemp -d "$RUNNER_TEMP/repopulse-history.XXXXXXXX")
+          if ! history=$(mktemp -d "$RUNNER_TEMP/repopulse-history.XXXXXXXX" 2>/dev/null); then
+            printf '%s\n' '{"status":"failed","stage":"preflight","code":"history_directory_creation_failed"}' >&2
+            exit 1
+          fi
           node src/automation/private-run.mjs "$history"

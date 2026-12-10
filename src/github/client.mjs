@@ -9,6 +9,7 @@ export function repositorySlug(value) {
   if (typeof value !== 'string' || !/^[a-z0-9][a-z0-9-]{0,38}\/[a-z0-9_.-]{1,100}$/i.test(value) || /\/\.{1,2}$/.test(value)) throw new ApiError('invalid_response');
   return value.toLowerCase();
 }
+export const validToken = token => typeof token === 'string' && /^[A-Za-z0-9_-]{1,512}$/.test(token);
 export const environmentAuth = () => process.env.REPOPULSE_GITHUB_TOKEN;
 const routes = { metadata: '', views: '/traffic/views', clones: '/traffic/clones', referrers: '/traffic/popular/referrers', paths: '/traffic/popular/paths', releases: '/releases' };
 function endpoint(slug, operation, id) {
@@ -100,7 +101,7 @@ export function createClient({ transport = fetch, auth = environmentAuth, now = 
       if (now() < blockedUntil) throw new ApiError('throttled', null, true);
       let token;
       try { token = auth(); } catch { throw new ApiError('authentication'); }
-      if (typeof token !== 'string' || !/^[A-Za-z0-9_-]{1,512}$/.test(token)) throw new ApiError('authentication');
+      if (!validToken(token)) throw new ApiError('authentication');
       const control = new AbortController();
       let timer, error, delay, response;
       try {
