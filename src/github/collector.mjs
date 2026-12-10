@@ -9,7 +9,7 @@ function verified(input, pin, slug) {
 }
 const safe = error => error instanceof ApiError ? { kind: error.kind, httpStatus: error.httpStatus, retryable: error.retryable } : { kind: 'invalid_response', httpStatus: null, retryable: false };
 
-export async function collect(configuration, { log = () => {}, now = Date.now, ...options } = {}) {
+export function validateConfiguration(configuration) {
   if (!configuration || typeof configuration !== 'object' || Array.isArray(configuration) || Object.keys(configuration).some(key => !['schemaVersion', 'repositories'].includes(key)) || configuration.schemaVersion !== 1 || !Array.isArray(configuration.repositories) || configuration.repositories.length > 100) throw new ApiError('invalid_response');
   const slugs = new Set(), ids = new Set(), targets = [];
   for (const target of configuration.repositories) {
@@ -19,6 +19,11 @@ export async function collect(configuration, { log = () => {}, now = Date.now, .
     slugs.add(slug); ids.add(pin);
     targets.push({ slug, pin, enabled: target.enabled });
   }
+  return targets;
+}
+
+export async function collect(configuration, { log = () => {}, now = Date.now, ...options } = {}) {
+  const targets = validateConfiguration(configuration);
   const client = createClient({ ...options, now });
   const results = [];
   for (const target of targets.filter(t => t.enabled)) {
