@@ -23,14 +23,14 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: '449a2e6cedceb990fce9c6b18d0b86397e705a34'
+          ref: '0fb3b589dd43e37dcf6ac489a57d1fd48a0f71d4'
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24.21.0'
       - name: Verify pinned candidate and runtime
         run: |
-          test "$(git rev-parse HEAD)" = 449a2e6cedceb990fce9c6b18d0b86397e705a34
+          test "$(git rev-parse HEAD)" = 0fb3b589dd43e37dcf6ac489a57d1fd48a0f71d4
           node -e 'if (process.version !== "v24.21.0" || process.release.lts !== "Krypton") process.exit(1)'
       - name: Restore, collect and save private history
         env:
