@@ -1,0 +1,33 @@
+name: Private metrics collection
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 2 * * *'
+
+permissions:
+  contents: read
+concurrency:
+  group: repopulse-private-collection
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    # Keep disabled until an approved private persistence destination is wired.
+    if: ${{ false }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.21.0'
+      - name: Collect into runner-local history (disabled pending durable storage)
+        env:
+          REPOPULSE_GITHUB_TOKEN: ${{ secrets.REPOPULSE_GITHUB_TOKEN }}
+          REPOPULSE_TARGETS_JSON: ${{ secrets.REPOPULSE_TARGETS_JSON }}
+        run: |
+          history=$(mktemp -d "$RUNNER_TEMP/repopulse-history.XXXXXXXX")
+          node src/automation/private-run.mjs "$history"

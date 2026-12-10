@@ -8,7 +8,13 @@ The owner accepted code candidate `bd3353a59c58b7074420822190ec94858fc25bce` (**
 
 The owner explicitly deferred the live asset check to mandatory P09 evidence before first release-candidate acceptance: use a separately authorized target with an existing published release and uploaded asset, and verify live HTTP 200 and normalized asset data without recording private values. Supported Node 26 LTS verification remains **NOT RUN** and mandatory in the pre-release runtime matrix. No release or integration operation is implied by development acceptance. P03 uses the approved JSON v1 persistence design after the `develop` integration prerequisite; P04 still requires visual approval.
 
-## Current checkpoint — P04 dashboard candidate
+## Current checkpoint — P05 automation in progress
+
+P04 was accepted at `ee12f58be9bfcaf38b884a85cb62dc5ef6a5aae9` and integrated via PR #3 into `develop` at `207cb0a15cb437de0435d2b1974a3a4b94e454d7`. Owner visual review and Edge interaction checks covered locale direction, themes, matching-range comparison, CSV/JSON payloads, keyboard tooltip navigation, and 320/768/1280 px layouts. Accepted progress: **5/11 (45.45%)**.
+
+P05 adds a synthetic CI workflow, a pinned synthetic Pages build, and a runner-local collection entry point. Live collection remains hard-disabled and Pages deployment is not configured. The owner selected `abinadwan/RepoPulse-Data` (`main`) for private persistence and confirmed it exists; the current read connector could not verify it (404). Next: verify visibility, stable repository ID, and branch before wiring the remote destination and requesting a separately authorized live run. Keep collector and storage credentials separate. Hosted P05 CI, manual collection, and scheduling are not yet verified.
+
+## Historical checkpoint — P04 dashboard candidate
 
 P03 was accepted by the owner at `f27163cce7a6c3670d6388673fe4fca2f2ae6d14` after [synthetic Linux CI](https://github.com/abinadwan/RepoPulse/actions/runs/48555458114) passed without artifacts. PR #2 integrated it into `develop` at `9e618b86c3c18fc67be6dbaf8b3f3b60c25f9d7c`. Accepted progress: **4/11 (36.36%)**.
 
