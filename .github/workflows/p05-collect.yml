@@ -1,6 +1,8 @@
 name: Private metrics collection verification
 
 on:
+  schedule:
+    - cron: '23 2 * * *'
   workflow_dispatch:
     inputs:
       confirm_live:
@@ -17,7 +19,7 @@ concurrency:
 
 jobs:
   verify:
-    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.confirm_live == true }}
+    if: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.confirm_live == true)) }}
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
