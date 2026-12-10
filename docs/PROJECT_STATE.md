@@ -8,7 +8,13 @@ The owner accepted code candidate `bd3353a59c58b7074420822190ec94858fc25bce` (**
 
 The owner explicitly deferred the live asset check to mandatory P09 evidence before first release-candidate acceptance: use a separately authorized target with an existing published release and uploaded asset, and verify live HTTP 200 and normalized asset data without recording private values. Supported Node 26 LTS verification remains **NOT RUN** and mandatory in the pre-release runtime matrix. No release or integration operation is implied by development acceptance. P03 uses the approved JSON v1 persistence design after the `develop` integration prerequisite; P04 still requires visual approval.
 
-## P03 local implementation
+## Current checkpoint — P04 dashboard candidate
+
+P03 was accepted by the owner at `f27163cce7a6c3670d6388673fe4fca2f2ae6d14` after [synthetic Linux CI](https://github.com/abinadwan/RepoPulse/actions/runs/48555458114) passed without artifacts. PR #2 integrated it into `develop` at `9e618b86c3c18fc67be6dbaf8b3f3b60c25f9d7c`. Accepted progress: **4/11 (36.36%)**.
+
+P04 implements a same-origin static dashboard, public-feed projection bound to source selection and exact bytes, and a synthetic preview. Node 24 on Windows: 59/59 tests passed. Independent targeted re-review cleared the scoped findings. Loopback HTTP returned the HTML and the synthetic feed. Interactive browser acceptance remains **NOT RUN**: the confined Edge launch was denied. P05 has not started. No Pages deployment or real feed publication has been enabled.
+
+## Historical checkpoint — P03 local implementation
 
 P02 integration: private PR #1 merged into `develop` at `e54661ddcee792bd55e536768d6601eb8239b8d0`; the integrated tree matched the feature tip. `feature/p03-storage-aggregation` starts at that merge.
 
