@@ -2,8 +2,11 @@ name: Private metrics collection
 
 on:
   workflow_dispatch:
-  schedule:
-    - cron: '23 2 * * *'
+    inputs:
+      confirm_live:
+        description: 'Confirm the separately authorized private collection run'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -13,8 +16,8 @@ concurrency:
 
 jobs:
   collect:
-    # Live collection requires separate owner authorization before activation.
-    if: ${{ false }}
+    # No automatic trigger; the operator must separately authorize each run.
+    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/feature/p05-automation' && inputs.confirm_live == true }}
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
