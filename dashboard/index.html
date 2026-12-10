@@ -50,22 +50,28 @@ function draw(rows) {
   const peak=Math.max(1,...rows.flatMap(row=>[row.views ?? 0,row.clones ?? 0]));
   const step=Math.ceil(peak/4), max=4*step;
   const lang=$('language').value, t=copy[lang], numbers=new Intl.NumberFormat(lang,{notation:'compact'});
-  const dates=new Intl.DateTimeFormat(lang,{month:'short',day:'numeric',timeZone:'UTC',calendar:'gregory'});
+  const acrossYears=new Date(first).getUTCFullYear()!==new Date(last).getUTCFullYear();
+  const dates=new Intl.DateTimeFormat(lang,{month:'short',day:'numeric',...(acrossYears?{year:'numeric'}:{}),timeZone:'UTC',calendar:'gregory'});
+  const width=Math.max(260,Math.round(chart.clientWidth));
+  chart.setAttribute('viewBox',`0 0 ${width} 200`);
   const element=(name,attrs,text)=>{const e=document.createElementNS('http://www.w3.org/2000/svg',name); for(const [k,v] of Object.entries(attrs)) e.setAttribute(k,v); if(text!==undefined)e.textContent=text; chart.append(e);return e;};
-  const xAt=time=>64+628*(time-first)/Math.max(last-first,ms);
+  const right=width-20;
+  const xAt=time=>64+(right-64)*(time-first)/Math.max(last-first,ms);
   for(let i=0;i<=4;i++){
     const y=164-i*36;
-    element('line',{x1:64,x2:692,y1:y,y2:y,class:'gridline'});
+    element('line',{x1:64,x2:right,y1:y,y2:y,class:'gridline'});
     element('text',{x:54,y:y+4,'text-anchor':'end',class:'tick'},numbers.format(step*i));
   }
-  const span=Math.round((last-first)/ms), ticks=Math.min(4,span);
+  const span=Math.round((last-first)/ms), ticks=Math.min(width<450?1:4,span);
   for(let i=0;i<=ticks;i++){
     const time=first+(ticks?Math.round(span*i/ticks):0)*ms, x=xAt(time);
     element('line',{x1:x,x2:x,y1:20,y2:164,class:'gridline'});
     element('text',{x,y:186,'text-anchor':i===0?'start':i===ticks?'end':'middle',class:'tick'},dates.format(time));
   }
   chart.setAttribute('aria-label',t.chart);
-  const fmt=new Intl.NumberFormat(lang);
+  const fmt=new Intl.NumberFormat(lang), points=[];
+  let focused=null, hovered=null, tabStop=null;
+  const updateTooltip=()=>{const active=hovered??focused;tooltip.hidden=!active;if(active)tooltip.textContent=active.label;};
   for (const [key,color] of [['views','var(--accent)'],['clones','var(--second)']]) {
     let previous=null;
     for (const row of rows) {
@@ -73,17 +79,31 @@ function draw(rows) {
       if (row[key] === null) { previous=null; continue; }
       const x=xAt(time), y=164-144*row[key]/max;
       if (previous && time-previous.time===ms) element('line',{x1:previous.x,y1:previous.y,x2:x,y2:y,stroke:color,'stroke-width':2});
-      const label=`${row.date} · ${t[key]}: ${fmt.format(row[key])}`;
-      const point=element('circle',{cx:x,cy:y,r:5,fill:color,tabindex:0,'aria-label':label,class:'point'});
-      const show=()=>{tooltip.textContent=label;tooltip.hidden=false;};
-      const hide=()=>{tooltip.hidden=true;};
-      point.addEventListener('pointerenter',show);point.addEventListener('pointerleave',()=>{if(document.activeElement!==point)hide();});
-      point.addEventListener('focus',show);point.addEventListener('blur',hide);point.addEventListener('click',show);
-      point.addEventListener('keydown',event=>{if(event.key==='Escape')hide();});
+      const label=`${row.date} · ${t.views}: ${row.views===null?'—':fmt.format(row.views)} · ${t.clones}: ${row.clones===null?'—':fmt.format(row.clones)}`;
+      const point=element('circle',{cx:x,cy:y,r:5,fill:color,tabindex:points.length?-1:0,'aria-label':label,class:'point'});
+      const entry={point,label,time}; points.push(entry); tabStop ??= point;
+      point.addEventListener('pointerenter',()=>{hovered=entry;updateTooltip();});
+      point.addEventListener('pointerleave',()=>{hovered=null;updateTooltip();});
+      point.addEventListener('focus',()=>{tabStop.setAttribute('tabindex','-1');point.setAttribute('tabindex','0');tabStop=point;focused=entry;updateTooltip();});
+      point.addEventListener('blur',()=>{focused=null;updateTooltip();
+        queueMicrotask(()=>{if(!chart.contains(document.activeElement)&&Math.max(260,Math.round(chart.clientWidth))!==width)draw(current);});
+      });
+      point.addEventListener('click',()=>point.focus());
+      point.addEventListener('keydown',event=>{
+        if(event.key==='Escape'){tooltip.hidden=true;return;}
+        const index=points.indexOf(entry);
+        const next={ArrowRight:index+1,ArrowLeft:index-1,Home:0,End:points.length-1}[event.key];
+        if(next===undefined)return;
+        event.preventDefault();hovered=null;points[Math.max(0,Math.min(next,points.length-1))].point.focus();updateTooltip();
+      });
       previous={x,y,time};
     }
   }
+  points.sort((a,b)=>a.time-b.time);
 }
+new ResizeObserver(()=>{
+  if(current.length && !$('chart').contains(document.activeElement)) draw(current);
+}).observe($('chart'));
 function render() {
   const lang=$('language').value, t=copy[lang], format=new Intl.NumberFormat(lang);
   document.documentElement.lang=lang; document.documentElement.dir=lang==='ar'?'rtl':'ltr';
