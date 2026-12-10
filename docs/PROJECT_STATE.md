@@ -8,6 +8,12 @@ The owner accepted code candidate `bd3353a59c58b7074420822190ec94858fc25bce` (**
 
 The owner explicitly deferred the live asset check to mandatory P09 evidence before first release-candidate acceptance: use a separately authorized target with an existing published release and uploaded asset, and verify live HTTP 200 and normalized asset data without recording private values. Supported Node 26 LTS verification remains **NOT RUN** and mandatory in the pre-release runtime matrix. No release or integration operation is implied by development acceptance. P03 uses the approved JSON v1 persistence design after the `develop` integration prerequisite; P04 still requires visual approval.
 
+## P03 local implementation
+
+P02 integration: private PR #1 merged into `develop` at `e54661ddcee792bd55e536768d6601eb8239b8d0`; the integrated tree matched the feature tip. `feature/p03-storage-aggregation` starts at that merge.
+
+P03 implements the approved JSON v1 store, validated recovery copies, exclusive writer lock, migrations, collector integration, replay-safe upserts, UTC aggregation, and bounded asset observation evidence. Windows x64, Node v24.21.0 LTS: `node --test --test-isolation=none` passed 57 tests, zero failures or skips. Linux filesystem verification is **NOT RUN**: local WSL access was denied and the Docker Desktop Linux engine was unavailable. P03 remains unaccepted and P04 still requires visual approval.
+
 ## Historical checkpoint — P02 resumed (2026-12-09, Asia/Riyadh)
 
 Accepted progress remains **2/11 (18.18%)**. P02 local synthetic verification **PASS**; full phase acceptance **BLOCKED**. The resumed work started at `1881a449b3261d33aac088d278d9b55b7d17bb5a` on `feature/p02-metrics-collector`; the local code candidate is `bd3353a59c58b7074420822190ec94858fc25bce` (`fix(collector): enforce response and identity boundaries`). GitHub MCP verified the private repository identity, the baseline feature tip, and unchanged `main` and `develop` before candidate synchronization. Synchronization is subject to separate native dry-run and push approvals; publishing a checkpoint does not constitute acceptance.
