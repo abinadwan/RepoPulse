@@ -13,7 +13,7 @@ concurrency:
 
 jobs:
   collect:
-    # Keep disabled until an approved private persistence destination is wired.
+    # Live collection requires separate owner authorization before activation.
     if: ${{ false }}
     runs-on: ubuntu-latest
     timeout-minutes: 8
@@ -24,9 +24,10 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24.21.0'
-      - name: Collect into runner-local history (disabled pending durable storage)
+      - name: Restore, collect and save private history (disabled)
         env:
           REPOPULSE_GITHUB_TOKEN: ${{ secrets.REPOPULSE_GITHUB_TOKEN }}
+          REPOPULSE_STORAGE_TOKEN: ${{ secrets.REPOPULSE_STORAGE_TOKEN }}
           REPOPULSE_TARGETS_JSON: ${{ secrets.REPOPULSE_TARGETS_JSON }}
         run: |
           history=$(mktemp -d "$RUNNER_TEMP/repopulse-history.XXXXXXXX")
