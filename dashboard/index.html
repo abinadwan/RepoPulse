@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RepoPulse</title>
+<style>
+[hidden]{display:none!important}:root{color-scheme:light dark;--accent:#605aff;--second:#008578}html[data-theme=light]{color-scheme:light}html[data-theme=dark]{color-scheme:dark}body{font:16px system-ui;margin:0;background:Canvas;color:CanvasText}main{max-width:1100px;margin:auto;padding:1.5rem}header,.controls,.cards{display:flex;gap:1rem;flex-wrap:wrap;align-items:center}header{justify-content:space-between}label{display:grid;gap:.35rem}select,input,button{font:inherit;color:inherit;background:Canvas;border:1px solid GrayText;border-radius:.4rem;padding:.45rem}section,article{border:1px solid GrayText;border-radius:.65rem;padding:1rem;margin-block:1rem}article{flex:1;min-width:9rem;margin:0}strong{font-size:1.55rem;display:block;margin-top:.4rem}svg{width:100%;height:auto;direction:ltr}table{width:100%;border-collapse:collapse}th,td{text-align:start;padding:.45rem;border-bottom:1px solid GrayText}small{color:GrayText}.views{color:var(--accent)}.clones{color:var(--second)}
+
+:root{--bg:#f4f6fb;--surface:#fff;--ink:#18223a;--muted:#53627a;--border:#dbe2ef;--accent:#5145d6;--second:#00796c}html[data-theme=dark]{--bg:#101624;--surface:#192338;--ink:#eef2ff;--muted:#acb9d1;--border:#394860;--accent:#aea6ff;--second:#59d7c4}@media(prefers-color-scheme:dark){html:not([data-theme]),html[data-theme=system]{--bg:#101624;--surface:#192338;--ink:#eef2ff;--muted:#acb9d1;--border:#394860;--accent:#aea6ff;--second:#59d7c4}}
+body{background:var(--bg);color:var(--ink);line-height:1.55}main{max-width:1180px;padding:clamp(1rem,3vw,2.5rem)}header{margin-bottom:1.5rem}h1,h2{line-height:1.2;margin:0}h1{font-size:clamp(1.65rem,4vw,2.35rem);letter-spacing:-.04em}h1::before{content:'↗';display:inline-grid;place-items:center;margin-inline-end:.6rem;width:1.45em;height:1.45em;border-radius:.35em;background:#5145d6;color:white}h2{font-size:1.3rem}section,article{background:var(--surface);border-color:var(--border);border-radius:1rem;padding:clamp(.85rem,2.5vw,1.5rem)}section{margin-block:1.25rem}.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch}.cards article{min-width:0;border-block-start:4px solid var(--accent);font-weight:600}.cards article:nth-child(2){border-block-start-color:var(--second)}strong{font-size:clamp(1.5rem,4vw,2.6rem);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}small,label,#excluded,#legend{color:var(--muted)}label{font-size:.88rem;font-weight:600;min-width:0}select,input,button{max-inline-size:100%;box-sizing:border-box;background:var(--surface);border-color:var(--border);min-height:2.6rem}button{cursor:pointer;font-weight:650}button:disabled{cursor:default;opacity:.6}:focus-visible{outline:3px solid var(--accent);outline-offset:3px}#filters{align-items:end}#status{padding:.65rem .9rem;border-inline-start:4px solid var(--accent);background:var(--surface);border-radius:.45rem}#legend{display:flex;gap:1rem;flex-wrap:wrap}#legend span::before{content:'●';margin-inline-end:.45rem;color:var(--accent)}#legend span+span::before{content:'■';color:var(--second)}svg{display:block;max-height:24rem}.gridline{stroke:var(--border)}.point{cursor:crosshair}.point:focus{stroke:var(--ink);stroke-width:2;outline:none}#tooltip{position:relative;padding:.5rem .75rem;border:1px solid var(--border);border-radius:.6rem;background:var(--bg);font-variant-numeric:tabular-nums}#gapNote{color:var(--muted);font-size:.88rem}tbody tr:nth-child(odd){background:var(--bg)}thead th{font-size:.85rem;color:var(--muted)}.tick{fill:var(--muted);font:12px system-ui}table{font-variant-numeric:tabular-nums}th,td{border-color:var(--border);overflow-wrap:anywhere}caption{text-align:start;padding:.65rem 0;font-weight:600}@media(max-width:480px){.cards{grid-template-columns:1fr}#filters label{flex:1 1 42%}svg{min-height:140px}}
+</style>
+<main>
+<header><h1>RepoPulse</h1><div class="controls"><label><span id="langLabel"></span><select id="language"><option value="en">English</option><option value="ar">العربية</option></select></label><label><span id="themeLabel"></span><select id="theme"><option value="system"></option><option value="light"></option><option value="dark"></option></select></label></div></header>
+<p id="status" role="status"></p>
+<section class="controls" id="filters" hidden><label><span id="repoLabel"></span><select id="repo"></select></label><label><span id="compareLabel"></span><select id="compare"><option value=""></option></select></label><label><span id="startLabel"></span><input type="date" id="start"></label><label><span id="endLabel"></span><input type="date" id="end"></label><button id="csv">CSV</button><button id="json">JSON</button></section>
+<div id="cards" class="cards"></div>
+<section id="details" hidden><h2 id="chartTitle"></h2><p id="legend"></p><svg id="chart" viewBox="0 0 720 200" role="group"></svg><p id="tooltip" role="status" hidden></p><p id="gapNote"></p><table><caption id="caption"></caption><thead><tr><th id="dateHead" scope="col"></th><th id="viewsHead" scope="col"></th><th id="clonesHead" scope="col"></th></tr></thead><tbody id="rows"></tbody></table></section>
+<section id="comparison" hidden></section>
+<p id="excluded"></p>
+</main>
+<script type="module">
+const $ = id => document.getElementById(id);
+const copy = {
+  en: {lang:'Language',theme:'Appearance',themes:['System','Light','Dark'],repo:'Repository',start:'Start date (UTC)',end:'End date (UTC)',date:'Date',views:'Views',clones:'Clones',chart:'Daily traffic',caption:'Daily totals (UTC)',coverage:'Days with data',loading:'Loading the dashboard…',error:'The data feed could not be loaded or validated.',empty:'No data in the selected range.',range:'Choose a valid date range.',demo:'Synthetic demo — these are not GitHub measurements.',real:'Approved public data — daily views and clones only.',excluded:'Sources, paths, releases and collection status are not included in the public feed.'},
+  ar: {lang:'اللغة',theme:'المظهر',themes:['النظام','فاتح','داكن'],repo:'المستودع',start:'من تاريخ (UTC)',end:'إلى تاريخ (UTC)',date:'التاريخ',views:'المشاهدات',clones:'الاستنساخات',chart:'الزيارات اليومية',caption:'الإجماليات اليومية (UTC)',coverage:'أيام تتوفر فيها بيانات',loading:'جارٍ تحميل لوحة المعلومات…',error:'تعذّر تحميل موجز البيانات أو التحقق منه.',empty:'لا توجد بيانات في الفترة المحددة.',range:'اختر فترة زمنية صالحة.',demo:'عرض اصطناعي — هذه ليست قياسات GitHub.',real:'بيانات عامة مصرح بها — المشاهدات والاستنساخات اليومية فقط.',excluded:'لا يتضمن الموجز العام الإحالات أو المسارات أو الإصدارات أو حالة الجمع.'}
+};
+let feed, phase='loading', current=[];
+const date = value => typeof value === 'string' && /^\d{4}-\d\d-\d\d$/.test(value) && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0,10) === value;
+const shape = (value, keys) => value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length === keys.length && keys.every(key => Object.hasOwn(value,key));
+const count = value => value === null || (Number.isSafeInteger(value) && value >= 0);
+function validate(value) {
+  if (!shape(value,['schemaVersion','datasetKind','repositories']) || value.schemaVersion !== 1 || !['synthetic','approved-public'].includes(value.datasetKind) || !Array.isArray(value.repositories) || value.repositories.length > 100) throw Error();
+  const labels=new Set();
+  for (const repo of value.repositories) {
+    if (!shape(repo,['label','daily']) || typeof repo.label !== 'string' || !repo.label.trim() || repo.label.length > 100 || labels.has(repo.label) || !Array.isArray(repo.daily) || repo.daily.length > 3660) throw Error();
+    labels.add(repo.label);
+    let previous='';
+    for (const row of repo.daily) {
+      if (!shape(row,['date','views','clones']) || !date(row.date) || row.date <= previous || !count(row.views) || !count(row.clones) || (row.views === null && row.clones === null)) throw Error();
+      previous=row.date;
+    }
+  }
+  return value;
+}
+function draw(rows) {
+  const chart=$('chart'); chart.replaceChildren();
+  const tooltip=$('tooltip'); tooltip.hidden=true;
+  if (!rows.length) return;
+  const ms=86400000, first=Date.parse(rows[0].date), last=Date.parse(rows.at(-1).date);
+  const peak=Math.max(1,...rows.flatMap(row=>[row.views ?? 0,row.clones ?? 0]));
+  const step=Math.ceil(peak/4), max=4*step;
+  const lang=$('language').value, t=copy[lang], numbers=new Intl.NumberFormat(lang,{notation:'compact'});
+  const acrossYears=new Date(first).getUTCFullYear()!==new Date(last).getUTCFullYear();
+  const dates=new Intl.DateTimeFormat(lang,{month:'short',day:'numeric',...(acrossYears?{year:'numeric'}:{}),timeZone:'UTC',calendar:'gregory'});
+  const width=Math.max(260,Math.round(chart.clientWidth));
+  chart.setAttribute('viewBox',`0 0 ${width} 200`);
+  const element=(name,attrs,text)=>{const e=document.createElementNS('http://www.w3.org/2000/svg',name); for(const [k,v] of Object.entries(attrs)) e.setAttribute(k,v); if(text!==undefined)e.textContent=text; chart.append(e);return e;};
+  const right=width-20;
+  const xAt=time=>64+(right-64)*(time-first)/Math.max(last-first,ms);
+  for(let i=0;i<=4;i++){
+    const y=164-i*36;
+    element('line',{x1:64,x2:right,y1:y,y2:y,class:'gridline'});
+    element('text',{x:54,y:y+4,'text-anchor':'end',class:'tick'},numbers.format(step*i));
+  }
+  const span=Math.round((last-first)/ms), ticks=Math.min(width<450?1:4,span);
+  for(let i=0;i<=ticks;i++){
+    const time=first+(ticks?Math.round(span*i/ticks):0)*ms, x=xAt(time);
+    element('line',{x1:x,x2:x,y1:20,y2:164,class:'gridline'});
+    element('text',{x,y:186,'text-anchor':i===0?'start':i===ticks?'end':'middle',class:'tick'},dates.format(time));
+  }
+  chart.setAttribute('aria-label',t.chart);
+  const fmt=new Intl.NumberFormat(lang), points=[];
+  let focused=null, hovered=null, tabStop=null;
+  const updateTooltip=()=>{const active=hovered??focused;tooltip.hidden=!active;if(active)tooltip.textContent=active.label;};
+  for (const [key,color] of [['views','var(--accent)'],['clones','var(--second)']]) {
+    let previous=null;
+    for (const row of rows) {
+      const time=Date.parse(row.date);
+      if (row[key] === null) { previous=null; continue; }
+      const x=xAt(time), y=164-144*row[key]/max;
+      if (previous && time-previous.time===ms) element('line',{x1:previous.x,y1:previous.y,x2:x,y2:y,stroke:color,'stroke-width':2});
+      const label=`${row.date} · ${t.views}: ${row.views===null?'—':fmt.format(row.views)} · ${t.clones}: ${row.clones===null?'—':fmt.format(row.clones)}`;
+      const point=element('circle',{cx:x,cy:y,r:5,fill:color,tabindex:points.length?-1:0,'aria-label':label,class:'point'});
+      const entry={point,label,time}; points.push(entry); tabStop ??= point;
+      point.addEventListener('pointerenter',()=>{hovered=entry;updateTooltip();});
+      point.addEventListener('pointerleave',()=>{hovered=null;updateTooltip();});
+      point.addEventListener('focus',()=>{tabStop.setAttribute('tabindex','-1');point.setAttribute('tabindex','0');tabStop=point;focused=entry;updateTooltip();});
+      point.addEventListener('blur',()=>{focused=null;updateTooltip();
+        queueMicrotask(()=>{if(!chart.contains(document.activeElement)&&Math.max(260,Math.round(chart.clientWidth))!==width)draw(current);});
+      });
+      point.addEventListener('click',()=>point.focus());
+      point.addEventListener('keydown',event=>{
+        if(event.key==='Escape'){tooltip.hidden=true;return;}
+        const index=points.indexOf(entry);
+        const next={ArrowRight:index+1,ArrowLeft:index-1,Home:0,End:points.length-1}[event.key];
+        if(next===undefined)return;
+        event.preventDefault();hovered=null;points[Math.max(0,Math.min(next,points.length-1))].point.focus();updateTooltip();
+      });
+      previous={x,y,time};
+    }
+  }
+  points.sort((a,b)=>a.time-b.time);
+}
+new ResizeObserver(()=>{
+  if(current.length && !$('chart').contains(document.activeElement)) draw(current);
+}).observe($('chart'));
+function render() {
+  const lang=$('language').value, t=copy[lang], format=new Intl.NumberFormat(lang);
+  document.documentElement.lang=lang; document.documentElement.dir=lang==='ar'?'rtl':'ltr';
+  for(const [id,key] of Object.entries({langLabel:'lang',themeLabel:'theme',repoLabel:'repo',startLabel:'start',endLabel:'end',dateHead:'date',viewsHead:'views',clonesHead:'clones',chartTitle:'chart',caption:'caption',excluded:'excluded'})) $(id).textContent=t[key];
+  [...$('theme').options].forEach((item,i)=>item.textContent=t.themes[i]);
+  $('legend').replaceChildren(...[t.views,t.clones].map(label=>{const span=document.createElement('span');span.textContent=label;return span;}));
+  $('gapNote').textContent=lang==='ar'?'الفجوات والشرطة (—) تعني أن البيانات غير متاحة، لا أن القيمة صفر.':'Gaps and dashes (—) indicate missing data, not zero.';
+  const selected=feed?.repositories[Number($('repo').value)];
+  const start=$('start').value,end=$('end').value;
+  const valid=(!start || date(start)) && (!end || date(end)) && (!start || !end || start<=end);
+  current=valid && selected ? selected.daily.filter(row=>(!start||row.date>=start)&&(!end||row.date<=end)):[];
+  $('compareLabel').textContent=lang==='ar'?'قارن مع':'Compare with';
+  $('compare').options[0].textContent=lang==='ar'?'بدون مقارنة':'No comparison';
+  const comparison=$('compare').value === '' || $('compare').value === $('repo').value ? null : feed?.repositories[Number($('compare').value)];
+  const compared=valid && comparison ? comparison.daily.filter(row=>(!start||row.date>=start)&&(!end||row.date<=end)):[];
+  const comparisonPanel=$('comparison');
+  comparisonPanel.hidden=!comparison;
+  comparisonPanel.replaceChildren();
+  if (comparison) {
+    const heading=document.createElement('h2'); heading.textContent=comparison.label; comparisonPanel.append(heading);
+    for (const key of ['views','clones']) {
+      const values=compared.flatMap(row=>row[key]===null?[]:[row[key]]);
+      const line=document.createElement('p');
+      line.textContent=`${t[key]}: ${values.length?format.format(values.reduce((a,b)=>a+BigInt(b),0n)):'—'} · ${t.coverage}: ${format.format(values.length)}`;
+      comparisonPanel.append(line);
+    }
+  }
+  $('filters').hidden=!selected; $('details').hidden=!current.length;
+  $('csv').disabled=$('json').disabled=!current.length;
+  $('status').textContent=phase!=='ready'?t[phase]:`${feed.datasetKind==='synthetic'?t.demo:t.real} ${!valid?t.range:current.length?'':t.empty}`.trim();
+  $('cards').replaceChildren(); $('rows').replaceChildren();
+  for(const key of ['views','clones']) {
+    if (!selected || !valid) break;
+    const values=current.flatMap(row=>row[key]===null?[]:[row[key]]);
+    const card=document.createElement('article'), total=document.createElement('strong'), details=document.createElement('small');
+    card.append(t[key]); total.textContent=values.length?format.format(values.reduce((a,b)=>a+BigInt(b),0n)):'—';
+    details.textContent=`${t.coverage}: ${format.format(values.length)}`; card.append(total,details); $('cards').append(card);
+  }
+  for(const row of current) {
+    const tr=$('rows').insertRow();
+    for(const key of ['date','views','clones']) tr.insertCell().textContent=row[key]===null?'—':key==='date'?row.date:format.format(row[key]);
+  }
+  draw(current);
+}
+function exportData(format) {
+  if (!current.length) return;
+  const data=format==='csv'?'date,views,clones\r\n'+current.map(row=>[row.date,row.views??'',row.clones??''].join(',')).join('\r\n'):
+    JSON.stringify({schemaVersion:1,datasetKind:feed.datasetKind,repositories:[{label:feed.repositories[Number($('repo').value)].label,daily:current}]});
+  const url=URL.createObjectURL(new Blob([data],{type:format==='csv'?'text/csv':'application/json'})), link=document.createElement('a');
+  link.href=url; link.download=`repopulse.${format}`; link.click(); setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+for(const id of ['language','repo','compare','start','end']) $(id).addEventListener('change',render);
+$('theme').addEventListener('change',()=>document.documentElement.dataset.theme=$('theme').value);
+for(const id of ['csv','json']) $(id).addEventListener('click',()=>exportData(id));
+render();
+try {
+  const response=await fetch('./feed.json',{mode:'same-origin',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(10000)});
+  if(!response.ok || !response.body) throw Error();
+  const reader=response.body.getReader(), decoder=new TextDecoder('utf-8',{fatal:true});
+  let text='', bytes=0;
+  try { for(;;) { const {done,value}=await reader.read(); if(done) break; bytes+=value.byteLength; if(bytes>16*1024*1024) throw Error(); text+=decoder.decode(value,{stream:true}); } }
+  finally { await reader.cancel(); }
+  feed=validate(JSON.parse(text+decoder.decode()));
+  feed.repositories.forEach((repo,index)=>{const option=document.createElement('option');option.textContent=repo.label;option.value=String(index);$('repo').append(option);$('compare').append(option.cloneNode(true));});
+  phase='ready';
+} catch { phase='error'; }
+render();
+</script>
+</html>
