@@ -4,6 +4,12 @@ import { createHash } from 'node:crypto';
 import { maxHistoryBytes, validateHistory } from '../history/history.mjs';
 
 const path = 'history.json';
+const saveResponseReasons = new Map([
+  [401, 'http_401'], [403, 'http_403'], [404, 'http_404'],
+  [409, 'http_409'], [422, 'http_422'], [429, 'http_429'],
+]);
+const saveFailureReasons = new WeakMap();
+export const githubSaveFailureReason = error => saveFailureReasons.get(error);
 const sha = value => typeof value === 'string' && /^[0-9a-f]{40}$/.test(value);
 const validate = bytes => {
   if (bytes.length > maxHistoryBytes || validateHistory(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes))).datasetKind !== 'private') throw new Error('Invalid private history');
@@ -79,7 +85,12 @@ export function githubStorage(root, { repository, repositoryId, branch, token, t
         return;
       }
       const response = await request(`/contents/${path}`, 'PUT', { message: 'Update private metrics history', branch, sha: revision.blob, content: bytes.toString('base64') });
-      if (response.status !== 200) throw new Error('Private history save rejected; do not retry without restoring');
+      if (response.status !== 200) {
+        const error = new Error('Private history save rejected; do not retry without restoring');
+        const reason = saveResponseReasons.get(response.status);
+        if (reason) saveFailureReasons.set(error, reason);
+        throw error;
+      }
       await response.body?.cancel();
     },
   };

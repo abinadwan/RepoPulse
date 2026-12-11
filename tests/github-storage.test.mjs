@@ -5,6 +5,7 @@ import { mkdtemp, rm, writeFile, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { githubStorage } from '../src/automation/github-storage.mjs';
+import { runPrivate } from '../src/automation/private-run.mjs';
 
 const bytes = Buffer.from('{"schemaVersion":1,"datasetKind":"private","repositories":{}}\n');
 const blob = createHash('sha1').update(`blob ${bytes.length}\0`).update(bytes).digest('hex');
@@ -31,7 +32,9 @@ async function fixture(t, { identity = metadata, saveIdentity = identity, branch
     if (route === '/contents/history.json?ref=data%2Farchive%2B%231') return Response.json({ type: 'file', path: 'history.json', sha: currentBlob });
     assert.equal(route, '/contents/history.json');
     assert.equal(options.method, 'PUT');
-    return Response.json({}, { status: saveStatus });
+    const response = Response.json({ message: 'synthetic-private-response-marker' }, { status: saveStatus, headers: { 'x-fixture': 'synthetic-private-header-marker' } });
+    calls.at(-1).response = response;
+    return response;
   } });
   return { root, calls, storage };
 }
@@ -94,4 +97,30 @@ test('does not retry a conflict or turn it into successful persistence', async t
   await writeFile(join(root, 'history.json'), Buffer.concat([bytes, Buffer.from('\n')]));
   await assert.rejects(storage.save(revision), /save rejected/);
   assert.equal(calls.filter(call => call.method === 'PUT').length, 1);
+});
+
+for (const [saveStatus, reason] of [
+  [401, 'http_401'], [403, 'http_403'], [404, 'http_404'],
+  [409, 'http_409'], [422, 'http_422'], [429, 'http_429'],
+  [201, undefined], [500, undefined],
+]) test(`runner safely reports GitHub save response ${saveStatus}`, async t => {
+  const { root, calls, storage } = await fixture(t, { saveStatus });
+  const reports = [];
+  assert.equal(await runPrivate({
+    args: [root],
+    env: {
+      REPOPULSE_TARGETS_JSON: JSON.stringify({ schemaVersion: 1, repositories: [{ owner: 'example', repo: 'project', expectedId: '42', enabled: true }] }),
+      REPOPULSE_GITHUB_TOKEN: 'synthetic-collection-marker', REPOPULSE_STORAGE_TOKEN: 'fixture',
+      REPOPULSE_STORAGE_REPOSITORY: destination.repository, REPOPULSE_STORAGE_REPOSITORY_ID: String(destination.repositoryId), REPOPULSE_STORAGE_BRANCH: destination.branch,
+    },
+    report: message => reports.push(JSON.parse(message)), output: assert.fail,
+    storageFactory: () => storage,
+    collect: async () => {
+      await writeFile(join(root, 'history.json'), Buffer.concat([bytes, Buffer.from('\n')]));
+      return { available: 1, partial: 0, unavailable: 0 };
+    },
+  }), 1);
+  assert.deepEqual(reports, [{ status: 'failed', stage: 'save', code: 'save_failed', ...(reason ? { reason } : {}) }]);
+  assert.equal(calls.filter(call => call.method === 'PUT').length, 1);
+  assert.equal(calls.at(-1).response.bodyUsed, false);
 });

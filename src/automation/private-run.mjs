@@ -4,7 +4,7 @@ import { pathToFileURL } from 'node:url';
 import { validToken } from '../github/client.mjs';
 import { validateConfiguration } from '../github/collector.mjs';
 import { collectConfigured } from './collect.mjs';
-import { githubStorage, validateStorageDestination } from './github-storage.mjs';
+import { githubSaveFailureReason, githubStorage, validateStorageDestination } from './github-storage.mjs';
 import { persistCollection } from './persist.mjs';
 
 export async function runPrivate({ args, env, output, report, storageFactory = githubStorage, collect = collectConfigured }) {
@@ -50,8 +50,9 @@ export async function runPrivate({ args, env, output, report, storageFactory = g
     });
     output(JSON.stringify(totals));
     return totals.status === 'incomplete' ? 2 : 0;
-  } catch {
-    report(JSON.stringify({ status: 'failed', stage, code }));
+  } catch (error) {
+    const reason = stage === 'save' ? githubSaveFailureReason(error) : undefined;
+    report(JSON.stringify({ status: 'failed', stage, code, ...(reason ? { reason } : {}) }));
     return 1;
   }
 }
