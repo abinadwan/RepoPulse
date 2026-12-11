@@ -1,0 +1,39 @@
+name: P07 synthetic browser smoke
+
+on:
+  push:
+    branches: [develop]
+  pull_request:
+    branches: [develop]
+
+permissions:
+  contents: read
+
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, firefox, webkit]
+    env:
+      BROWSER_ENGINE: ${{ matrix.engine }}
+      PLAYWRIGHT_BROWSERS_PATH: '0'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.21.0'
+      - name: Verify exact LTS runtime
+        run: node -e 'if (process.versions.node !== "24.21.0" || !process.release.lts) process.exit(1)'
+      - name: Install locked CI-only Playwright tooling
+        working-directory: ci/browser
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Install the Playwright-pinned browser and system dependencies
+        working-directory: ci/browser
+        run: node node_modules/playwright-core/cli.js install --with-deps "$BROWSER_ENGINE"
+      - name: Smoke-test the synthetic dashboard
+        run: node --test ci/browser/dashboard.smoke.mjs

@@ -101,8 +101,16 @@ function draw(rows) {
   }
   points.sort((a,b)=>a.time-b.time);
 }
+let chartResizeFrame = null;
 new ResizeObserver(()=>{
-  if(current.length && !$('chart').contains(document.activeElement)) draw(current);
+  if(chartResizeFrame !== null) return;
+  // Redrawing changes SVG layout; do not mutate the observed element during resize delivery.
+  chartResizeFrame = requestAnimationFrame(()=>{
+    chartResizeFrame = null;
+    const chart = $('chart');
+    if(current.length && !chart.contains(document.activeElement) &&
+       chart.viewBox.baseVal.width !== Math.max(260, Math.round(chart.clientWidth))) draw(current);
+  });
 }).observe($('chart'));
 function render() {
   const lang=$('language').value, t=copy[lang], format=new Intl.NumberFormat(lang);
