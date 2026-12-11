@@ -1,7 +1,8 @@
-import { readFile, writeFile } from 'node:fs/promises';
+import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { maxHistoryBytes, validateHistory } from '../history/history.mjs';
+import { readHistorySnapshot } from '../history/store.mjs';
 
 const path = 'history.json';
 const saveResponseReasons = new Map([
@@ -74,8 +75,8 @@ export function githubStorage(root, { repository, repositoryId, branch, token, t
     },
     async save(revision) {
       if (!sha(revision?.blob)) throw new Error('Invalid restored storage revision');
-      const bytes = await readFile(file);
-      validate(bytes);
+      const { bytes, history } = await readHistorySnapshot(root);
+      if (history.datasetKind !== 'private') throw new Error('Invalid private history');
       await verifyDestination();
       if (bytes.equals(revision.bytes)) {
         const current = await request(`/contents/${path}?ref=${branchRef}`, 'GET', undefined, 'application/vnd.github.object+json');

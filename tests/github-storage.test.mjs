@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdtemp, rm, writeFile, readFile } from 'node:fs/promises';
+import { link, mkdtemp, realpath, rm, truncate, writeFile, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { githubStorage } from '../src/automation/github-storage.mjs';
@@ -14,7 +14,7 @@ const metadata = { id: 4123, full_name: 'example/private-metrics', private: true
 const destination = { repository: 'example/private-metrics', repositoryId: 4123, branch: 'data/archive+#1' };
 
 async function fixture(t, { identity = metadata, saveIdentity = identity, branchStatus = 200, tampered = false, saveStatus = 200, currentBlob = blob } = {}) {
-  const root = await mkdtemp(join(tmpdir(), 'repopulse-storage-'));
+  const root = await realpath(await mkdtemp(join(tmpdir(), 'repopulse-storage-')));
   t.after(() => rm(root, { recursive: true }));
   const calls = [];
   const storage = githubStorage(root, { ...destination, token: 'fixture', transport: async (url, options) => {
@@ -52,6 +52,19 @@ test('restores a pinned private blob and sends its revision with a changed save 
   await storage.save(revision);
   assert.equal(calls.at(-2).route, '');
   assert.deepEqual(JSON.parse(calls.at(-1).body), { message: 'Update private metrics history', branch: 'data/archive+#1', sha: blob, content: changed.toString('base64') });
+});
+
+for (const [description, prepare, expected] of [
+  ['multiply linked', (file, root) => link(file, join(root, 'alias.json')), /Unsafe history file/],
+  ['oversized', file => truncate(file, 16 * 1024 * 1024 + 1), /Unsafe history file/],
+  ['non-private', file => writeFile(file, '{"schemaVersion":1,"datasetKind":"synthetic","repositories":{}}\n'), /Invalid private history/],
+]) test(`rejects ${description} local history before a save request`, async t => {
+  const { root, calls, storage } = await fixture(t);
+  const revision = await storage.restore();
+  await prepare(join(root, 'history.json'), root);
+  const restoreCalls = calls.length;
+  await assert.rejects(storage.save(revision), expected);
+  assert.equal(calls.length, restoreCalls);
 });
 
 test('rejects unverified destinations, uninitialized branches, and corrupt blobs without writing', async t => {
