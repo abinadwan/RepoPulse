@@ -22,6 +22,8 @@ export async function runPrivate({ args, env, output, report, storageFactory = g
     if (!validToken(token)) throw new Error();
     code = 'invalid_storage_token';
     if (!validToken(storageToken)) throw new Error();
+    code = 'credentials_not_separate';
+    if (storageToken === token) throw new Error();
     code = 'invalid_targets';
     if (Buffer.byteLength(targets) > 64 * 1024) throw new Error();
     const configuration = JSON.parse(targets);
