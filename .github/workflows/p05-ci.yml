@@ -11,7 +11,12 @@ permissions:
 
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        node: ['24.21.0', '26.14.0']
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -19,7 +24,11 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
-          node-version: '24.21.0'
+          node-version: ${{ matrix.node }}
+      - name: Verify exact LTS runtime
+        env:
+          EXPECTED_NODE: ${{ matrix.node }}
+        run: node -e 'if (process.versions.node !== process.env.EXPECTED_NODE || !process.release.lts) process.exit(1)'
       - run: node --test
       - name: Verify synthetic Pages build without publishing
         run: node --input-type=module -e 'import { buildSyntheticPages } from "./src/automation/pages.mjs"; await buildSyntheticPages(process.env.RUNNER_TEMP + "/repopulse-site");'
