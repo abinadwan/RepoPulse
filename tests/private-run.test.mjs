@@ -11,6 +11,7 @@ for (const [code, overrides, directory] of [
   ['missing_storage_token', { REPOPULSE_STORAGE_TOKEN: '' }, '.'],
   ['invalid_collection_token', { REPOPULSE_GITHUB_TOKEN: 'synthetic invalid' }, '.'],
   ['invalid_storage_token', { REPOPULSE_STORAGE_TOKEN: 'synthetic invalid' }, '.'],
+  ['credentials_not_separate', { REPOPULSE_STORAGE_TOKEN: environment.REPOPULSE_GITHUB_TOKEN }, '.'],
   ['invalid_targets', { REPOPULSE_TARGETS_JSON: '{synthetic-private-marker' }, '.'],
   ['invalid_targets', { REPOPULSE_TARGETS_JSON: '{"schemaVersion":2,"repositories":[]}' }, '.'],
   ['history_directory_unusable', {}, fileURLToPath(import.meta.url)],
