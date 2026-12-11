@@ -1,14 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, writeFile, rm } from 'node:fs/promises';
+import { mkdtemp, writeFile, rm, realpath } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { collectPrivate } from '../src/automation/collect.mjs';
 import { readHistory } from '../src/history/store.mjs';
 
 test('automation persists history and reports only operation totals', async t => {
-  const root = await mkdtemp(join(tmpdir(), 'repopulse-automation-'));
-  t.after(() => rm(root, { recursive: true }));
+  const dir = await mkdtemp(join(tmpdir(), 'repopulse-automation-'));
+  t.after(() => rm(dir, { recursive: true }));
+  const root = await realpath(dir);
   const config = join(root, 'config.json');
   await writeFile(config, JSON.stringify({ schemaVersion: 1, repositories: [{ owner: 'example', repo: 'project', expectedId: '42', enabled: true }] }));
   const totals = await collectPrivate(root, config, { datasetKind: 'synthetic', collector: {

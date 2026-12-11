@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, writeFile, mkdir, rm, rename, readdir } from 'node:fs/promises';
+import { mkdtemp, readFile, writeFile, mkdir, rm, rename, readdir, realpath } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { collectHistory, migrateHistory, readHistory, updateHistory } from '../src/history/store.mjs';
@@ -8,7 +8,7 @@ import { collectHistory, migrateHistory, readHistory, updateHistory } from '../s
 async function root(t) {
   const dir = await mkdtemp(join(tmpdir(), 'repopulse-fixture-'));
   t.after(() => rm(dir, { recursive: true }));
-  return dir;
+  return realpath(dir);
 }
 const dataset = kind => ({ schemaVersion: 1, datasetKind: kind, repositories: {} });
 
