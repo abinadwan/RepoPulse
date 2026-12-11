@@ -1,0 +1,8 @@
+{
+  "name": "repopulse-browser-smoke",
+  "version": "1.0.0",
+  "private": true,
+  "devDependencies": {
+    "playwright-core": "1.66.0"
+  }
+}
