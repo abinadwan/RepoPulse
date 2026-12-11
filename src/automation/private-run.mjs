@@ -4,7 +4,7 @@ import { pathToFileURL } from 'node:url';
 import { validToken } from '../github/client.mjs';
 import { validateConfiguration } from '../github/collector.mjs';
 import { collectConfigured } from './collect.mjs';
-import { githubStorage } from './github-storage.mjs';
+import { githubSaveFailureReason, githubStorage, validateStorageDestination } from './github-storage.mjs';
 import { persistCollection } from './persist.mjs';
 
 export async function runPrivate({ args, env, output, report, storageFactory = githubStorage, collect = collectConfigured }) {
@@ -28,12 +28,17 @@ export async function runPrivate({ args, env, output, report, storageFactory = g
     if (Buffer.byteLength(targets) > 64 * 1024) throw new Error();
     const configuration = JSON.parse(targets);
     if (!validateConfiguration(configuration).some(target => target.enabled)) throw new Error();
+    code = 'invalid_storage_destination';
+    const id = env.REPOPULSE_STORAGE_REPOSITORY_ID;
+    if (typeof id !== 'string' || !/^[1-9][0-9]*$/.test(id)) throw new Error();
+    const destination = { repository: env.REPOPULSE_STORAGE_REPOSITORY, repositoryId: Number(id), branch: env.REPOPULSE_STORAGE_BRANCH };
+    validateStorageDestination(destination);
     code = 'history_directory_unusable';
     const root = await realpath(args[0]);
     if (!(await stat(root)).isDirectory()) throw new Error();
     await access(root, constants.W_OK);
     stage = 'restore'; code = 'restore_failed';
-    const storage = storageFactory(root, { token: storageToken });
+    const storage = storageFactory(root, { ...destination, token: storageToken });
     delete env.REPOPULSE_STORAGE_TOKEN;
     const totals = await persistCollection({
       restore: () => storage.restore(),
@@ -45,8 +50,9 @@ export async function runPrivate({ args, env, output, report, storageFactory = g
     });
     output(JSON.stringify(totals));
     return totals.status === 'incomplete' ? 2 : 0;
-  } catch {
-    report(JSON.stringify({ status: 'failed', stage, code }));
+  } catch (error) {
+    const reason = stage === 'save' ? githubSaveFailureReason(error) : undefined;
+    report(JSON.stringify({ status: 'failed', stage, code, ...(reason ? { reason } : {}) }));
     return 1;
   }
 }

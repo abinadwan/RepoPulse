@@ -45,8 +45,11 @@ async function replace(root, destination, bytes, install) {
     if (!installed) await unlink(temp);
   }
 }
+export async function readHistorySnapshot(root) {
+  return load(join(await directory(root), 'history.json'));
+}
 export async function readHistory(root) {
-  return (await load(join(await directory(root), 'history.json'))).history;
+  return (await readHistorySnapshot(root)).history;
 }
 export async function updateHistory(root, datasetKind, update, { rewrite = false, requireExisting = false, install = rename } = {}) {
   const initial = emptyHistory(datasetKind);
