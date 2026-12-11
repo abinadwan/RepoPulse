@@ -3,16 +3,24 @@ import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { maxHistoryBytes, validateHistory } from '../history/history.mjs';
 
-const repository = 'abinadwan/RepoPulse-Data';
-const branch = 'main';
-const base = `https://api.github.com/repos/${repository}`;
 const path = 'history.json';
 const sha = value => typeof value === 'string' && /^[0-9a-f]{40}$/.test(value);
 const validate = bytes => {
   if (bytes.length > maxHistoryBytes || validateHistory(JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes))).datasetKind !== 'private') throw new Error('Invalid private history');
 };
 
-export function githubStorage(root, { token, transport = fetch } = {}) {
+export function validateStorageDestination({ repository, repositoryId, branch }) {
+  if (typeof repository !== 'string' || !/^[a-z\d][a-z\d-]*\/[a-z\d_.-]+$/i.test(repository) || /\/\.{1,2}$/.test(repository) ||
+      !Number.isSafeInteger(repositoryId) || repositoryId < 1 ||
+      typeof branch !== 'string' || !branch.isWellFormed() || branch.startsWith('-') || branch.startsWith('refs/') || branch === '@' ||
+      /[\x00-\x20\x7f~^:?*\[\\]|\.\.|@\{|\.$/.test(branch) ||
+      branch.split('/').some(part => !part || part.startsWith('.') || part.endsWith('.lock'))) throw new Error('Invalid storage destination');
+}
+
+export function githubStorage(root, { repository, repositoryId, branch, token, transport = fetch } = {}) {
+  validateStorageDestination({ repository, repositoryId, branch });
+  const base = `https://api.github.com/repos/${repository}`;
+  const branchRef = encodeURIComponent(branch);
   if (typeof token !== 'string' || !token.trim()) throw new Error('Missing storage credential');
   async function request(route, method = 'GET', body, accept = 'application/vnd.github+json') {
     return transport(base + route, { method, redirect: 'error', signal: AbortSignal.timeout(30000), headers: {
@@ -23,13 +31,13 @@ export function githubStorage(root, { token, transport = fetch } = {}) {
     const response = await request('');
     if (response.status !== 200) throw new Error('Storage identity unavailable');
     const info = await response.json();
-    if (info.id !== 1491384743 || info.full_name !== repository || info.private !== true || info.visibility !== 'private' || info.default_branch !== branch || info.archived !== false) throw new Error('Unexpected storage identity');
+    if (info.id !== repositoryId || info.full_name !== repository || info.private !== true || info.visibility !== 'private' || info.default_branch !== branch || info.archived !== false) throw new Error('Unexpected storage identity');
   }
   const file = join(root, path);
   return {
     async restore() {
       await verifyDestination();
-      const response = await request(`/branches/${branch}`);
+      const response = await request(`/branches/${branchRef}`);
       if (response.status !== 200) throw new Error('Storage branch unavailable; initialize it separately');
       const head = (await response.json()).commit?.sha;
       if (!sha(head)) throw new Error('Invalid storage branch revision');
@@ -64,7 +72,7 @@ export function githubStorage(root, { token, transport = fetch } = {}) {
       validate(bytes);
       await verifyDestination();
       if (bytes.equals(revision.bytes)) {
-        const current = await request(`/contents/${path}?ref=${branch}`, 'GET', undefined, 'application/vnd.github.object+json');
+        const current = await request(`/contents/${path}?ref=${branchRef}`, 'GET', undefined, 'application/vnd.github.object+json');
         if (current.status !== 200) throw new Error('Storage revision changed or unavailable');
         const entry = await current.json();
         if (entry.type !== 'file' || entry.path !== path || entry.sha !== revision.blob) throw new Error('Storage revision changed');
