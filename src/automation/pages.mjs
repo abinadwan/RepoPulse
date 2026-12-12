@@ -62,19 +62,22 @@ export async function buildLivePages(output, directory, digest, { verifyPublic, 
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  let stage = 'input validation';
   try {
-    const { FEED_SHA256: sha, PUBLIC_METADATA_TOKEN: token } = process.env;
+    const { FEED_SHA256: sha } = process.env;
     const [, , directory, output, extra] = process.argv;
     if (!directory || !output || extra !== undefined) throw new Error();
     await buildLivePages(output, directory, sha, {
       verifyPublic: async name => {
         const route = repositorySlug(name);
-        const repo = await githubRead('/repos/' + route, token);
+        stage = 'anonymous public metadata';
+        const repo = await githubRead('/repos/' + route, null);
+        stage = 'visibility or site assembly';
         return repo?.private === false && repo.visibility === 'public' && repositorySlug(repo.full_name) === route;
       }
     });
   } catch {
-    console.error('Live Pages build refused.');
+    console.error('Live Pages build refused: ' + stage);
     process.exitCode = 1;
   }
 }

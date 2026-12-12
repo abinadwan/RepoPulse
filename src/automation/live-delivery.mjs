@@ -12,13 +12,14 @@ const bad = label => { throw new Error(label); };
 export const publicationMaxAge = 48 * 60 * 60 * 1000;
 
 export async function githubRead(path, token, transport = fetch) {
-  if (!validToken(token) || typeof path !== 'string' || !path.startsWith('/repos/')) bad('Invalid API request');
+  const anonymous = token === null && typeof path === 'string' && /^\/repos\/[a-z0-9-]+\/[a-z0-9_.-]+$/i.test(path);
+  if ((!anonymous && !validToken(token)) || typeof path !== 'string' || !path.startsWith('/repos/')) bad('Invalid API request');
   const url = new URL(path, apiOrigin);
   if (url.origin !== apiOrigin) bad('Invalid API origin');
   const response = await transport(url, {
     redirect: 'error',
     signal: AbortSignal.timeout(10_000),
-    headers: { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2026-03-10' }
+    headers: { ...(anonymous ? {} : { Authorization: 'Bearer ' + token }), Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2026-03-10' }
   });
   if (!response.ok || !response.body) bad('Publication metadata unavailable');
   const chunks = [];

@@ -8,7 +8,7 @@ import { ApiError } from '../src/github/client.mjs';
 import { emptyHistory, mergeCollection } from '../src/history/history.mjs';
 import { validateLiveFeed } from '../src/history/live-feed-schema.mjs';
 import { exportLiveFeed, liveFeedBytes } from '../src/automation/export-live-feed.mjs';
-import { dispatchFeed, verifyDelivery } from '../src/automation/live-delivery.mjs';
+import { dispatchFeed, verifyDelivery, githubRead } from '../src/automation/live-delivery.mjs';
 import { buildLivePages, readLiveFeed } from '../src/automation/pages.mjs';
 
 const updatedAt = '2026-01-04T02:00:00.000Z';
@@ -189,6 +189,16 @@ test('dispatch diagnostics never include credentials, transport errors or respon
     { message: 'Invalid dispatch credential' });
 });
 
+test('anonymous metadata reads omit credentials and cannot read actions', async () => {
+  await githubRead('/repos/example/project', null, async (url, options) => {
+    assert.equal(url.origin, 'https://api.github.com');
+    assert.equal(options.redirect, 'error');
+    assert.equal(Object.hasOwn(options.headers, 'Authorization'), false);
+    return Response.json({});
+  });
+  await assert.rejects(githubRead('/repos/example/project/actions/runs', null, () => assert.fail()), /Invalid API/);
+});
+
 test('normal Pages CI has no deployment while production gates by event, caller and concurrency', async () => {
   const [synthetic, live] = await Promise.all(['pages.yml', 'live-pages.yml'].map(file =>
     readFile(new URL('../.github/workflows/' + file, import.meta.url), 'utf8')));
@@ -197,6 +207,7 @@ test('normal Pages CI has no deployment while production gates by event, caller 
   assert.doesNotMatch(live, /pull_request|buildSyntheticPages/);
   assert.match(live, /group: github-pages\s+cancel-in-progress: false/);
   assert.match(live, /REPOPULSE_PUBLISHER_ACTOR_ID/);
+  assert.doesNotMatch(live, /PUBLIC_METADATA_TOKEN/);
   // A delayed approval or deploy-only retry cannot reuse the build job's checks.
   const deploy = live.split(/\n  deploy:\s/)[1];
   assert.ok(/name: github-pages[\s\S]*live-delivery\.mjs verify[\s\S]*actions\/download-artifact[\s\S]*pages\.mjs [\s\S]*live-delivery\.mjs verify[\s\S]*actions\/deploy-pages/.test(deploy));
