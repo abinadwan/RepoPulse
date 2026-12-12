@@ -1,4 +1,4 @@
-# RepoPulse
+# ![RepoPulse — Your repositories. Your metrics. Your pulse.](docs/images/banner.svg)
 
 Track GitHub traffic beyond the 14-day window. RepoPulse collects metrics from repositories you manage and keeps successive observations in a separate private GitHub repository. The bilingual dashboard lets you explore daily views and clones without giving your browser a GitHub token.
 
@@ -27,6 +27,18 @@ Open <http://127.0.0.1:4173/>. If the port is busy, run `node dashboard/preview.
 3. Choose **Example library** under **Compare with**. Compare totals **and days with data** in the summary below the table. The chart and CSV/JSON exports still cover only the primary repository and selected dates.
 4. Switch **Language** to Arabic for a right-to-left layout. **Appearance** follows your system or uses a light or dark theme.
 
+## Traffic examples
+
+These standalone illustrations use synthetic data. They explain how to read the numbers, not additional dashboard controls. Select any chart to enlarge it.
+
+[![Repository views by UTC day, with no sample on January 4](docs/images/views.svg)](docs/images/views.svg)
+
+[![Daily clones, with missing observations on January 4 and 5](docs/images/clones.svg)](docs/images/clones.svg)
+
+[![Repository comparison using only January 1 and 2, the two dates both projects share](docs/images/comparison.svg)](docs/images/comparison.svg)
+
+[![Historical traffic trends illustrated with synthetic observations](docs/images/trends.svg)](docs/images/trends.svg)
+
 ## Collect your own metrics
 
 The collector uses GitHub Actions. You need access to the repositories you monitor and two private repositories of your own.
@@ -35,13 +47,35 @@ The collector uses GitHub Actions. You need access to the repositories you monit
 2. Configure the storage identity and target list. Use a read-only collection token and a different token that can write only to storage.
 3. Follow the [installation and configuration guide](docs/INSTALLATION.md) to enable and run **Private instance collection** manually. Verify the result in private storage before relying on it. The reusable workflow does not schedule runs or deploy a site.
 
+### Installation at a glance
+
 ```mermaid
-flowchart LR
-    API[GitHub REST API] -->|Read metrics| Job[Private Actions runner]
-    Store[(Private history)] -->|Restore| Job
-    Job -->|Save against restored revision| Store
-    Sample[Synthetic feed] --> UI[Static dashboard]
-    UI --> Export[CSV or JSON]
+flowchart TD
+    A[Create private source and storage] --> B{Existing history?}
+    B -->|Yes| C[Keep history and verify backup]
+    B -->|No| D[Initialize empty history once]
+    C --> E[Set storage identity and targets]
+    D --> E
+    E --> F[Configure two scoped tokens]
+    F --> G[Enable and confirm manual run]
+    G --> H[Check result and storage revision]
+```
+
+### Where the data goes
+
+```mermaid
+flowchart TD
+    subgraph Private[Private collection]
+        API[GitHub REST API] -->|Read only| Job[GitHub Actions]
+        Store[(Private history)] -->|Restore| Job
+        Job -->|Revision-checked save| Store
+    end
+    subgraph Demo[Public-safe demo]
+        Sample[Synthetic feed and dashboard] --> Build[Static build]
+        Build -.->|Optional deployment| Pages[GitHub Pages]
+        Pages --> UI[Browser dashboard]
+        UI --> Export[CSV or JSON]
+    end
 ```
 
 **Why two paths?** The browser reads a limited daily traffic feed, not the private history format. Running the collector does not update the demo. The Pages build accepts only the pinned synthetic sample.

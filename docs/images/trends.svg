@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="380" viewBox="0 0 480 380" role="img" aria-labelledby="title desc" font-family="system-ui, sans-serif" xml:lang="en">
+  <title id="title">Traffic trends · Synthetic data</title>
+  <desc id="desc">Example project, January 1–6, 2026 UTC. Views: 42, 55, 61, missing, 58, 73. Clones: 7, 9, 12, missing, missing, 14. Missing counts are not zero.</desc>
+  <defs>
+    <linearGradient id="paper" x2="0" y2="100%">
+      <stop stop-color="#fff"/>
+      <stop offset="1" stop-color="#f4f6fb"/>
+    </linearGradient>
+  </defs>
+  <rect x="1" y="1" width="478" height="378" rx="24" fill="url(#paper)" stroke="#dce1ef" stroke-width="2"/>
+  <text x="24" y="44" font-size="29" font-weight="750" text-anchor="start" fill="#18223a">Traffic trends</text>
+  <rect x="351" y="16" width="108" height="36" rx="18" fill="#eceaff"/>
+  <text x="405" y="40" font-size="18" font-weight="650" text-anchor="middle" fill="#5145d6">Synthetic</text>
+  <text x="24" y="78" font-size="18" font-weight="500" text-anchor="start" fill="#495671">Example project · Jan 1–6, 2026 UTC</text>
+  <path d="M52 278H454" stroke="#abb6ce" stroke-width="1.5"/>
+  <text x="41" y="284" font-size="18" font-weight="500" text-anchor="end" fill="#495671">0</text>
+  <path d="M52 238H454" stroke="#dce1ef" stroke-width="1.5"/>
+  <text x="41" y="244" font-size="18" font-weight="500" text-anchor="end" fill="#495671">20</text>
+  <path d="M52 198H454" stroke="#dce1ef" stroke-width="1.5"/>
+  <text x="41" y="204" font-size="18" font-weight="500" text-anchor="end" fill="#495671">40</text>
+  <path d="M52 158H454" stroke="#dce1ef" stroke-width="1.5"/>
+  <text x="41" y="164" font-size="18" font-weight="500" text-anchor="end" fill="#495671">60</text>
+  <path d="M52 118H454" stroke="#dce1ef" stroke-width="1.5"/>
+  <text x="41" y="124" font-size="18" font-weight="500" text-anchor="end" fill="#495671">80</text>
+  <text x="85" y="308" font-size="19" font-weight="600" text-anchor="middle" fill="#18223a">1</text>
+  <text x="152" y="308" font-size="19" font-weight="600" text-anchor="middle" fill="#18223a">2</text>
+  <text x="219" y="308" font-size="19" font-weight="600" text-anchor="middle" fill="#18223a">3</text>
+  <text x="286" y="308" font-size="19" font-weight="600" text-anchor="middle" fill="#18223a">4</text>
+  <text x="353" y="308" font-size="19" font-weight="600" text-anchor="middle" fill="#18223a">5</text>
+  <text x="420" y="308" font-size="19" font-weight="600" text-anchor="middle" fill="#18223a">6</text>
+  <path d="M85 194L152 168L219 156M353 162L420 132" fill="none" stroke="#5145d6" stroke-width="4" stroke-linejoin="round"/>
+  <circle cx="85" cy="194" r="6" fill="#5145d6"/>
+  <text x="85" y="181" font-size="20" font-weight="700" paint-order="stroke" stroke="#fafbfe" stroke-width="4" text-anchor="middle" fill="#5145d6">42</text>
+  <circle cx="152" cy="168" r="6" fill="#5145d6"/>
+  <text x="152" y="155" font-size="20" font-weight="700" paint-order="stroke" stroke="#fafbfe" stroke-width="4" text-anchor="middle" fill="#5145d6">55</text>
+  <circle cx="219" cy="156" r="6" fill="#5145d6"/>
+  <text x="219" y="143" font-size="20" font-weight="700" paint-order="stroke" stroke="#fafbfe" stroke-width="4" text-anchor="middle" fill="#5145d6">61</text>
+  <circle cx="353" cy="162" r="6" fill="#5145d6"/>
+  <text x="353" y="149" font-size="20" font-weight="700" paint-order="stroke" stroke="#fafbfe" stroke-width="4" text-anchor="middle" fill="#5145d6">58</text>
+  <circle cx="420" cy="132" r="6" fill="#5145d6"/>
+  <text x="420" y="119" font-size="20" font-weight="700" paint-order="stroke" stroke="#fafbfe" stroke-width="4" text-anchor="middle" fill="#5145d6">73</text>
+  <path d="M85 264L152 260L219 254M420 250" fill="none" stroke="#00796c" stroke-width="4" stroke-linejoin="round"/>
+  <rect x="79" y="258" width="12" height="12" rx="2" fill="#00796c"/>
+  <text x="85" y="251" font-size="20" font-weight="700" paint-order="stroke" stroke="#fafbfe" stroke-width="4" text-anchor="middle" fill="#00796c">7</text>
+  <rect x="146" y="254" width="12" height="12" rx="2" fill="#00796c"/>
+  <text x="152" y="247" font-size="20" font-weight="700" paint-order="stroke" stroke="#fafbfe" stroke-width="4" text-anchor="middle" fill="#00796c">9</text>
+  <rect x="213" y="248" width="12" height="12" rx="2" fill="#00796c"/>
+  <text x="219" y="241" font-size="20" font-weight="700" paint-order="stroke" stroke="#fafbfe" stroke-width="4" text-anchor="middle" fill="#00796c">12</text>
+  <rect x="414" y="244" width="12" height="12" rx="2" fill="#00796c"/>
+  <text x="420" y="237" font-size="20" font-weight="700" paint-order="stroke" stroke="#fafbfe" stroke-width="4" text-anchor="middle" fill="#00796c">14</text>
+  <circle cx="32" cy="346" r="7" fill="#5145d6"/>
+  <text x="48" y="353" font-size="18" font-weight="650" text-anchor="start" fill="#5145d6">Views</text>
+  <rect x="121" y="339" width="14" height="14" rx="2" fill="#00796c"/>
+  <text x="144" y="353" font-size="18" font-weight="650" text-anchor="start" fill="#00796c">Clones</text>
+  <text x="455" y="353" font-size="18" font-weight="500" text-anchor="end" fill="#495671">Gaps = missing data</text>
+</svg>
