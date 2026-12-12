@@ -1,5 +1,25 @@
 # Project state
 
+## P10 banner and security audit verification — 2026-12-12
+
+[PR #17](https://github.com/abinadwan/RepoPulse/pull/17) remains a draft from `fix/p10-release-readiness` to `main`. This checkpoint records the tested implementation at `56a49580286b2cb3744a578d59bfcafff184ca88`. The evidence-only checkpoint commit follows that implementation.
+
+- `0796bed78c8ce548cecfdd0954c05a52e56254d2` embeds the approved PNG in README. Lossless optimization kept the original 2172 × 724 RGB pixels and reduced the file from 1,709,379 to 1,142,999 bytes. The rendered GitHub README loaded the image at desktop and 390 px mobile widths. The source image inventory includes both the PNG and the retained SVG. The synthetic Pages allowlist remains separate from documentation imagery.
+- At `917604659f489c3368557057be645d2335412b1b`, Semgrep 1.120.0 failed during a protobuf import under Python 3.14 in the [push](https://github.com/abinadwan/RepoPulse/actions/runs/49003819115) and [pull request](https://github.com/abinadwan/RepoPulse/actions/runs/49003825718) runs. Pinning Python 3.12.16 in `2bd6b9f6463a503f7d88315020c9c9bccc1ae876` removed that import failure and revealed a second failure in the old OpenTelemetry dependency, which imports the unavailable `pkg_resources` module. The [push](https://github.com/abinadwan/RepoPulse/actions/runs/49004537556) and [pull request](https://github.com/abinadwan/RepoPulse/actions/runs/49004543835) logs record the second failure.
+- The tested implementation pins Semgrep 1.189.0, CPython 3.12.16, and the full commit SHA of the official setup-python v7.1.0 action. It preserves both rule packs, the scanner's failure exit code, and read-only repository contents permissions. The job prints rule identifiers and counts. Raw findings stay in runner temporary storage.
+
+| Check | Push | Pull request |
+| --- | --- | --- |
+| Node and synthetic Pages build | [4/4](https://github.com/abinadwan/RepoPulse/actions/runs/49004781436) | [4/4](https://github.com/abinadwan/RepoPulse/actions/runs/49004787215) |
+| Chromium, Firefox, WebKit | [3/3](https://github.com/abinadwan/RepoPulse/actions/runs/49004781438) | [3/3](https://github.com/abinadwan/RepoPulse/actions/runs/49004787153) |
+| Gitleaks, Semgrep, npm audit, zizmor | [4/4](https://github.com/abinadwan/RepoPulse/actions/runs/49004781525) | [4/4](https://github.com/abinadwan/RepoPulse/actions/runs/49004787127) |
+
+Semgrep reported 62 scanned paths, zero findings, and zero scan errors in each event. The other automated security checks passed in their configured scope. An independent security review, a full history and final distribution audit, verification of the vulnerability-reporting channel, and owner approval of the public-release strategy remain open. Branch protection remains deferred until public availability. The repository stays private. P10 remains open.
+
+## P10 release-readiness checkpoint — 2026-12-12
+
+PR #15 integrated the candidate into main at `cd8a1966a60a197021420b364d21547d1bbefe81`. Hosted synthetic Node and browser workflows passed all seven jobs. The owner removed develop; main is the sole baseline. Branch protection is deferred by the owner until public visibility, and remains a release gate. Public distribution, Pages, release, full history inspection, independent review and vulnerability reporting channel verification remain pending. This checkpoint is private and must be excluded from distribution.
+
 ## Current checkpoint — P10 design candidate
 
 The owner handover records P00–P09 accepted and progress at 90.91%. GitHub PR #15 was verified open and draft, with `develop` at `8000bc40b4d3fc480db748ace58567cf1eca65e3` and `main` at `0fe9479d9625a36c6a303e99c3a5d8e45340bcd6`. Local design work starts from that verified `develop` revision.

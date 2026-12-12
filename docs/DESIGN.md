@@ -9,7 +9,8 @@ The mark joins two repository nodes with a stepped activity trace. It uses everg
 | [Monochrome logo](images/logo-mono.svg) | Single-ink applications on a light surface |
 | [Mark](images/logo-mark.svg) · [Wordmark](images/wordmark.svg) | Compact identification and text-only lockup |
 | [Favicon](images/favicon.svg) | Reference SVG for the embedded dashboard icon |
-| [README banner](images/banner.svg) | Repository landing page |
+| [README banner](images/banner.png) | Approved artwork for the repository landing page |
+| [Original SVG banner](images/banner.svg) | Retained vector artwork from the brand kit |
 | [Social preview PNG](images/social-preview.png) · [SVG source](images/social-preview.svg) | 1280 × 640 repository preview |
 | [Views](images/views.svg) · [Clones](images/clones.svg) · [Comparison](images/comparison.svg) · [History](images/trends.svg) | Self-contained synthetic examples |
 

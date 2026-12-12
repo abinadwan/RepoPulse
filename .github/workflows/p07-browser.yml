@@ -2,9 +2,9 @@ name: P07 synthetic browser smoke
 
 on:
   push:
-    branches: [develop, main]
+    branches: [main, 'feature/**', 'fix/**', 'release/**']
   pull_request:
-    branches: [develop, main]
+    branches: [main]
 
 permissions:
   contents: read

@@ -19,7 +19,7 @@ concurrency:
 
 jobs:
   verify:
-    if: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.confirm_live == true)) }}
+    if: ${{ github.event.repository.private == true && github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.confirm_live == true)) }}
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:

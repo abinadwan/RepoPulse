@@ -1,0 +1,102 @@
+name: Security audit
+
+on:
+  push:
+    branches: [main, 'feature/**', 'fix/**', 'release/**']
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: '23 3 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  secrets:
+    name: Gitleaks history scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install pinned scanner
+        run: go install github.com/zricethezav/gitleaks/v8@v8.24.3
+      - name: Scan reachable Git history
+        run: |
+          "$(go env GOPATH)/bin/gitleaks" git --redact=100 --no-banner --log-opts="--all" .
+
+  sast:
+    name: Semgrep static analysis
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      # Keep the scanner runtime independent of the runner image's default Python.
+      - name: Set up the pinned scanner runtime
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12.16'
+      - name: Install pinned scanner
+        run: |
+          python -m venv "$RUNNER_TEMP/semgrep"
+          "$RUNNER_TEMP/semgrep/bin/python" -m pip install --disable-pip-version-check semgrep==1.189.0
+      - name: Scan source
+        run: |
+          report="$RUNNER_TEMP/semgrep.json"
+          scan_status=0
+          "$RUNNER_TEMP/semgrep/bin/semgrep" scan --config p/javascript --config p/security-audit --metrics=off --disable-version-check --error --quiet --json --output "$report" . || scan_status=$?
+          if [[ -s "$report" ]]; then
+            python - "$report" <<'PY'
+          from collections import Counter
+          import json
+          from pathlib import Path
+          import re
+          import sys
+
+          report = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+          findings = report["results"]
+          scanned = report.get("paths", {}).get("scanned", [])
+          print(f"Semgrep scanned {len(scanned)} paths, with {len(findings)} findings and {len(report['errors'])} scan errors.")
+          for rule, count in sorted(Counter(finding["check_id"] for finding in findings).items()):
+              label = rule if re.fullmatch(r"[a-zA-Z0-9_.-]{1,200}", rule) else "(nonstandard rule ID)"
+              print(f"Rule {label}: {count}")
+          PY
+          elif [[ "$scan_status" -eq 0 ]]; then
+            echo "Semgrep returned success without a report."
+            exit 1
+          fi
+          exit "$scan_status"
+
+  dependencies:
+    name: npm dependency audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.21.0'
+      - name: Audit browser test dependencies without installing packages
+        working-directory: ci/browser
+        run: npm audit --package-lock-only --ignore-scripts --audit-level=moderate
+
+  workflows:
+    name: zizmor workflow audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install pinned scanner
+        run: python3 -m venv "$RUNNER_TEMP/zizmor" && "$RUNNER_TEMP/zizmor/bin/pip" install zizmor==1.11.0
+      - name: Audit workflows without API credentials
+        run: |
+          "$RUNNER_TEMP/zizmor/bin/zizmor" --offline --format json .github/workflows > "$RUNNER_TEMP/zizmor.json"
