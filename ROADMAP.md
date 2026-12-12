@@ -1,6 +1,6 @@
 # Roadmap
 
-See the [phase gates](docs/DEVELOPMENT_PLAN.md) and [verification matrix](docs/ACCEPTANCE_CRITERIA.md). Statuses reflect completed evidence, not forecast dates.
+These milestones describe the scope of the v0.1.0 work. See the [changelog](CHANGELOG.md) for verified features and release limitations.
 
 - P00 — Foundation and baseline verification: accepted with limitations
 - P01 — Architecture and data contracts: accepted with limitations
