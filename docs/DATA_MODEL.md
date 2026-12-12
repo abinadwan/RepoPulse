@@ -1,6 +1,8 @@
-# JSON v1 contract (proposed)
+# JSON v1 contracts
 
-Configuration is private, `{schemaVersion:1,repositories:[{owner,repo,expectedId,enabled}]}`. Require distinct case-insensitive slugs and distinct pinned IDs. Enrollment resolves the ID using metadata and shows it to the operator before collection; no slug-only enrollment or automatic pin change. `expectedId` is the canonical decimal string form of GitHub's positive integer repository ID. Reject unsafe numeric IDs rather than rounding. The collector never reads credentials from JSON. Reject unknown schema versions and unsupported configuration keys.
+## Configuration and history
+
+Configuration is private, `{schemaVersion:1,repositories:[{owner,repo,expectedId,enabled}]}`. Require distinct case-insensitive slugs and distinct pinned IDs. The operator must verify and supply the ID before collection. The collector checks it against metadata; there is no slug-only enrollment or automatic pin change. Configure at most 100 targets, with at least one enabled for a private run. `expectedId` is the canonical decimal string form of GitHub's positive integer repository ID. Reject unsafe numeric IDs rather than rounding. The collector never reads credentials from JSON. Reject unknown schema versions and unsupported configuration keys.
 
 History is a single private JSON document `{schemaVersion:1,datasetKind,repositories}` with `datasetKind` either `private` or `synthetic`. Repositories are keyed by stable repository ID; each stores `identity:{id,nodeId,slug,private,lastSeenAt}`, named `series` below, and operation health records. `nodeId` is opaque; the numeric ID is canonical and the node ID is corroborating metadata. Repository names and release tags are display labels, not keys. All timestamps are canonical UTC ISO strings and date keys are real Gregorian dates. Counters are nonnegative safe integers.
 
@@ -40,4 +42,10 @@ Synthetic shape examples (one series, not a full dataset):
 
 January 5 is missing, not zero. Exact replay keeps these four keys, and a newer complete January 3 observation replaces its partial value rather than adding to it.
 
-Migration is an explicit local operation: validate v1 on read, reject future versions without modifying them, and require future migrations to preserve IDs, counts, gaps and timestamps. Validate converted output before replace, with a retained validated prior copy. No migration beyond v1 is defined in P01.
+Migration is an explicit local operation: validate v1 on read, reject future versions without modifying them, and require future migrations to preserve IDs, counts, gaps and timestamps. Validate converted output before replace, with a retained validated prior copy. `migrateHistory` rewrites an existing validated v1 document; it does not convert other versions.
+
+## Dashboard feed
+
+The feed is a separate v1 document: `{schemaVersion:1,datasetKind,repositories:[{label,daily:[{date,views,clones}]}]}`. `datasetKind` is `synthetic` or `approved-public`, never `private`. The dashboard accepts up to 16 MiB, 100 distinct repository labels and 3,660 strictly ascending daily rows per label.
+
+The [projection](../src/history/public-feed.mjs) selects UTC dates in `[start,end)` and includes only available counts. If one metric is absent, partial or unavailable, its value is `null`; if neither is available, the date is omitted. An explicit zero stays zero. No IDs, uniques, health records or observation timestamps are included.
