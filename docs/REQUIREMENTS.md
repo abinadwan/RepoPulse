@@ -10,4 +10,4 @@
 
 Never sum overlapping traffic windows. Label sums of daily uniques as sums of daily uniques, not period-level unique people. Asset downloads do not represent installs, clones, or generated source archive downloads.
 
-Security gates include schema validation, safe paths, text-safe UI rendering, CSV formula mitigation, no secrets in client/logs/history, pinned action revisions, token expiry/rotation, and explicit publication authorization. See [acceptance criteria](ACCEPTANCE_CRITERIA.md).
+Security gates include schema validation, safe paths, text-safe UI rendering, CSV formula mitigation, no secrets in client/logs/history, pinned action revisions, token expiry/rotation, and explicit publication authorization. See the [security model](SECURITY_MODEL.md).

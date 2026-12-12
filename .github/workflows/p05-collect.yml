@@ -1,6 +1,8 @@
-name: Private metrics collection
+name: Private metrics collection verification
 
 on:
+  schedule:
+    - cron: '23 2 * * *'
   workflow_dispatch:
     inputs:
       confirm_live:
@@ -10,31 +12,33 @@ on:
 
 permissions:
   contents: read
+
 concurrency:
   group: repopulse-private-collection
   cancel-in-progress: false
 
 jobs:
-  collect:
-    # No automatic trigger; the operator must separately authorize each run.
-    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/feature/p05-automation' && inputs.confirm_live == true }}
+  verify:
+    if: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.confirm_live == true)) }}
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
+          ref: '0fb3b589dd43e37dcf6ac489a57d1fd48a0f71d4'
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24.21.0'
-      - name: Restore, collect and save private history (disabled)
+      - name: Verify pinned candidate and runtime
+        run: |
+          test "$(git rev-parse HEAD)" = 0fb3b589dd43e37dcf6ac489a57d1fd48a0f71d4
+          node -e 'if (process.version !== "v24.21.0" || process.release.lts !== "Krypton") process.exit(1)'
+      - name: Restore, collect and save private history
         env:
           REPOPULSE_GITHUB_TOKEN: ${{ secrets.REPOPULSE_GITHUB_TOKEN }}
           REPOPULSE_STORAGE_TOKEN: ${{ secrets.REPOPULSE_STORAGE_TOKEN }}
           REPOPULSE_TARGETS_JSON: ${{ secrets.REPOPULSE_TARGETS_JSON }}
         run: |
-          if ! history=$(mktemp -d "$RUNNER_TEMP/repopulse-history.XXXXXXXX" 2>/dev/null); then
-            printf '%s\n' '{"status":"failed","stage":"preflight","code":"history_directory_creation_failed"}' >&2
-            exit 1
-          fi
+          history=$(mktemp -d "$RUNNER_TEMP/repopulse-history.XXXXXXXX")
           node src/automation/private-run.mjs "$history"

@@ -3,5 +3,9 @@
 ## Unreleased
 
 - Establish project requirements, governance, and release gates. No product release yet.
-- Add a read-only GitHub collector and synthetic contract tests; live GitHub verification remains pending.
+- Add a read-only GitHub collector and validated, revision-checked private history storage. Verify Release Assets against an isolated private test fixture.
+- Add a credential-free synthetic dashboard with English and Arabic, responsive charts, and CSV/JSON exports. The Pages build packages only the synthetic site and license; it does not deploy.
+- Support opt-in private installation with separate collection and storage credentials. Rehearse an in-place upgrade without reinitializing history.
+- Verify Windows and Linux on Node.js 24.21.0 and 26.14.0 LTS, and test the synthetic dashboard in Chromium, Firefox and WebKit.
+- Release limitations: live asset evidence covers an isolated fixture, not all tracked repositories. Public deployment and distribution require separate approval and verified branch protection.
 - Reject unsupported collector configuration fields, harden throttling and interrupted-response handling, and withhold ambiguous release asset attribution.
