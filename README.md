@@ -1,4 +1,4 @@
-# ![RepoPulse — Your repositories. Your metrics. Your pulse.](docs/images/banner.svg)
+# ![RepoPulse — Your repositories. Your metrics. Your pulse.](docs/images/banner.png)
 
 **Keep a longer view of your GitHub traffic.** RepoPulse records daily views and clones before GitHub's rolling 14-day window moves on. Explore and compare that retained history in a bilingual dashboard, with per-metric coverage and CSV or JSON exports.
 
