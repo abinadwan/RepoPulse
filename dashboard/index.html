@@ -223,10 +223,11 @@ footer { border-block-start: 1px solid var(--border); padding-block: var(--s4) v
   </section>
   <p class="notice" id="rangeMessage" role="status"></p>
   <p id="actionStatus" role="status"></p>
+  <p id="feedFreshness" class="subtle" role="status" hidden></p>
   <div id="cards" class="cards"></div>
   <div class="workspace" id="workspace">
     <section class="panel" id="details" aria-labelledby="chartTitle" hidden>
-      <div class="panel-head"><div><h2 id="chartTitle"></h2><p class="subtle" id="axisNote"></p></div><div class="legend" id="legend"></div></div>
+      <div class="panel-head"><div><h2 id="chartTitle"></h2><p class="subtle" id="axisNote"></p></div><label id="metricModeLabel" hidden><span id="metricLabel"></span><select id="metricMode"><option value="totals"></option><option value="uniques"></option></select></label><div class="legend" id="legend"></div></div>
       <figure class="plot">
         <svg id="chart" role="group" aria-describedby="gapNote"></svg>
         <figcaption class="readout" id="tooltip" role="status"></figcaption>
@@ -237,7 +238,7 @@ footer { border-block-start: 1px solid var(--border); padding-block: var(--s4) v
     <section class="panel" id="comparison" aria-labelledby="comparisonTitle" hidden></section>
   </div>
   <section class="panel" id="records" aria-labelledby="caption" hidden>
-    <table><caption id="caption"></caption><thead><tr><th id="dateHead" scope="col"></th><th id="viewsHead" scope="col"></th><th id="clonesHead" scope="col"></th></tr></thead><tbody id="rows"></tbody></table>
+    <table><caption id="caption"></caption><thead><tr><th id="dateHead" scope="col"></th><th id="viewsHead" scope="col"></th><th id="clonesHead" scope="col"></th><th id="uniqueViewsHead" scope="col" hidden></th><th id="uniqueClonesHead" scope="col" hidden></th></tr></thead><tbody id="rows"></tbody></table>
   </section>
 </main>
 <footer class="shell"><p id="excluded"></p></footer>
@@ -251,6 +252,9 @@ const copy = {
     resetDates: 'Reset dates', exports: 'Dates and exports', exportReady: format => format + ' download started.',
     chartTitle: 'Daily traffic', axisNote: 'Events per day · UTC', caption: 'Daily observations (UTC)',
     dateHead: 'Date', viewsHead: 'Views', clonesHead: 'Clones', coverage: 'Days with data',
+    uniqueViewsHead: 'Unique visitors', uniqueClonesHead: 'Unique cloners', partialObservation: 'Partial',
+    metricLabel: 'Measure', totalMetrics: 'Total counts', uniqueMetrics: 'Daily uniques', uniqueAxis: 'Daily uniques · UTC',
+    uniqueTotals: 'Sum of daily uniques', updated: 'Last successful update', stale: 'Update is overdue', fresh: 'Updated within 48 hours',
     loading: 'Loading the data feed…', error: 'The data feed could not be loaded or validated.',
     retry: 'Try again', empty: 'No data in the selected range.', noRepos: 'This feed has no repositories.',
     range: 'Choose an end date on or after the start date.',
@@ -268,6 +272,9 @@ const copy = {
     resetDates: 'مسح التواريخ', exports: 'التواريخ والتصدير', exportReady: format => 'بدأ تنزيل ملف ' + format + '.',
     chartTitle: 'الحركة اليومية', axisNote: 'العمليات لكل يوم · UTC', caption: 'القياسات اليومية (UTC)',
     dateHead: 'التاريخ', viewsHead: 'المشاهدات', clonesHead: 'عمليات الاستنساخ', coverage: 'الأيام ذات البيانات',
+    uniqueViewsHead: 'الزوّار الفريدون', uniqueClonesHead: 'المستنسخون الفريدون', partialObservation: 'جزئي',
+    metricLabel: 'المقياس', totalMetrics: 'إجمالي العمليات', uniqueMetrics: 'القيم الفريدة يوميًا', uniqueAxis: 'القيم الفريدة يوميًا · UTC',
+    uniqueTotals: 'مجموع القيم الفريدة يوميًا', updated: 'آخر تحديث ناجح', stale: 'تأخّر تحديث البيانات', fresh: 'حُدّثت خلال ٤٨ ساعة',
     loading: 'جارٍ تحميل موجز البيانات…', error: 'تعذّر تحميل موجز البيانات أو التحقّق منه.',
     retry: 'إعادة المحاولة', empty: 'لا توجد بيانات في الفترة المحدّدة.', noRepos: 'لا يتضمّن الموجز أي مستودعات.',
     range: 'اختر تاريخ انتهاء يوافق تاريخ البدء أو يليه.',
@@ -280,7 +287,12 @@ const copy = {
   }
 };
 
-const metrics = ['views', 'clones'];
+const totals = ['views', 'clones'];
+const uniques = ['uniqueViews', 'uniqueClones'];
+const allMetrics = [...totals, ...uniques];
+const seriesStyle = key => key === 'views' || key === 'uniqueViews' ? 'views' : 'clones';
+const trafficMetrics = () => feed?.schemaVersion === 2 && $('metricMode').value === 'uniques' ? uniques : totals;
+const liveFeedValidator = /* REPOPULSE_LIVE_VALIDATOR */ null;
 const day = 86_400_000;
 const svgNS = 'http://www.w3.org/2000/svg';
 const systemTheme = matchMedia('(prefers-color-scheme: dark)');
@@ -294,6 +306,7 @@ const date = value => typeof value === 'string' && /^\d{4}-\d\d-\d\d$/.test(valu
 const shape = (value, keys) => value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length === keys.length && keys.every(key => Object.hasOwn(value,key));
 const count = value => value === null || (Number.isSafeInteger(value) && value >= 0);
 function validate(value) {
+  if (liveFeedValidator) return liveFeedValidator(value);
   if (!shape(value,['schemaVersion','datasetKind','repositories']) || value.schemaVersion !== 1 || !['synthetic','approved-public'].includes(value.datasetKind) || !Array.isArray(value.repositories) || value.repositories.length > 100) throw Error();
   const labels=new Set();
   for (const repo of value.repositories) {
@@ -342,11 +355,12 @@ function chartRows(rows, first, span) {
   const byDay = new Map(observed.map(row => [row.time, row]));
   return Array.from({ length: span }, (_, i) => {
     const time = first + i * day;
-    return byDay.get(time) ?? { time, views: null, clones: null };
+    return byDay.get(time) ?? { time, views: null, clones: null, uniqueViews: null, uniqueClones: null };
   });
 }
 
 function draw(rows, formats = formatters()) {
+  const metrics = trafficMetrics();
   const chart = $('chart');
   const readout = $('tooltip');
   const { t, number, compact, date, shortDate } = formats;
@@ -366,7 +380,7 @@ function draw(rows, formats = formatters()) {
   const bottom = height - 29;
   const left = width < 380 ? 51 : 66;
   const right = width - 10;
-  const peak = rows.reduce((value, row) => Math.max(value, row.views ?? 0, row.clones ?? 0), 1);
+  const peak = rows.reduce((value, row) => Math.max(value, ...metrics.map(key => row[key] ?? 0)), 1);
   const ideal = peak / 4;
   const unit = 10 ** Math.floor(Math.log10(ideal));
   const step = Math.max(1, [1, 2, 2.5, 5, 10].find(value => value * unit >= ideal) * unit);
@@ -394,7 +408,7 @@ function draw(rows, formats = formatters()) {
 
   const guide = svg('line', { y1: top, y2: bottom, class: 'guide', visibility: 'hidden', 'aria-hidden': 'true' });
   chart.append(guide);
-  for (const key of metrics) {
+  for (const key of trafficMetrics()) {
     const segments = [];
     const markers = [];
     let previous = null;
@@ -409,14 +423,14 @@ function draw(rows, formats = formatters()) {
       const next = rows[i + 1];
       const continues = next && next[key] !== null && Date.parse(next.date) - time === day;
       if (rows.length < width / 15 || (!connected && !continues)) {
-        markers.push(key === 'views'
+        markers.push(seriesStyle(key) === 'views'
           ? svg('circle', { cx: x, cy: y, r: 4.5, class: 'marker views' })
           : svg('rect', { x: x - 4, y: y - 4, width: 8, height: 8, rx: 1, class: 'marker clones' }));
       }
       previous = time;
     }
     const series = svg('g', { 'aria-hidden': 'true' });
-    series.append(svg('path', { d: segments.join(' '), class: 'series ' + key }), ...markers);
+    series.append(svg('path', { d: segments.join(' '), class: 'series ' + seriesStyle(key) }), ...markers);
     chart.append(series);
   }
 
@@ -429,7 +443,7 @@ function draw(rows, formats = formatters()) {
   };
   const labels = row => [
     date.format(row.time),
-    ...metrics.map(key => t[key + 'Head'] + ': ' + (row[key] === null ? '—' : number.format(row[key])))
+    ...metrics.map(key => t[key + 'Head'] + ': ' + recordText(row, key, t, number))
   ];
   const show = () => {
     const index = hovered ?? focused;
@@ -539,8 +553,8 @@ function renderComparison(selected, comparison, compared, formats) {
   heading.id = 'comparisonTitle';
   panel.append(heading, textElement('p', t.comparisonNote, 'subtle'));
 
-  for (const key of metrics) {
-    const block = textElement('div', '', 'compare-item ' + key);
+  for (const key of trafficMetrics()) {
+    const block = textElement('div', '', 'compare-item ' + seriesStyle(key));
     block.append(textElement('h3', t[key + 'Head']));
     const primary = summarize(current, key);
     const secondary = summarize(compared, key);
@@ -564,7 +578,14 @@ function renderComparison(selected, comparison, compared, formats) {
   }
 }
 
+function recordText(row, key, t, number) {
+  if (row[key] !== null) return number.format(row[key]);
+  return row[seriesStyle(key) + 'State'] === 'partial' ? t.partialObservation : '—';
+}
+
 function render() {
+  const live = feed?.schemaVersion === 2;
+  const metrics = trafficMetrics();
   const lang = $('language').value;
   const formats = formatters();
   const { t, number, date: localizedDate } = formats;
@@ -572,12 +593,26 @@ function render() {
   document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
   for (const id of ['skip', 'pageTitle', 'langLabel', 'themeLabel', 'repoLabel', 'compareLabel', 'startLabel',
     'endLabel', 'resetDates', 'chartTitle', 'axisNote', 'gapNote', 'caption', 'dateHead', 'viewsHead', 'clonesHead',
-    'excluded', 'retry']) $(id).textContent = t[id];
+    'excluded', 'retry', 'metricLabel', 'uniqueViewsHead', 'uniqueClonesHead']) $(id).textContent = t[id];
   $('filters').setAttribute('aria-label', t.filters);
   $('exports').setAttribute('aria-label', t.exports);
   $('compare').options[0].textContent = t.none;
   [...$('theme').options].forEach((option, index) => { option.textContent = t.themes[index]; });
-  $('legend').replaceChildren(...metrics.map(key => textElement('span', t[key + 'Head'], key)));
+  $('legend').replaceChildren(...metrics.map(key => textElement('span', t[key + 'Head'], seriesStyle(key))));
+  $('metricModeLabel').hidden = !live;
+  $('metricMode').options[0].textContent = t.totalMetrics;
+  $('metricMode').options[1].textContent = t.uniqueMetrics;
+  for (const key of uniques) $(key + 'Head').hidden = !live;
+  $('gapNote').textContent = live ? t.gapNote + ' ' + t.partialObservation + ' · ' + t.uniqueTotals : t.gapNote;
+  $('feedFreshness').hidden = !live;
+  if (live) {
+    const timestamp = new Intl.DateTimeFormat(lang, {
+      dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC', calendar: 'gregory'
+    }).format(Date.parse(feed.updatedAt));
+    $('feedFreshness').textContent = t.updated + ': ' + timestamp + ' UTC · ' +
+      (Date.now() - Date.parse(feed.updatedAt) > 48 * 3_600_000 ? t.stale : t.fresh);
+    $('axisNote').textContent = metrics === uniques ? t.uniqueAxis : t.axisNote;
+  }
 
   const selected = feed?.repositories[Number($('repo').value)];
   const start = $('start').value;
@@ -587,6 +622,12 @@ function render() {
   current = valid && selected ? selectRange(selected.daily, start, end) : [];
   const selectedLabel = $('selectedRepo').firstElementChild;
   selectedLabel.textContent = selected?.label ?? '';
+  if (live && selected) {
+    const link = textElement('a', selected.label);
+    const [owner, repository] = selected.label.split('/');
+    link.href = new URL('/' + encodeURIComponent(owner) + '/' + encodeURIComponent(repository), 'https://github.com').href;
+    selectedLabel.replaceChildren(link);
+  }
   $('selectedRepo').hidden = !selected;
   $('status').textContent = phase === 'ready' ? t[feed.datasetKind] : t[phase];
   $('status').dataset.state = phase;
@@ -611,10 +652,10 @@ function render() {
 
   const cards = [];
   if (selected && valid) {
-    for (const key of metrics) {
+    for (const key of trafficMetrics()) {
       const { total, days } = summarize(current, key);
-      const card = textElement('article', '', 'metric ' + key);
-      card.append(textElement('h2', t[key + 'Head']), textElement('strong', days ? number.format(total) : '—'),
+      const card = textElement('article', '', 'metric ' + seriesStyle(key));
+      card.append(textElement('h2', t[key + 'Head'] + (uniques.includes(key) ? ' · ' + t.uniqueTotals : '')), textElement('strong', days ? number.format(total) : '—'),
         textElement('small', t.coverage + ': ' + number.format(days)));
       cards.push(card);
     }
@@ -626,7 +667,7 @@ function render() {
     const timestamp = textElement('time', localizedDate.format(Date.parse(row.date)));
     timestamp.dateTime = row.date;
     tr.insertCell().append(timestamp);
-    for (const key of metrics) tr.insertCell().textContent = row[key] === null ? '—' : number.format(row[key]);
+    for (const key of live ? allMetrics : totals) tr.insertCell().textContent = recordText(row, key, t, number);
     records.append(tr);
   }
   $('rows').replaceChildren(records);
@@ -640,10 +681,14 @@ function render() {
 
 function exportData(format) {
   if (!current.length) return;
+  const keys = feed.schemaVersion === 2 ? [
+    ...allMetrics, 'viewsState', 'clonesState'
+  ] : totals;
   const data = format === 'csv'
-    ? 'date,views,clones\r\n' + current.map(row => [row.date, row.views ?? '', row.clones ?? ''].join(',')).join('\r\n')
-    : JSON.stringify({
-      schemaVersion: 1, datasetKind: feed.datasetKind,
+    ? ['date', ...keys].join(',') + '\r\n' + current.map(row =>
+      [row.date, ...keys.map(key => row[key] ?? '')].join(',')).join('\r\n') : JSON.stringify({
+      schemaVersion: feed.schemaVersion, datasetKind: feed.datasetKind,
+      ...(feed.schemaVersion === 2 ? { updatedAt: feed.updatedAt } : {}),
       repositories: [{ label: feed.repositories[Number($('repo').value)].label, daily: current }]
     });
   const url = URL.createObjectURL(new Blob([data], { type: format === 'csv' ? 'text/csv' : 'application/json' }));
@@ -661,7 +706,7 @@ function applyTheme() {
   document.documentElement.dataset.theme = theme === 'system' ? (systemTheme.matches ? 'dark' : 'light') : theme;
 }
 
-for (const id of ['language', 'repo', 'compare', 'start', 'end']) {
+for (const id of ['language', 'repo', 'compare', 'start', 'end', 'metricMode']) {
   // WebKit may defer a date field's change event until focus leaves it.
   const eventType = id === 'start' || id === 'end' ? 'input' : 'change';
   $(id).addEventListener(eventType, () => {
