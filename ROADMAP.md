@@ -12,4 +12,4 @@ These milestones describe the scope of the v0.1.0 work. See the [changelog](CHAN
 - P07 — Cross-platform, browser, and independent verification
 - P08 — Documentation and template distribution preparation
 - P09 — Local release candidate and evidence report
-- P10 — Public release, only with separate explicit authorization
+- P10 — Release readiness in progress: synthetic CI, distribution inventory, history and dependency audits, independent review, verified vulnerability reporting, and branch protection. Public release requires separate explicit authorization.
