@@ -2,9 +2,9 @@ name: P05 synthetic verification
 
 on:
   push:
-    branches: [feature/p05-automation, develop, main]
+    branches: [main, 'feature/**', 'fix/**', 'release/**']
   pull_request:
-    branches: [develop, main]
+    branches: [main]
 
 permissions:
   contents: read
