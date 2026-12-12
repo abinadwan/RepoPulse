@@ -75,15 +75,19 @@ export async function verifyDelivery(request, { read, sleep, now = Date.now, att
 }
 
 export async function dispatchFeed({ token, runId, attempt, artifactId, digest }, transport = fetch) {
-  if (!validToken(token) || ![runId, attempt, artifactId].every(digits) || !sha256(digest)) bad('Invalid dispatch configuration');
-  const response = await transport(apiOrigin + '/repos/abinadwan/RepoPulse/actions/workflows/live-pages.yml/dispatches', {
-    method: 'POST',
-    redirect: 'error',
-    signal: AbortSignal.timeout(10_000),
-    headers: { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2026-03-10', 'Content-Type': 'application/json' },
-    body: JSON.stringify({ ref: 'main', inputs: { run_id: runId, run_attempt: attempt, artifact_id: artifactId, feed_sha256: digest } })
-  });
-  if (!response.ok) bad('Live workflow dispatch failed');
+  if (!validToken(token)) bad('Invalid dispatch credential');
+  if (![runId, attempt, artifactId].every(digits) || !sha256(digest)) bad('Invalid dispatch configuration');
+  let response;
+  try {
+    response = await transport(apiOrigin + '/repos/abinadwan/RepoPulse/actions/workflows/live-pages.yml/dispatches', {
+      method: 'POST',
+      redirect: 'error',
+      signal: AbortSignal.timeout(10_000),
+      headers: { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2026-03-10', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ref: 'main', inputs: { run_id: runId, run_attempt: attempt, artifact_id: artifactId, feed_sha256: digest } })
+    });
+  } catch { bad('Dispatch transport failed'); }
+  if (!response.ok) bad('Dispatch HTTP ' + response.status);
   await response.body?.cancel();
 }
 
@@ -101,8 +105,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       await dispatchFeed({ token: env.FEED_DISPATCH_TOKEN, runId: env.GITHUB_RUN_ID, attempt: env.GITHUB_RUN_ATTEMPT,
         artifactId: env.ARTIFACT_ID, digest: env.FEED_SHA256 });
     } else bad('Unexpected publication operation');
-  } catch {
-    console.error('Live delivery refused.');
+  } catch (error) {
+    const safe = /^(?:Dispatch HTTP [1-5]\d\d|Dispatch transport failed|Invalid dispatch (?:credential|configuration)|Upload digest mismatch)$/;
+    console.error(process.argv[2] === 'dispatch' && safe.test(error?.message) ? error.message : 'Live delivery refused.');
     process.exitCode = 1;
   }
 }
