@@ -1,5 +1,7 @@
 # v0.1.0 requirements
 
+These are requirements, not a list of verified features. The current dashboard covers only daily views and clones; other metrics and operation health stay in private history. The opt-in private installation is manual. The scheduled verification workflow uses an earlier revision. See [architecture](ARCHITECTURE.md) for the implemented boundaries.
+
 - FR-01: Track multiple configurable GitHub repositories without modifying them. Reusable examples must not contain personal targets.
 - FR-02: Collect views and daily uniques, clones and daily uniques, stars, forks, actual subscribers, release-asset downloads, referrers and popular content. Verify endpoint schemas, retention, permissions and rate limits against official GitHub documentation.
 - FR-03: Preserve UTC history beyond native retention, backfill available days, run daily on a best-effort basis, deduplicate idempotently and prevent concurrent writes. Version and safely migrate data. Preserve prior good data during failures. Distinguish missing, unavailable, partial and zero; account for deleted entities and reset counters.

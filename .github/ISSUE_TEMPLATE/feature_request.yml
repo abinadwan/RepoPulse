@@ -1,0 +1,27 @@
+name: Feature request
+description: Explain a problem and the outcome you want.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For vulnerabilities or data exposure, follow SECURITY.md instead of filing an issue.
+        Use synthetic data only. Omit credentials, real metrics, private configuration, logs and private imports, including in attachments.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What are you trying to do, and what gets in the way?
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Desired outcome
+      description: Give an example of what you would be able to do after this change.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: What workarounds have you tried, and where do they fall short?

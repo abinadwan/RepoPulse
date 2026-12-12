@@ -1,38 +1,37 @@
-# Architecture proposal
+# Architecture
 
-Node.js CLI owns authentication, API access and writes. The dashboard is one HTML file with embedded CSS and Vanilla JS, native SVG and accessible tables. JSON is the interchange contract. No runtime CDN, hosted analytics service, or framework.
+The Node.js collector writes private history. The standalone HTML dashboard reads a separate, same-origin JSON feed. The two paths are not connected by the shipped workflows.
 
 ```mermaid
 flowchart LR
-  subgraph Private[Private instance trust boundary]
-    S[Selected-repository secret] --> C[Collector CLI]
-    A[Actions or local operator] --> C
-    C --> V[Projection and validation]
-    V --> H[Private JSON history]
-    H --> I[Local JSON import]
-    I --> D[Private dashboard]
+  subgraph Private[Private instance]
+    A[Confirmed manual run] --> C[Collector]
+    C -->|GET only| G[Tracked repositories]
+    C --> V[Validation and merge]
+    V --> H[Local history]
+    H <-->|Restore and revision-checked save| S[Private storage repository]
   end
-  C -->|GET only| G[GitHub REST API]
-  subgraph Public[Public source and demo]
-    F[Synthetic fixture] --> U[Public demo dashboard]
+  subgraph Demo[Synthetic site]
+    F[Pinned synthetic fixture] --> B[Pages build]
+    U[HTML dashboard and license] --> B
+    B --> D[Static files only]
   end
 ```
 
-Components: GitHub client handles fixed-origin transport, credentials, pagination and retry; collector resolves identity and independently stages each series; validator consumes untrusted JSON and allowlists normalized fields; storage loads, merges and replaces the private dataset; analytics supplies UTC buckets and comparison semantics; dashboard renders or exports the sanitized view. The CLI and dashboard enforce equivalent schema rules via shared fixtures; the standalone HTML must not require JS module files. Defer the exact source organization and any build step until justified.
+## Collection and persistence
 
-```mermaid
-flowchart TD
-  Start[Run and acquire lock] --> Load[Load and validate existing history]
-  Load --> Resolve[Resolve configured stable identities]
-  Resolve --> Collect[Fetch and validate series independently]
-  Collect --> Merge[Merge valid observations and operation health]
-  Merge --> Save[Validate and atomically replace]
-  Save --> Report[Report full or partial status and release lock]
-  Load -->|Invalid input| Stop[Stop without writing]
-  Save -->|Write failure| Stop
-  Stop --> Recover[Operator inspects and restores validated prior copy]
-```
+The GitHub client handles fixed-origin requests, pagination and retries. The collector checks pinned repository identities and records separate outcomes for each operation. History validation and merging preserve earlier good data when an operation fails. [Analytics rules](ANALYTICS_RULES.md) describe the private series and the narrower dashboard view.
 
-Private persistence proposal: one logical writer, exclusive lock for local collection/migration, same-directory temp file, explicit close and flush before replace, validated recovery copy, and stale-lock recovery only after an operator verifies no live writer. Never remove the prior destination to retry a failed replace. Windows/Linux behavior must be proven; do not promise crash durability across filesystems. Actions adds one concurrency group and optimistic Git update in a separate private instance: no force push; reject stale remote state, reload and recompute on a fresh baseline. Race, cancellation, branch policy and dropped scheduled runs are release test cases. Separate workflow `GITHUB_TOKEN` for private persistence from API read credentials. CI uses synthetic data; manual collection and daily cron use the same entry point.
+Local collection and migration acquire `history.lock` exclusively before reading and validating `history.json`. Changed history is validated before replacement. The store writes the prior validated bytes to `history.previous.json` when available, then replaces the primary. Both replacements use a same-directory temporary file, synced and closed before rename. Do not assume crash durability across filesystems. Check for a live writer before recovering a stale lock.
 
-GitHub Pages serves the static dashboard and a same-origin JSON feed. Development uses synthetic data; a real feed is an explicitly approved projection, not a copy of private history. Treat every Pages artifact as public. For each approved repository and exact batch, project only the approved display label and dated daily view and clone totals. Exclude repository identifiers, paths, referrers, release and asset data, raw history, and credentials. GitHub Actions builds the projection from privately persisted history using separate credentials; deployment remains disabled until separately authorized. Local JSON import is optional, not the primary operating path. Provide English/Arabic, explicit RTL/LTR, system/light/dark, keyboard-accessible date and repository controls, distinct missing/partial states, and accessible chart alternatives across screen widths. Public distribution never bundles private records; demo and private paths must be verified separately. Template installation supplies placeholder config, token setup instructions and a no-credential demo; keep real data in a separate private instance and do not assume Pages is private.
+The opt-in [private installation workflow](../.github/workflows/private-installation.yml) runs manually on the private instance's default branch. It restores existing history, collects under the local lock, then saves through the GitHub Contents API using the restored file's blob SHA. On a revision conflict, start a fresh run against the new baseline; there is no force push or automatic merge. An incomplete collection can save valid observations and still exit with status 2.
+
+The workflow has read-only contents permission. `REPOPULSE_GITHUB_TOKEN` reads tracked repositories; a distinct `REPOPULSE_STORAGE_TOKEN` writes to the configured private storage repository. If a development checkout contains `p05-collect.yml`, exclude it from new installations. It checks out a historical revision and does not schedule the current private workflow.
+
+## Dashboard and publication boundary
+
+The [dashboard](../dashboard/index.html) embeds CSS and JavaScript and fetches `./feed.json` without credentials. It renders daily views and clones, not private history. It has no private import control. Serve the synthetic demo over HTTP; no CDN or hosted analytics service is required.
+
+The [Pages builder](../src/automation/pages.mjs) checks the synthetic fixture's digest and packages only the HTML, feed and license. CI verifies this build without deploying. Treat every Pages artifact as public.
+
+A separate [projection library](../src/history/public-feed.mjs) can prepare a candidate feed from validated history. Real publication requires explicit approval for each repository and exact batch. The digest binds the private selection and public bytes; it is not itself owner authorization. The only source data allowed in the projection are approved labels and dated daily view and clone totals. The library does not deploy or update the demo.

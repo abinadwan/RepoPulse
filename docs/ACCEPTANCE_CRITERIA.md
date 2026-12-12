@@ -16,6 +16,8 @@ Results must identify the candidate, platform, effective runtime, checks run and
 | P09 | Every mandatory criterion has recorded current evidence. Package inventory excludes private data, SHA-256 is reproducible for the candidate artifact, and release notes identify limitations. |
 | P10 | Verify both protections, explicit owner authorization, approved source/target revisions, intended visibility and template settings before authorized publication. Verify the published tag, artifacts and demo afterward. |
 
+The phase gates above describe required evidence, not current pass status. The shipped dashboard reads a same-origin feed, not a private JSON import. The scheduled P05 verification workflow is pinned to an earlier revision; its results do not establish scheduling for the manual private installation. See the [changelog](../CHANGELOG.md) for later runtime and isolated Release Assets verification.
+
 ## Component traceability
 
 | Component | Requirements | Required observable checks |
