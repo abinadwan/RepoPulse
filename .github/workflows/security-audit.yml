@@ -36,7 +36,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      # Semgrep 1.120.0's protobuf dependency fails to import under Python 3.14.
+      # Keep the scanner runtime independent of the runner image's default Python.
       - name: Set up the pinned scanner runtime
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
@@ -44,7 +44,7 @@ jobs:
       - name: Install pinned scanner
         run: |
           python -m venv "$RUNNER_TEMP/semgrep"
-          "$RUNNER_TEMP/semgrep/bin/python" -m pip install --disable-pip-version-check semgrep==1.120.0
+          "$RUNNER_TEMP/semgrep/bin/python" -m pip install --disable-pip-version-check semgrep==1.189.0
       - name: Scan source
         run: |
           report="$RUNNER_TEMP/semgrep.json"
