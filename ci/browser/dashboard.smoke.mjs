@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { chromium, firefox, webkit } from 'playwright-core';
-import { buildSyntheticPages } from '../../src/automation/pages.mjs';
+import { buildLivePages, buildSyntheticPages } from '../../src/automation/pages.mjs';
 
 const engines = { chromium, firefox, webkit };
 const engine = process.env.BROWSER_ENGINE;
@@ -201,5 +202,69 @@ test(`${engine}: synthetic Pages boots, switches locale, resizes and exports`, {
         await rm(root, { recursive: true, force: true });
       }
     }
+  }
+});
+
+test(engine + ': live Pages uses verified links, daily uniques, UTC freshness and partial states', { timeout: 90_000 }, async t => {
+  const root = await mkdtemp(join(tmpdir(), 'repopulse-live-browser-'));
+  const input = join(root, 'input'), site = join(root, 'site');
+  const now = new Date();
+  const updatedAt = now.toISOString(), date = new Date(+now - 86_400_000).toISOString().slice(0, 10);
+  const feed = JSON.stringify({ schemaVersion: 2, datasetKind: 'approved-public', updatedAt, repositories: [{
+    label: 'example/project', daily: [{
+      date, views: 12, uniqueViews: 7, viewsState: 'available',
+      clones: null, uniqueClones: null, clonesState: 'partial'
+    }]
+  }] });
+  let server, browser;
+  try {
+    await mkdir(input);
+    await writeFile(join(input, 'feed.json'), feed);
+    await buildLivePages(site, input, createHash('sha256').update(feed).digest('hex'), { verifyPublic: async () => true });
+    const html = await readFile(join(site, 'index.html'));
+    server = createServer((request, response) => {
+      if (request.url === '/RepoPulse/') response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(html);
+      else if (request.url === '/RepoPulse/feed.json') response.writeHead(200, { 'Content-Type': 'application/json' }).end(feed);
+      else response.writeHead(404).end();
+    });
+    server.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    const origin = 'http://127.0.0.1:' + server.address().port;
+    browser = await engines[engine].launch();
+    const context = await browser.newContext({ acceptDownloads: true, serviceWorkers: 'block' });
+    const outside = [];
+    await context.route('**/*', route => {
+      if (new URL(route.request().url()).origin === origin) return route.continue();
+      outside.push(route.request().url());
+      return route.abort();
+    });
+    const page = await context.newPage();
+    const pageErrors = [];
+    page.on('pageerror', error => pageErrors.push(error.message));
+    await page.goto(origin + '/RepoPulse/');
+    await page.getByRole('link', { name: 'example/project' }).waitFor();
+    assert.equal(await page.getByRole('link', { name: 'example/project' }).getAttribute('href'), 'https://github.com/example/project');
+    assert.match(await page.locator('#feedFreshness').textContent(), /Last successful update.*UTC.*48 hours/);
+    assert.match(await page.locator('#rows').textContent(), /12.*Partial.*7.*Partial/);
+    await page.getByLabel('Measure').selectOption('uniques');
+    assert.match(await page.locator('#cards').textContent(), /Unique visitors.*Sum of daily uniques.*7/);
+    await page.keyboard.press('Tab');
+    await page.locator('#chart .point').first().focus();
+    assert.match(await page.locator('#tooltip').textContent(), /Unique visitors: 7.*Unique cloners: Partial/);
+    const data = await downloadText(page, 'csv');
+    assert.match(data, /uniqueViews,uniqueClones,viewsState,clonesState/);
+    assert.match(data, /,12,,7,,available,partial$/);
+    await page.locator('#language').selectOption('ar');
+    await page.setViewportSize({ width: 375, height: 900 });
+    assert.equal(await page.locator('html').getAttribute('dir'), 'rtl');
+    assert.match(await page.locator('#feedFreshness').textContent(), /آخر تحديث ناجح/);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true);
+    assert.deepEqual(pageErrors, []);
+    assert.deepEqual(outside, []);
+    t.diagnostic('Production builder tested only with synthetic observations.');
+  } finally {
+    await browser?.close();
+    if (server) await new Promise(resolve => server.close(resolve));
+    await rm(root, { recursive: true, force: true });
   }
 });

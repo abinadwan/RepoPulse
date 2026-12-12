@@ -75,3 +75,31 @@ Keep diagnostics private. Never print secrets, raw responses or target lists. Ru
 | `collection_failed` | Collection stopped before remote save. Check runner-local storage and history compatibility. Preserve the last good revision. |
 | `incomplete` (exit 2) | The save step already succeeded. Inspect the redacted totals and private revision before retrying. Check target IDs, token and actor access, quotas and request budgets. Missing traffic or no visible uploaded assets does not establish zero activity. |
 | `save_failed` | Check storage access, branch rules, identity and competing writers. Inspect the current private revision before retrying with a fresh restore. Never force an overwrite. |
+
+## Operate opt-in live Pages
+
+Merge the public application PR first. That removes automatic synthetic deployment, leaving the current Pages site in place. After the public branch checks pass, merge the private collection workflow PR. The exporter is dormant until separately authorized and enabled. Keep the existing pinned collector, schedule, collection credentials, target configuration, and private history destination.
+
+### Minimum credentials and controls
+
+| Location | Configuration |
+| --- | --- |
+| Private repository | `REPOPULSE_EXPORT_APP_REVISION` variable with the reviewed full public commit SHA reachable from `main`. `REPOPULSE_FEED_DISPATCH_TOKEN` secret with fine-grained Actions write and implicit Metadata read, restricted to the public application repository. |
+| Private repository | `REPOPULSE_PUBLIC_EXPORT_ENABLED` variable, initially unset or false. Enable only after both PRs and a separate production authorization. |
+| Public repository | `REPOPULSE_PUBLISHER_ACTOR_ID` repo variable with the numeric REST user ID of the dedicated identity owning the dispatch token. Set `REPOPULSE_LIVE_ENABLED` to true only after separate production approval. |
+| Public `repopulse-feed` environment | Restrict deployments to `main`. Configure masked `REPOPULSE_FEED_SOURCE` and `REPOPULSE_FEED_SOURCE_ID` secrets with the verified private source slug and numeric repository ID. Set `REPOPULSE_FEED_READ_TOKEN` to a separate fine-grained Actions read token with implicit Metadata read, scoped to the private source. Grant no Contents, Secrets, or write permission. |
+| Public `github-pages` environment | Keep the existing Pages URL, Actions source, review controls and main-only restriction. Configure the same source identifiers and a distinct expiring Actions-read credential under the same three environment secret names as above for post-approval verification. Never use repository-wide secrets for these values. |
+
+Use expiring credentials and dedicated identities where supported. The feed-read token can read Actions metadata, artifacts and logs in the selected private repository. GitHub does not scope it to one artifact. Restrict what the private repository's workflows log and upload, and keep the token only in the main-restricted environment. The dispatch token can administer Actions runs in the selected public repository, so keep it private and scoped to that one repository. Rotate each independently, verify its replacement under separately authorized operation, then revoke the previous token. Collection and storage credentials remain private and are never copied to either publishing credential.
+
+### Preflight and monitoring
+
+Before enabling either switch, verify the effective rules for both main branches, who can change the private workflow or exporter pin, and both public environment restrictions. Only trusted workflows on reviewed main may access either read credential. Confirm required checks and reviews; do not weaken protection to get a green run. Treat every eligible target's historical public projection as a disclosure decision, including days before it became public. If that is not intended, leave export off.
+
+Check the daily producer and consumer separately: dispatch acceptance does not mean deployment succeeded. Investigate a missing run, skipped job, pending approval or unchanged timestamp before the 48-hour freshness limit. After approval the consumer downloads the same artifact again, checks its digest, age and current visibility, and verifies the latest producer immediately before deployment. These checks cannot lock GitHub visibility or prevent changes after verification. Reject obsolete approvals and cancel pending deployments under incident authorization; disabling variables alone may not stop queued runs. For a suspected leak, restrict access, revoke affected tokens, review artifact and log exposure privately, and record only redacted evidence. Never paste history, configuration or signed download URLs into public issues.
+
+### Verify and recover
+
+After explicit live authorization, let the next scheduled collection complete or run the private workflow with its existing manual confirmation. Check successful save, export and artifact creation before confirming the public run. Verify the source run and attempt, artifact SHA-256, and published feed freshness and fields. With an authenticated account if needed for workflow evidence, verify every published repository is currently public. Open the public Pages URL in both locales and colors. Confirm daily totals and daily uniques are distinct, and that missing and partial observations remain distinct from zero.
+
+A failed collection, invalid candidate, disallowed caller, superseded producer run, or failed deployment keeps the last successful site. Repair the underlying failure, then use a fresh authorized collection. The most recent successful private run is the only eligible source. Disable both opt-ins to pause updates. For emergency rollback or visibility removal, use a separately approved, reviewed replacement deployment or remove Pages access through authorized settings. Cached or copied public data may survive removal. Never reinitialize or roll back private history to roll back the presentation layer.

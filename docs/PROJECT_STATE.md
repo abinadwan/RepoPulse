@@ -1,5 +1,11 @@
 # Project state
 
+## Live dashboard candidate
+
+The implementation starts from public main at `b020a5fd132c270320b36b163d1fa53216baba93`. A separate private workflow PR adds the opt-in exporter after its unchanged collector succeeds and persists history. Both opt-ins, the publishing credentials, environment restrictions and a separate authorized live verification remain deployment prerequisites. Normal public CI validates the synthetic build without replacing the site. All development fixtures and tests use synthetic data. See [the operating guide](INSTALLATION.md#operate-opt-in-live-pages).
+
+Local recovery, 2026-12-12: uncommitted on `feature/live-dashboard`. Three pre-fix regression failures reproduced; independent static re-review cleared post-approval revalidation, contradictory visibility rejection and noncanonical input rejection. Windows Node 24.21.0 and 26.10.0 each passed 109/109 synthetic tests (the latter is not LTS evidence). Playwright 1.66.0 on Node 24 passed both loopback scenarios on Chromium 160.0.8195.19, Firefox 162.0 and WebKit 27.2. Workflow YAML and transfer wiring checked locally; hosted transfer, environment access, live privacy verification and deployment remain unverified. No integration or publication authorized. Next: review both scoped branches and verify protection, required checks and environment configuration before activation.
+
 ## P10 banner and security audit verification — 2026-12-12
 
 [PR #17](https://github.com/abinadwan/RepoPulse/pull/17) remains a draft from `fix/p10-release-readiness` to `main`. This checkpoint records the tested implementation at `56a49580286b2cb3744a578d59bfcafff184ca88`. The evidence-only checkpoint commit follows that implementation.

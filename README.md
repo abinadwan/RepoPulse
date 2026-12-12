@@ -86,7 +86,7 @@ flowchart LR
     end
 ```
 
-The dashboard reads a limited same-origin feed. The Pages build accepts the pinned synthetic fixture. Preparing or publishing a real aggregate requires explicit repository and batch approval through the separate [publication boundary](docs/ARCHITECTURE.md#dashboard-and-publication-boundary).
+The dashboard reads a limited same-origin feed. The synthetic demo and CI use a pinned fixture. The opt-in [live workflow](docs/INSTALLATION.md#operate-opt-in-live-pages) publishes allowlisted daily totals and daily uniques for identity-verified public repositories after a successful private collection. Configuration and production authorization are required.
 
 ## Data and limits
 

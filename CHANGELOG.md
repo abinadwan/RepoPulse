@@ -2,6 +2,8 @@
 
 ## Unreleased — v0.1.0 release candidate
 
+- Add an opt-in public-only traffic projection and authenticated artifact delivery to Pages. Display daily unique traffic, freshness and observation coverage. Synthetic CI validates without deploying.
+
 - Refresh the dashboard and add localized traffic inspection, per-repository comparison bars with coverage, date reset, and feed retry.
 - Add the RepoPulse brand kit, GitHub social preview, and synthetic documentation charts and dashboard captures.
 
