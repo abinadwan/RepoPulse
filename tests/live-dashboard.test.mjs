@@ -179,6 +179,16 @@ test('dispatch passes only bounded numeric coordinates and digest on the fixed A
     () => assert.fail('No dispatch on oversized input')), /Invalid/);
 });
 
+test('dispatch diagnostics never include credentials, transport errors or response bodies', async () => {
+  const args = { token: 'synthetic-token', ...request };
+  await assert.rejects(dispatchFeed(args, async () => new Response('private-marker', { status: 403 })),
+    { message: 'Dispatch HTTP 403' });
+  await assert.rejects(dispatchFeed(args, async () => { throw new Error('private-marker'); }),
+    { message: 'Dispatch transport failed' });
+  await assert.rejects(dispatchFeed({ ...args, token: 'invalid token' }, () => assert.fail()),
+    { message: 'Invalid dispatch credential' });
+});
+
 test('normal Pages CI has no deployment while production gates by event, caller and concurrency', async () => {
   const [synthetic, live] = await Promise.all(['pages.yml', 'live-pages.yml'].map(file =>
     readFile(new URL('../.github/workflows/' + file, import.meta.url), 'utf8')));
