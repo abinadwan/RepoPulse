@@ -57,20 +57,60 @@ async function json(response) {
 }
 function nextLink(header) {
   if (!header) return null;
-  const entry = /\s*<([^<>]+)>((?:\s*;\s*[\w-]+(?:\s*=\s*(?:"(?:[^"\\]|\\.)*"|[^\s,;]+))?)*)\s*(,|$)/gy;
-  const parameter = /;\s*([\w-]+)(?:\s*=\s*(?:"((?:[^"\\]|\\.)*)"|([^\s,;]+)))?/g;
-  let offset = 0, next = null;
-  while (offset < header.length) {
-    entry.lastIndex = offset;
-    const match = entry.exec(header);
-    if (!match) throw new ApiError('invalid_response');
-    offset = entry.lastIndex;
-    const relations = [...match[2].matchAll(parameter)].filter(p => p[1].toLowerCase() === 'rel');
-    if (relations.length > 1) throw new ApiError('invalid_response');
-    if (relations.some(p => (p[2] ?? p[3] ?? '').toLowerCase().split(/\s+/).includes('next'))) {
-      if (next !== null) throw new ApiError('invalid_response');
-      next = match[1];
+  if (header.length > 16384) throw new ApiError('invalid_response');
+  let i = 0, next = null;
+  const invalid = () => { throw new ApiError('invalid_response'); };
+  const space = () => { while (i < header.length && /\s/.test(header[i])) i++; };
+  while (i < header.length) {
+    space();
+    if (header[i++] !== '<') invalid();
+    const start = i;
+    while (i < header.length && header[i] !== '>' && header[i] !== '<') i++;
+    if (i === start || header[i] !== '>') invalid();
+    const url = header.slice(start, i++);
+    let relation = false, isNext = false;
+    space();
+    while (header[i] === ';') {
+      i++;
+      space();
+      const nameStart = i;
+      while (i < header.length && /[\w-]/.test(header[i])) i++;
+      if (i === nameStart) invalid();
+      const name = header.slice(nameStart, i).toLowerCase();
+      space();
+      let value = '';
+      if (header[i] === '=') {
+        i++;
+        space();
+        if (header[i] === '"') {
+          const valueStart = ++i;
+          while (i < header.length && header[i] !== '"') {
+            if (header[i] === '\\') i++;
+            if (i >= header.length) invalid();
+            i++;
+          }
+          if (header[i] !== '"') invalid();
+          value = header.slice(valueStart, i++);
+        } else {
+          const valueStart = i;
+          while (i < header.length && !/[\s,;"\\]/.test(header[i])) i++;
+          if (i === valueStart) invalid();
+          value = header.slice(valueStart, i);
+        }
+      }
+      if (name === 'rel') {
+        if (relation) invalid();
+        relation = true;
+        isNext = value.toLowerCase().split(/\s+/).includes('next');
+      }
+      space();
     }
+    if (isNext) {
+      if (next !== null) invalid();
+      next = url;
+    }
+    if (i === header.length) break;
+    if (header[i++] !== ',') invalid();
   }
   return next;
 }
