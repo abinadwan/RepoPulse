@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="237" height="56" viewBox="0 0 237 56" role="img" aria-labelledby="title description">
+<title id="title">RepoPulse</title>
+<desc id="description">A rising stepped trace connects two repository nodes.</desc>
+<g transform="translate(2 4)"><rect width="48" height="48" rx="11" fill="#161616"/>
+<path d="M10 30h8l6-10 6 6 7-11" fill="none" stroke="#ffffff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="7.5" y="27.5" width="5" height="5" rx="1" fill="#ffffff"/>
+<rect x="34.5" y="12.5" width="5" height="5" rx="1" fill="#ffffff"/></g><g font-family="Segoe UI, system-ui, sans-serif"><text x="61" y="41" fill="#161616" font-size="35" font-weight="750" letter-spacing='-1.6'>RepoPulse</text></g>
+</svg>

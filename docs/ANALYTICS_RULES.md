@@ -10,6 +10,6 @@ Referrers and popular paths are captured top-10 rolling snapshots: show the late
 
 ## Dashboard and exports
 
-The dashboard filters the feed by UTC date, **including both selected dates**. It sums non-null daily views and clones separately and reports the number of observed days for each. An optional comparison shows another repository's totals and observed days for the same date filters. Only the primary repository supplies the chart, table and exports.
+The dashboard filters the feed by UTC date, **including both selected dates**. It sums non-null daily views and clones separately and reports the number of observed days for each. The two series use one count axis. Their paths break at unobserved dates or null metrics. An optional comparison shows both repositories' totals and observed days for the same date filters; the observed dates themselves can differ. The chart, table and exports use the primary repository.
 
 CSV contains `date,views,clones` with empty cells for null counts. JSON retains the feed version, dataset kind, primary label and filtered daily rows, including nulls. Neither format adds missing dates, the filter bounds, coverage summaries or a comparison series. Private metrics, partial values and collection timestamps are not in the feed.

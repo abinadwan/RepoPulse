@@ -1,36 +1,59 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="480" height="380" viewBox="0 0 480 380" role="img" aria-labelledby="title desc" font-family="system-ui, sans-serif" xml:lang="en">
-  <title id="title">Shared-day totals · Synthetic data</title>
-  <desc id="desc">January 1–6, 2026 UTC. Only January 1–2 have data for both repositories. Example project: 97 views and 16 clones. Example library: 63 views and 13 clones.</desc>
-  <defs>
-    <linearGradient id="paper" x2="0" y2="100%">
-      <stop stop-color="#fff"/>
-      <stop offset="1" stop-color="#f4f6fb"/>
-    </linearGradient>
-  </defs>
-  <rect x="1" y="1" width="478" height="378" rx="24" fill="url(#paper)" stroke="#dce1ef" stroke-width="2"/>
-  <text x="24" y="44" font-size="29" font-weight="750" text-anchor="start" fill="#18223a">Shared-day totals</text>
-  <rect x="351" y="16" width="108" height="36" rx="18" fill="#eceaff"/>
-  <text x="405" y="40" font-size="18" font-weight="650" text-anchor="middle" fill="#5145d6">Synthetic</text>
-  <text x="24" y="78" font-size="18" font-weight="500" text-anchor="start" fill="#495671">Jan 1–6, 2026 UTC · Shared dates: Jan 1–2</text>
-  <text x="24" y="114" font-size="22" font-weight="750" text-anchor="start" fill="#5145d6">Views</text>
-  <text x="455" y="114" font-size="18" font-weight="500" text-anchor="end" fill="#495671">Scale: 0–100</text>
-  <text x="24" y="151" font-size="18" font-weight="550" text-anchor="start" fill="#18223a">Example project</text>
-  <rect x="185" y="132" width="220" height="24" rx="8" fill="#e5e9f3"/>
-  <rect x="185" y="132" width="213.4" height="24" rx="8" fill="#5145d6"/>
-  <text x="455" y="152" font-size="22" font-weight="750" text-anchor="end" fill="#5145d6">97</text>
-  <text x="24" y="195" font-size="18" font-weight="550" text-anchor="start" fill="#18223a">Example library</text>
-  <rect x="185" y="176" width="220" height="24" rx="8" fill="#e5e9f3"/>
-  <rect x="185" y="176" width="138.6" height="24" rx="8" fill="#5145d6"/>
-  <text x="455" y="196" font-size="22" font-weight="750" text-anchor="end" fill="#5145d6">63</text>
-  <text x="24" y="250" font-size="22" font-weight="750" text-anchor="start" fill="#00796c">Clones</text>
-  <text x="455" y="250" font-size="18" font-weight="500" text-anchor="end" fill="#495671">Scale: 0–20</text>
-  <text x="24" y="287" font-size="18" font-weight="550" text-anchor="start" fill="#18223a">Example project</text>
-  <rect x="185" y="268" width="220" height="24" rx="8" fill="#e5e9f3"/>
-  <rect x="185" y="268" width="176" height="24" rx="8" fill="#00796c"/>
-  <text x="455" y="288" font-size="22" font-weight="750" text-anchor="end" fill="#00796c">16</text>
-  <text x="24" y="331" font-size="18" font-weight="550" text-anchor="start" fill="#18223a">Example library</text>
-  <rect x="185" y="312" width="220" height="24" rx="8" fill="#e5e9f3"/>
-  <rect x="185" y="312" width="143" height="24" rx="8" fill="#00796c"/>
-  <text x="455" y="332" font-size="22" font-weight="750" text-anchor="end" fill="#00796c">13</text>
-  <path d="M24 213H456" stroke="#dce1ef" stroke-width="2"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="374" height="288" viewBox="0 0 374 288" role="img" aria-labelledby="title description">
+<title id="title">Repository Comparison</title>
+<desc id="description">Synthetic totals on January 1–2, 2026. Example project: 97 views and 16 clones. Example library: 63 views and 13 clones.</desc>
+<style>
+  :root {
+    --surface:#fffefa; --ink:#182722; --muted:#475c53; --border:#d4ded5;
+    --grid:#d8e1d8; --axis:#7b8b80; --views:#087455; --clones:#aa421e;
+    --tile:#14271f; --mark:#aef1c2;
+    font-family:"Segoe UI",system-ui,sans-serif;
+  }
+  @media (prefers-color-scheme:dark) {
+    :root {
+      --surface:#192720; --ink:#f2f4ec; --muted:#b2c5b8; --border:#35483d;
+      --grid:#3d5046; --axis:#728b7b; --views:#75dbad; --clones:#ffac83;
+      --tile:#a3e3bc; --mark:#14291d;
+    }
+  }
+  .card { fill:var(--surface); stroke:var(--border); }
+  .title { fill:var(--ink); font-size:22px; font-weight:750; }
+  .sub,.note,.tick,.legend { fill:var(--muted); font-size:16px; }
+  .label { fill:var(--ink); font-size:16px; font-weight:650; }
+  .rule { stroke:var(--border); }
+  .grid { fill:none; stroke:var(--grid); }
+  .axis,.gap { fill:none; stroke:var(--axis); }
+  .gap { stroke-dasharray:3 4; opacity:.85; }
+  .views { --series:var(--views); }
+  .clones { --series:var(--clones); }
+  .line { fill:none; stroke:var(--series); stroke-width:2.6; stroke-linecap:round; stroke-linejoin:round; }
+  .line.clones { stroke-dasharray:5 4; }
+  .point { fill:var(--series); }
+  .bar { fill:var(--series); stroke:var(--series); stroke-width:1.5; }
+  .secondary { fill:var(--surface); }
+</style>
+<rect x=".5" y=".5" width="373" height="287" rx="13" class="card"/>
+<g transform="translate(17 16) scale(.53)" aria-hidden="true">
+  <rect width="48" height="48" rx="11" fill="var(--tile)"/>
+  <path d="M10 30h8l6-10 6 6 7-11" fill="none" stroke="var(--mark)" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="7.5" y="27.5" width="5" height="5" rx="1" fill="var(--mark)"/>
+  <rect x="34.5" y="12.5" width="5" height="5" rx="1" fill="var(--mark)"/>
+</g>
+<text x="51" y="37" class="title">Repository Comparison</text>
+<text x="18" y="64" class="sub">Event totals · Jan 1–2, 2026 UTC</text>
+<text x="18" y="94" class="label">Views</text>
+<text x="18" y="118" class="tick">Example project</text>
+<rect x="151" y="108" width="153.0" height="10" rx="3" class="bar views"/>
+<text x="350" y="118" class="label" text-anchor="end">97</text>
+<text x="18" y="141" class="tick">Example library</text>
+<rect x="151" y="131" width="99.4" height="10" rx="3" class="bar views secondary"/>
+<text x="350" y="141" class="label" text-anchor="end">63</text>
+<text x="18" y="165" class="label">Clones</text>
+<text x="18" y="189" class="tick">Example project</text>
+<rect x="151" y="179" width="153.0" height="10" rx="3" class="bar clones"/>
+<text x="350" y="189" class="label" text-anchor="end">16</text>
+<text x="18" y="212" class="tick">Example library</text>
+<rect x="151" y="202" width="124.3" height="10" rx="3" class="bar clones secondary"/>
+<text x="350" y="212" class="label" text-anchor="end">13</text>
+<path d="M18 245H356" class="rule"/>
+<text x="18" y="270" class="note">Two observed days per repository</text>
 </svg>

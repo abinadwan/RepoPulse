@@ -30,7 +30,7 @@ The workflow has read-only contents permission. `REPOPULSE_GITHUB_TOKEN` reads t
 
 ## Dashboard and publication boundary
 
-The [dashboard](../dashboard/index.html) embeds CSS and JavaScript and fetches `./feed.json` without credentials. It renders daily views and clones, not private history. It has no private import control. Serve the synthetic demo over HTTP; no CDN or hosted analytics service is required.
+The [dashboard](../dashboard/index.html) embeds CSS and JavaScript and fetches `./feed.json` without credentials. It renders daily views and clones with observed-day coverage and repository comparison. The dashboard accepts the public-feed schema only. Serve the synthetic demo over HTTP; no CDN or hosted analytics service is required.
 
 The [Pages builder](../src/automation/pages.mjs) checks the synthetic fixture's digest and packages only the HTML, feed and license. CI verifies this build without deploying. Treat every Pages artifact as public.
 

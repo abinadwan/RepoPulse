@@ -1,56 +1,77 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="480" height="380" viewBox="0 0 480 380" role="img" aria-labelledby="title desc" font-family="system-ui, sans-serif" xml:lang="en">
-  <title id="title">Traffic trends · Synthetic data</title>
-  <desc id="desc">Example project, January 1–6, 2026 UTC. Views: 42, 55, 61, missing, 58, 73. Clones: 7, 9, 12, missing, missing, 14. Missing counts are not zero.</desc>
-  <defs>
-    <linearGradient id="paper" x2="0" y2="100%">
-      <stop stop-color="#fff"/>
-      <stop offset="1" stop-color="#f4f6fb"/>
-    </linearGradient>
-  </defs>
-  <rect x="1" y="1" width="478" height="378" rx="24" fill="url(#paper)" stroke="#dce1ef" stroke-width="2"/>
-  <text x="24" y="44" font-size="29" font-weight="750" text-anchor="start" fill="#18223a">Traffic trends</text>
-  <rect x="351" y="16" width="108" height="36" rx="18" fill="#eceaff"/>
-  <text x="405" y="40" font-size="18" font-weight="650" text-anchor="middle" fill="#5145d6">Synthetic</text>
-  <text x="24" y="78" font-size="18" font-weight="500" text-anchor="start" fill="#495671">Example project · Jan 1–6, 2026 UTC</text>
-  <path d="M52 278H454" stroke="#abb6ce" stroke-width="1.5"/>
-  <text x="41" y="284" font-size="18" font-weight="500" text-anchor="end" fill="#495671">0</text>
-  <path d="M52 238H454" stroke="#dce1ef" stroke-width="1.5"/>
-  <text x="41" y="244" font-size="18" font-weight="500" text-anchor="end" fill="#495671">20</text>
-  <path d="M52 198H454" stroke="#dce1ef" stroke-width="1.5"/>
-  <text x="41" y="204" font-size="18" font-weight="500" text-anchor="end" fill="#495671">40</text>
-  <path d="M52 158H454" stroke="#dce1ef" stroke-width="1.5"/>
-  <text x="41" y="164" font-size="18" font-weight="500" text-anchor="end" fill="#495671">60</text>
-  <path d="M52 118H454" stroke="#dce1ef" stroke-width="1.5"/>
-  <text x="41" y="124" font-size="18" font-weight="500" text-anchor="end" fill="#495671">80</text>
-  <text x="85" y="308" font-size="19" font-weight="600" text-anchor="middle" fill="#18223a">1</text>
-  <text x="152" y="308" font-size="19" font-weight="600" text-anchor="middle" fill="#18223a">2</text>
-  <text x="219" y="308" font-size="19" font-weight="600" text-anchor="middle" fill="#18223a">3</text>
-  <text x="286" y="308" font-size="19" font-weight="600" text-anchor="middle" fill="#18223a">4</text>
-  <text x="353" y="308" font-size="19" font-weight="600" text-anchor="middle" fill="#18223a">5</text>
-  <text x="420" y="308" font-size="19" font-weight="600" text-anchor="middle" fill="#18223a">6</text>
-  <path d="M85 194L152 168L219 156M353 162L420 132" fill="none" stroke="#5145d6" stroke-width="4" stroke-linejoin="round"/>
-  <circle cx="85" cy="194" r="6" fill="#5145d6"/>
-  <text x="85" y="181" font-size="20" font-weight="700" paint-order="stroke" stroke="#fafbfe" stroke-width="4" text-anchor="middle" fill="#5145d6">42</text>
-  <circle cx="152" cy="168" r="6" fill="#5145d6"/>
-  <text x="152" y="155" font-size="20" font-weight="700" paint-order="stroke" stroke="#fafbfe" stroke-width="4" text-anchor="middle" fill="#5145d6">55</text>
-  <circle cx="219" cy="156" r="6" fill="#5145d6"/>
-  <text x="219" y="143" font-size="20" font-weight="700" paint-order="stroke" stroke="#fafbfe" stroke-width="4" text-anchor="middle" fill="#5145d6">61</text>
-  <circle cx="353" cy="162" r="6" fill="#5145d6"/>
-  <text x="353" y="149" font-size="20" font-weight="700" paint-order="stroke" stroke="#fafbfe" stroke-width="4" text-anchor="middle" fill="#5145d6">58</text>
-  <circle cx="420" cy="132" r="6" fill="#5145d6"/>
-  <text x="420" y="119" font-size="20" font-weight="700" paint-order="stroke" stroke="#fafbfe" stroke-width="4" text-anchor="middle" fill="#5145d6">73</text>
-  <path d="M85 264L152 260L219 254M420 250" fill="none" stroke="#00796c" stroke-width="4" stroke-linejoin="round"/>
-  <rect x="79" y="258" width="12" height="12" rx="2" fill="#00796c"/>
-  <text x="85" y="251" font-size="20" font-weight="700" paint-order="stroke" stroke="#fafbfe" stroke-width="4" text-anchor="middle" fill="#00796c">7</text>
-  <rect x="146" y="254" width="12" height="12" rx="2" fill="#00796c"/>
-  <text x="152" y="247" font-size="20" font-weight="700" paint-order="stroke" stroke="#fafbfe" stroke-width="4" text-anchor="middle" fill="#00796c">9</text>
-  <rect x="213" y="248" width="12" height="12" rx="2" fill="#00796c"/>
-  <text x="219" y="241" font-size="20" font-weight="700" paint-order="stroke" stroke="#fafbfe" stroke-width="4" text-anchor="middle" fill="#00796c">12</text>
-  <rect x="414" y="244" width="12" height="12" rx="2" fill="#00796c"/>
-  <text x="420" y="237" font-size="20" font-weight="700" paint-order="stroke" stroke="#fafbfe" stroke-width="4" text-anchor="middle" fill="#00796c">14</text>
-  <circle cx="32" cy="346" r="7" fill="#5145d6"/>
-  <text x="48" y="353" font-size="18" font-weight="650" text-anchor="start" fill="#5145d6">Views</text>
-  <rect x="121" y="339" width="14" height="14" rx="2" fill="#00796c"/>
-  <text x="144" y="353" font-size="18" font-weight="650" text-anchor="start" fill="#00796c">Clones</text>
-  <text x="455" y="353" font-size="18" font-weight="500" text-anchor="end" fill="#495671">Gaps = missing data</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="374" height="288" viewBox="0 0 374 288" role="img" aria-labelledby="title description">
+<title id="title">Historical Trends</title>
+<desc id="description">Synthetic views and clones across eight weekly slots. January 26 has no observation and both series break at that date.</desc>
+<style>
+  :root {
+    --surface:#fffefa; --ink:#182722; --muted:#475c53; --border:#d4ded5;
+    --grid:#d8e1d8; --axis:#7b8b80; --views:#087455; --clones:#aa421e;
+    --tile:#14271f; --mark:#aef1c2;
+    font-family:"Segoe UI",system-ui,sans-serif;
+  }
+  @media (prefers-color-scheme:dark) {
+    :root {
+      --surface:#192720; --ink:#f2f4ec; --muted:#b2c5b8; --border:#35483d;
+      --grid:#3d5046; --axis:#728b7b; --views:#75dbad; --clones:#ffac83;
+      --tile:#a3e3bc; --mark:#14291d;
+    }
+  }
+  .card { fill:var(--surface); stroke:var(--border); }
+  .title { fill:var(--ink); font-size:22px; font-weight:750; }
+  .sub,.note,.tick,.legend { fill:var(--muted); font-size:16px; }
+  .label { fill:var(--ink); font-size:16px; font-weight:650; }
+  .rule { stroke:var(--border); }
+  .grid { fill:none; stroke:var(--grid); }
+  .axis,.gap { fill:none; stroke:var(--axis); }
+  .gap { stroke-dasharray:3 4; opacity:.85; }
+  .views { --series:var(--views); }
+  .clones { --series:var(--clones); }
+  .line { fill:none; stroke:var(--series); stroke-width:2.6; stroke-linecap:round; stroke-linejoin:round; }
+  .line.clones { stroke-dasharray:5 4; }
+  .point { fill:var(--series); }
+  .bar { fill:var(--series); stroke:var(--series); stroke-width:1.5; }
+  .secondary { fill:var(--surface); }
+</style>
+<rect x=".5" y=".5" width="373" height="287" rx="13" class="card"/>
+<g transform="translate(17 16) scale(.53)" aria-hidden="true">
+  <rect width="48" height="48" rx="11" fill="var(--tile)"/>
+  <path d="M10 30h8l6-10 6 6 7-11" fill="none" stroke="var(--mark)" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="7.5" y="27.5" width="5" height="5" rx="1" fill="var(--mark)"/>
+  <rect x="34.5" y="12.5" width="5" height="5" rx="1" fill="var(--mark)"/>
+</g>
+<text x="51" y="37" class="title">Historical Trends</text>
+<text x="18" y="64" class="sub">Events per UTC day · Weekly samples</text>
+<path d="M49 209.0H350" class="axis"/>
+<text x="40" y="214.0" class="tick" text-anchor="end">0</text>
+<path d="M49 175.33H350" class="grid"/>
+<text x="40" y="180.33" class="tick" text-anchor="end">30</text>
+<path d="M49 141.67H350" class="grid"/>
+<text x="40" y="146.67" class="tick" text-anchor="end">60</text>
+<path d="M49 108.0H350" class="grid"/>
+<text x="40" y="113.0" class="tick" text-anchor="end">90</text>
+<text x="49.0" y="232" class="tick" text-anchor="start">Jan 5</text>
+<text x="178.0" y="232" class="tick" text-anchor="middle">Jan 26</text>
+<text x="350.0" y="232" class="tick" text-anchor="end">Feb 23</text>
+<path d="M178.0 108V209" class="gap"/>
+<path d="M49.0 154.01 L92.0 142.79 L135.0 147.28 M221.0 130.44 L264.0 137.18 L307.0 118.1 L350.0 108.0" class="line views"/>
+<circle cx="49.0" cy="154.01" r="3.7" class="point views"/>
+<circle cx="92.0" cy="142.79" r="3.7" class="point views"/>
+<circle cx="135.0" cy="147.28" r="3.7" class="point views"/>
+<circle cx="221.0" cy="130.44" r="3.7" class="point views"/>
+<circle cx="264.0" cy="137.18" r="3.7" class="point views"/>
+<circle cx="307.0" cy="118.1" r="3.7" class="point views"/>
+<circle cx="350.0" cy="108.0" r="3.7" class="point views"/>
+<path d="M49.0 196.66 L92.0 193.29 L135.0 195.53 M221.0 192.17 L264.0 187.68 L307.0 189.92 L350.0 184.31" class="line clones"/>
+<rect x="45.7" y="193.36" width="6.6" height="6.6" rx="1" class="point clones"/>
+<rect x="88.7" y="189.99" width="6.6" height="6.6" rx="1" class="point clones"/>
+<rect x="131.7" y="192.23" width="6.6" height="6.6" rx="1" class="point clones"/>
+<rect x="217.7" y="188.87" width="6.6" height="6.6" rx="1" class="point clones"/>
+<rect x="260.7" y="184.38" width="6.6" height="6.6" rx="1" class="point clones"/>
+<rect x="303.7" y="186.62" width="6.6" height="6.6" rx="1" class="point clones"/>
+<rect x="346.7" y="181.01" width="6.6" height="6.6" rx="1" class="point clones"/>
+<circle cx="53" cy="87" r="4" class="point views"/>
+<text x="63" y="92" class="legend">Views</text>
+<rect x="125" y="83" width="8" height="8" rx="1" class="point clones"/>
+<text x="139" y="92" class="legend">Clones</text>
+<path d="M18 245H356" class="rule"/>
+<text x="18" y="270" class="note">No observation on Jan 26</text>
 </svg>
