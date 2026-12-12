@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Refresh the dashboard and add localized traffic inspection, per-repository comparison bars with coverage, date reset, and feed retry.
+- Add the RepoPulse brand kit, GitHub social preview, and synthetic documentation charts and dashboard captures.
+
 - Establish project requirements, governance, and release gates. No product release yet.
 - Add a read-only GitHub collector and validated, revision-checked private history storage. Verify Release Assets against an isolated private test fixture.
 - Add a credential-free synthetic dashboard for daily views and clones with English and Arabic, responsive charts, and CSV/JSON exports. The Pages build packages only the synthetic site and license; it does not deploy.

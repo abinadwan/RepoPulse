@@ -1,5 +1,11 @@
 # Project state
 
+## Current checkpoint — P10 design candidate
+
+The owner handover records P00–P09 accepted and progress at 90.91%. GitHub PR #15 was verified open and draft, with `develop` at `8000bc40b4d3fc480db748ace58567cf1eca65e3` and `main` at `0fe9479d9625a36c6a303e99c3a5d8e45340bcd6`. Local design work starts from that verified `develop` revision.
+
+The candidate refreshes the synthetic dashboard, accessibility, branding, and documentation. All 100 synthetic tests passed on Windows and Ubuntu with Node.js 24.21.0 and 26.14.0 LTS. Local Playwright smoke passed in Chromium, Firefox, and WebKit. The tests cover both locales and colors across eight widths. Independent review and owner acceptance remain pending. P10 stays open. Remote integration, repository visibility, branch protection, Pages deployment, publication scope, and release require the owner's separate authorization.
+
 Checkpoint: P00 ACCEPTED WITH LIMITATIONS by the owner at `ce60391865c85455753ee6f445abf55d11eb167c`. A clean local `develop` fast-forwarded from `509c58525046872117f630cd8e3a5375067bbe29` to the accepted revision; `feature/p00-foundation` was retained and `feature/p01-architecture` started from that result. Remote `main` was unchanged. P01 is authorized for local design only; P02 requires owner acceptance.
 
 ## Current decision — P02 accepted for development

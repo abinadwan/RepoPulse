@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48" role="img" aria-labelledby="title description">
+<title id="title">RepoPulse mark</title>
+<desc id="description">A stepped trace between two nodes.</desc>
+<rect width="48" height="48" rx="11" fill="#14271f"/>
+<path d="M10 30h8l6-10 6 6 7-11" fill="none" stroke="#aef1c2" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="7.5" y="27.5" width="5" height="5" rx="1" fill="#aef1c2"/>
+<rect x="34.5" y="12.5" width="5" height="5" rx="1" fill="#aef1c2"/>
+</svg>

@@ -1,45 +1,38 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="480" height="380" viewBox="0 0 480 380" role="img" aria-labelledby="title desc" font-family="system-ui, sans-serif" xml:lang="en">
-  <title id="title">Daily clones · Synthetic data</title>
-  <desc id="desc">Example project, January 1–6, 2026 UTC. clones: 7, 9, 12, missing, missing, 14. Missing counts are not zero.</desc>
-  <defs>
-    <linearGradient id="paper" x2="0" y2="100%">
-      <stop stop-color="#fff"/>
-      <stop offset="1" stop-color="#f4f6fb"/>
-    </linearGradient>
-  </defs>
-  <rect x="1" y="1" width="478" height="378" rx="24" fill="url(#paper)" stroke="#dce1ef" stroke-width="2"/>
-  <text x="24" y="44" font-size="29" font-weight="750" text-anchor="start" fill="#18223a">Daily clones</text>
-  <rect x="351" y="16" width="108" height="36" rx="18" fill="#daf5ef"/>
-  <text x="405" y="40" font-size="18" font-weight="650" text-anchor="middle" fill="#00796c">Synthetic</text>
-  <text x="24" y="78" font-size="18" font-weight="500" text-anchor="start" fill="#495671">Example project · Jan 1–6, 2026 UTC</text>
-  <path d="M52 278H454" stroke="#abb6ce" stroke-width="1.5"/>
-  <text x="41" y="284" font-size="18" font-weight="500" text-anchor="end" fill="#495671">0</text>
-  <path d="M52 238H454" stroke="#dce1ef" stroke-width="1.5"/>
-  <text x="41" y="244" font-size="18" font-weight="500" text-anchor="end" fill="#495671">4</text>
-  <path d="M52 198H454" stroke="#dce1ef" stroke-width="1.5"/>
-  <text x="41" y="204" font-size="18" font-weight="500" text-anchor="end" fill="#495671">8</text>
-  <path d="M52 158H454" stroke="#dce1ef" stroke-width="1.5"/>
-  <text x="41" y="164" font-size="18" font-weight="500" text-anchor="end" fill="#495671">12</text>
-  <path d="M52 118H454" stroke="#dce1ef" stroke-width="1.5"/>
-  <text x="41" y="124" font-size="18" font-weight="500" text-anchor="end" fill="#495671">16</text>
-  <text x="85" y="308" font-size="19" font-weight="600" text-anchor="middle" fill="#18223a">1</text>
-  <text x="152" y="308" font-size="19" font-weight="600" text-anchor="middle" fill="#18223a">2</text>
-  <text x="219" y="308" font-size="19" font-weight="600" text-anchor="middle" fill="#18223a">3</text>
-  <text x="286" y="308" font-size="19" font-weight="600" text-anchor="middle" fill="#18223a">4</text>
-  <text x="353" y="308" font-size="19" font-weight="600" text-anchor="middle" fill="#18223a">5</text>
-  <text x="420" y="308" font-size="19" font-weight="600" text-anchor="middle" fill="#18223a">6</text>
-  <path d="M66 278V217q0 -9 9 -9h20q9 0 9 9V278Z" fill="#00796c"/>
-  <text x="85" y="199" font-size="21" font-weight="700" paint-order="stroke" stroke="#fafbfe" stroke-width="4" text-anchor="middle" fill="#00796c">7</text>
-  <path d="M133 278V197q0 -9 9 -9h20q9 0 9 9V278Z" fill="#00796c"/>
-  <text x="152" y="179" font-size="21" font-weight="700" paint-order="stroke" stroke="#fafbfe" stroke-width="4" text-anchor="middle" fill="#00796c">9</text>
-  <path d="M200 278V167q0 -9 9 -9h20q9 0 9 9V278Z" fill="#00796c"/>
-  <text x="219" y="149" font-size="21" font-weight="700" paint-order="stroke" stroke="#fafbfe" stroke-width="4" text-anchor="middle" fill="#00796c">12</text>
-  <rect x="267" y="118" width="38" height="159" rx="10" fill="#e9edf5"/>
-  <text x="286" y="205" font-size="22" font-weight="650" text-anchor="middle" fill="#495671">—</text>
-  <rect x="334" y="118" width="38" height="159" rx="10" fill="#e9edf5"/>
-  <text x="353" y="205" font-size="22" font-weight="650" text-anchor="middle" fill="#495671">—</text>
-  <path d="M401 278V147q0 -9 9 -9h20q9 0 9 9V278Z" fill="#00796c"/>
-  <text x="420" y="129" font-size="21" font-weight="700" paint-order="stroke" stroke="#fafbfe" stroke-width="4" text-anchor="middle" fill="#00796c">14</text>
-  <rect x="24" y="330" width="432" height="34" rx="12" fill="#e9edf5"/>
-  <text x="240" y="353" font-size="18" font-weight="600" text-anchor="middle" fill="#495671">—  Missing data, not zero</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="354" viewBox="0 0 680 354" role="img" aria-labelledby="title description">
+<title id="title">Repository clones</title>
+<desc id="description">Synthetic counts by UTC day from January 1 to 6, 2026. Observations: [7, 9, 12, None, None, 14]. Blank dates are gaps.</desc>
+<rect x="1" y="1" width="678" height="352" rx="14" fill="#fffefa" stroke="#d4ded5" stroke-width="2"/>
+<g font-family="Segoe UI, system-ui, sans-serif">
+  <g transform="translate(24 22) scale(.66)"><rect width="48" height="48" rx="11" fill="#14271f"/>
+<path d="M10 30h8l6-10 6 6 7-11" fill="none" stroke="#aef1c2" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="7.5" y="27.5" width="5" height="5" rx="1" fill="#aef1c2"/>
+<rect x="34.5" y="12.5" width="5" height="5" rx="1" fill="#aef1c2"/></g>
+  <text x="67" y="46" fill="#182722" font-size="28" font-weight="750" >Repository clones</text>
+  <text x="24" y="79" fill="#475c53" font-size="20" font-weight="400" >Example project · Clones per day (UTC)</text>
+  <path d="M24 306H656" stroke="#d4ded5"/>
+  <text x="24" y="335" fill="#475c53" font-size="19" font-weight="400" >Synthetic example · Gaps on Jan 4–5</text>
+  <text x="62.0" y="280" fill="#475c53" font-size="18" font-weight="400" text-anchor='start'>Jan 1</text>
+<text x="179.0" y="280" fill="#475c53" font-size="18" font-weight="400" text-anchor='middle'>Jan 2</text>
+<text x="296.0" y="280" fill="#475c53" font-size="18" font-weight="400" text-anchor='middle'>Jan 3</text>
+<text x="413.0" y="280" fill="#475c53" font-size="18" font-weight="400" text-anchor='middle'>Jan 4</text>
+<path d="M413.0 111V253" stroke="#d4ded5" stroke-width="2" stroke-dasharray="5 5"/>
+<text x="530.0" y="280" fill="#475c53" font-size="18" font-weight="400" text-anchor='middle'>Jan 5</text>
+<path d="M530.0 111V253" stroke="#d4ded5" stroke-width="2" stroke-dasharray="5 5"/>
+<text x="647.0" y="280" fill="#475c53" font-size="18" font-weight="400" text-anchor='end'>Jan 6</text>
+<path d="M62 253.00H647" stroke="#7b8b80"/>
+<text x="51" y="259.0" fill="#475c53" font-size="18" font-weight="400" text-anchor='end'>0</text>
+<path d="M62 217.50H647" stroke="#d4ded5"/>
+<text x="51" y="223.5" fill="#475c53" font-size="18" font-weight="400" text-anchor='end'>4</text>
+<path d="M62 182.00H647" stroke="#d4ded5"/>
+<text x="51" y="188.0" fill="#475c53" font-size="18" font-weight="400" text-anchor='end'>8</text>
+<path d="M62 146.50H647" stroke="#d4ded5"/>
+<text x="51" y="152.5" fill="#475c53" font-size="18" font-weight="400" text-anchor='end'>12</text>
+<path d="M62 111.00H647" stroke="#d4ded5"/>
+<text x="51" y="117.0" fill="#475c53" font-size="18" font-weight="400" text-anchor='end'>16</text>
+<path d="M62.00 190.88 L179.00 173.12 L296.00 146.50 M647.00 128.75" fill="none" stroke="#aa421e" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="7 5"/>
+<rect x="57.00" y="185.88" width="10" height="10" rx="1" fill="#aa421e" stroke="#fffefa" stroke-width="2"/>
+<rect x="174.00" y="168.12" width="10" height="10" rx="1" fill="#aa421e" stroke="#fffefa" stroke-width="2"/>
+<rect x="291.00" y="141.50" width="10" height="10" rx="1" fill="#aa421e" stroke="#fffefa" stroke-width="2"/>
+<rect x="642.00" y="123.75" width="10" height="10" rx="1" fill="#aa421e" stroke="#fffefa" stroke-width="2"/>
+</g>
 </svg>
