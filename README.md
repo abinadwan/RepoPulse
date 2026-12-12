@@ -4,7 +4,7 @@ Your repositories. Your metrics. Your pulse.
 
 RepoPulse is a planned open-source, privacy-first GitHub analytics dashboard with historical metrics, multi-repository tracking, and automated data collection. No servers. No subscriptions. Your data, your control.
 
-**Status:** In development for v0.1.0. The synthetic dashboard and private scheduled collection have been verified; public deployment and release are not authorized. See [roadmap](ROADMAP.md), [requirements](docs/REQUIREMENTS.md), and [project state](docs/PROJECT_STATE.md).
+**Status:** In development for v0.1.0. The synthetic dashboard and private scheduled collection have been verified; public deployment and release are not authorized. See the [roadmap](ROADMAP.md) and [requirements](docs/REQUIREMENTS.md).
 
 ## Try the synthetic demo
 
