@@ -1,38 +1,65 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="680" height="354" viewBox="0 0 680 354" role="img" aria-labelledby="title description">
-<title id="title">Repository clones</title>
-<desc id="description">Synthetic counts by UTC day from January 1 to 6, 2026. Observations: [7, 9, 12, None, None, 14]. Blank dates are gaps.</desc>
-<rect x="1" y="1" width="678" height="352" rx="14" fill="#fffefa" stroke="#d4ded5" stroke-width="2"/>
-<g font-family="Segoe UI, system-ui, sans-serif">
-  <g transform="translate(24 22) scale(.66)"><rect width="48" height="48" rx="11" fill="#14271f"/>
-<path d="M10 30h8l6-10 6 6 7-11" fill="none" stroke="#aef1c2" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
-<rect x="7.5" y="27.5" width="5" height="5" rx="1" fill="#aef1c2"/>
-<rect x="34.5" y="12.5" width="5" height="5" rx="1" fill="#aef1c2"/></g>
-  <text x="67" y="46" fill="#182722" font-size="28" font-weight="750" >Repository clones</text>
-  <text x="24" y="79" fill="#475c53" font-size="20" font-weight="400" >Example project · Clones per day (UTC)</text>
-  <path d="M24 306H656" stroke="#d4ded5"/>
-  <text x="24" y="335" fill="#475c53" font-size="19" font-weight="400" >Synthetic example · Gaps on Jan 4–5</text>
-  <text x="62.0" y="280" fill="#475c53" font-size="18" font-weight="400" text-anchor='start'>Jan 1</text>
-<text x="179.0" y="280" fill="#475c53" font-size="18" font-weight="400" text-anchor='middle'>Jan 2</text>
-<text x="296.0" y="280" fill="#475c53" font-size="18" font-weight="400" text-anchor='middle'>Jan 3</text>
-<text x="413.0" y="280" fill="#475c53" font-size="18" font-weight="400" text-anchor='middle'>Jan 4</text>
-<path d="M413.0 111V253" stroke="#d4ded5" stroke-width="2" stroke-dasharray="5 5"/>
-<text x="530.0" y="280" fill="#475c53" font-size="18" font-weight="400" text-anchor='middle'>Jan 5</text>
-<path d="M530.0 111V253" stroke="#d4ded5" stroke-width="2" stroke-dasharray="5 5"/>
-<text x="647.0" y="280" fill="#475c53" font-size="18" font-weight="400" text-anchor='end'>Jan 6</text>
-<path d="M62 253.00H647" stroke="#7b8b80"/>
-<text x="51" y="259.0" fill="#475c53" font-size="18" font-weight="400" text-anchor='end'>0</text>
-<path d="M62 217.50H647" stroke="#d4ded5"/>
-<text x="51" y="223.5" fill="#475c53" font-size="18" font-weight="400" text-anchor='end'>4</text>
-<path d="M62 182.00H647" stroke="#d4ded5"/>
-<text x="51" y="188.0" fill="#475c53" font-size="18" font-weight="400" text-anchor='end'>8</text>
-<path d="M62 146.50H647" stroke="#d4ded5"/>
-<text x="51" y="152.5" fill="#475c53" font-size="18" font-weight="400" text-anchor='end'>12</text>
-<path d="M62 111.00H647" stroke="#d4ded5"/>
-<text x="51" y="117.0" fill="#475c53" font-size="18" font-weight="400" text-anchor='end'>16</text>
-<path d="M62.00 190.88 L179.00 173.12 L296.00 146.50 M647.00 128.75" fill="none" stroke="#aa421e" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="7 5"/>
-<rect x="57.00" y="185.88" width="10" height="10" rx="1" fill="#aa421e" stroke="#fffefa" stroke-width="2"/>
-<rect x="174.00" y="168.12" width="10" height="10" rx="1" fill="#aa421e" stroke="#fffefa" stroke-width="2"/>
-<rect x="291.00" y="141.50" width="10" height="10" rx="1" fill="#aa421e" stroke="#fffefa" stroke-width="2"/>
-<rect x="642.00" y="123.75" width="10" height="10" rx="1" fill="#aa421e" stroke="#fffefa" stroke-width="2"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="374" height="288" viewBox="0 0 374 288" role="img" aria-labelledby="title description">
+<title id="title">Repository Clones</title>
+<desc id="description">Synthetic daily clones, January 1–6, 2026: 7, 9, 12, unobserved, unobserved, and 14.</desc>
+<style>
+  :root {
+    --surface:#fffefa; --ink:#182722; --muted:#475c53; --border:#d4ded5;
+    --grid:#d8e1d8; --axis:#7b8b80; --views:#087455; --clones:#aa421e;
+    --tile:#14271f; --mark:#aef1c2;
+    font-family:"Segoe UI",system-ui,sans-serif;
+  }
+  @media (prefers-color-scheme:dark) {
+    :root {
+      --surface:#192720; --ink:#f2f4ec; --muted:#b2c5b8; --border:#35483d;
+      --grid:#3d5046; --axis:#728b7b; --views:#75dbad; --clones:#ffac83;
+      --tile:#a3e3bc; --mark:#14291d;
+    }
+  }
+  .card { fill:var(--surface); stroke:var(--border); }
+  .title { fill:var(--ink); font-size:22px; font-weight:750; }
+  .sub,.note,.tick,.legend { fill:var(--muted); font-size:16px; }
+  .label { fill:var(--ink); font-size:16px; font-weight:650; }
+  .rule { stroke:var(--border); }
+  .grid { fill:none; stroke:var(--grid); }
+  .axis,.gap { fill:none; stroke:var(--axis); }
+  .gap { stroke-dasharray:3 4; opacity:.85; }
+  .views { --series:var(--views); }
+  .clones { --series:var(--clones); }
+  .line { fill:none; stroke:var(--series); stroke-width:2.6; stroke-linecap:round; stroke-linejoin:round; }
+  .line.clones { stroke-dasharray:5 4; }
+  .point { fill:var(--series); }
+  .bar { fill:var(--series); stroke:var(--series); stroke-width:1.5; }
+  .secondary { fill:var(--surface); }
+</style>
+<rect x=".5" y=".5" width="373" height="287" rx="13" class="card"/>
+<g transform="translate(17 16) scale(.53)" aria-hidden="true">
+  <rect width="48" height="48" rx="11" fill="var(--tile)"/>
+  <path d="M10 30h8l6-10 6 6 7-11" fill="none" stroke="var(--mark)" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="7.5" y="27.5" width="5" height="5" rx="1" fill="var(--mark)"/>
+  <rect x="34.5" y="12.5" width="5" height="5" rx="1" fill="var(--mark)"/>
 </g>
+<text x="51" y="37" class="title">Repository Clones</text>
+<text x="18" y="64" class="sub">Example project · Clones per UTC day</text>
+<path d="M49 209.0H350" class="axis"/>
+<text x="40" y="214.0" class="tick" text-anchor="end">0</text>
+<path d="M49 179.5H350" class="grid"/>
+<text x="40" y="184.5" class="tick" text-anchor="end">4</text>
+<path d="M49 150.0H350" class="grid"/>
+<text x="40" y="155.0" class="tick" text-anchor="end">8</text>
+<path d="M49 120.5H350" class="grid"/>
+<text x="40" y="125.5" class="tick" text-anchor="end">12</text>
+<path d="M49 91.0H350" class="grid"/>
+<text x="40" y="96.0" class="tick" text-anchor="end">16</text>
+<text x="49.0" y="232" class="tick" text-anchor="start">Jan 1</text>
+<text x="229.6" y="232" class="tick" text-anchor="middle">Jan 4</text>
+<text x="350.0" y="232" class="tick" text-anchor="end">Jan 6</text>
+<path d="M229.6 91V209" class="gap"/>
+<path d="M289.8 91V209" class="gap"/>
+<path d="M49.0 157.38 L109.2 142.62 L169.4 120.5 M350.0 105.75" class="line clones"/>
+<rect x="45.7" y="154.08" width="6.6" height="6.6" rx="1" class="point clones"/>
+<rect x="105.9" y="139.32" width="6.6" height="6.6" rx="1" class="point clones"/>
+<rect x="166.1" y="117.2" width="6.6" height="6.6" rx="1" class="point clones"/>
+<rect x="346.7" y="102.45" width="6.6" height="6.6" rx="1" class="point clones"/>
+<path d="M18 245H356" class="rule"/>
+<text x="18" y="270" class="note">No observations on Jan 4–5</text>
 </svg>

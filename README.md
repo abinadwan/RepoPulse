@@ -17,6 +17,16 @@
 
 These captures use the built-in synthetic data. The local demo runs without credentials or external assets.
 
+## Traffic examples
+
+Explore synthetic daily observations, shared-day comparisons, and retained history. Gaps mark dates without an observation.
+
+![Repository Views — daily counts for Example project, with no observation on January 4.](docs/images/views.svg)
+![Repository Clones — daily counts for Example project, with no observations on January 4 and 5.](docs/images/clones.svg)
+
+![Repository Comparison — totals for Example project and Example library across two shared UTC days.](docs/images/comparison.svg)
+![Historical Trends — weekly views and clones observations, with a gap on January 26.](docs/images/trends.svg)
+
 ## Quick start
 
 Use Node.js **24.21.0** or **26.14.0** LTS from the root of the source checkout or an extracted source archive. No package installation is required.
@@ -31,28 +41,6 @@ Open <http://127.0.0.1:4173/>. If the port is busy, pass another port as the fir
 2. Set the interval to **January 3–5, 2026**. Both endpoints are included. The demo shows **119 views across two days** and **12 clones on one day**. January 4 has no observation. The dash on January 5 means the clone count is unknown. A recorded zero is displayed as zero.
 3. Under **Compare with**, choose **Example library**. Both repositories use the same date filter. Check observed days for each metric before interpreting totals. The chart and downloads cover the primary repository and selected dates.
 4. Choose **CSV** or **JSON** to download the filtered observations. Switch **Language** for the Arabic right-to-left interface and use **Appearance** to choose the system setting, light, or dark.
-
-## Traffic examples
-
-All four illustrations use synthetic observations. Select a chart to open the full-size SVG.
-
-### Views and clones
-
-[![Daily repository views, with a gap on January 4](docs/images/views.svg)](docs/images/views.svg)
-
-[![Daily repository clones, with gaps on January 4 and 5](docs/images/clones.svg)](docs/images/clones.svg)
-
-Views and clones have separate coverage. Inspect the observed-day count before comparing their totals across a date range.
-
-### Comparison and history
-
-[![Comparison of event totals for two example repositories on January 1 and 2](docs/images/comparison.svg)](docs/images/comparison.svg)
-
-Both repositories have observations on the two dates in this example. The dashboard applies the same date filter to both repositories and reports coverage separately.
-
-[![Daily counts over eight weekly observation slots, with a gap on January 26](docs/images/trends.svg)](docs/images/trends.svg)
-
-Regular collection retains dated observations beyond GitHub's traffic window. A missed observation outside that window leaves a gap.
 
 ## Collect your own metrics
 
