@@ -4,6 +4,15 @@
 
 [Run the demo](#quick-start) · [Set up private collection](docs/INSTALLATION.md) · [Understand the data](#data-and-limits) · [MIT license](LICENSE)
 
+![JavaScript ESM](https://img.shields.io/badge/JavaScript-ESM-F7DF1E?logo=javascript&logoColor=black)
+![Node.js 24 / 26 LTS](https://img.shields.io/badge/Node.js-24%20%7C%2026%20LTS-339933?logo=nodedotjs&logoColor=white)
+![HTML5](https://img.shields.io/badge/HTML5-dashboard-E34F26?logo=html5&logoColor=white)
+![CSS](https://img.shields.io/badge/CSS-styles-663399?logo=css&logoColor=white)
+![GitHub REST API](https://img.shields.io/badge/GitHub-REST%20API-181717?logo=github&logoColor=white)
+![GitHub Actions](https://img.shields.io/badge/GitHub%20Actions-CI-2088FF?logo=githubactions&logoColor=white)
+![Playwright 1.66.0 (CI only)](https://img.shields.io/badge/Playwright-1.66.0%20%28CI%20only%29-2E8555)
+![MIT license](https://img.shields.io/badge/License-MIT-2EA44F)
+
 ## Dashboard
 
 [![RepoPulse in English with daily views, clones, and observed-day coverage](docs/images/dashboard-en-light.png)](docs/images/dashboard-en-light.png)
