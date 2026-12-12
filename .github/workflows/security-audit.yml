@@ -30,17 +30,47 @@ jobs:
 
   sast:
     name: Semgrep static analysis
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
+      # Semgrep 1.120.0's protobuf dependency fails to import under Python 3.14.
+      - name: Set up the pinned scanner runtime
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12.16'
       - name: Install pinned scanner
-        run: python3 -m venv "$RUNNER_TEMP/semgrep" && "$RUNNER_TEMP/semgrep/bin/pip" install semgrep==1.120.0
+        run: |
+          python -m venv "$RUNNER_TEMP/semgrep"
+          "$RUNNER_TEMP/semgrep/bin/python" -m pip install --disable-pip-version-check semgrep==1.120.0
       - name: Scan source
         run: |
-          "$RUNNER_TEMP/semgrep/bin/semgrep" scan --config p/javascript --config p/security-audit --metrics=off --disable-version-check --error --quiet --json --output "$RUNNER_TEMP/semgrep.json" .
+          report="$RUNNER_TEMP/semgrep.json"
+          scan_status=0
+          "$RUNNER_TEMP/semgrep/bin/semgrep" scan --config p/javascript --config p/security-audit --metrics=off --disable-version-check --error --quiet --json --output "$report" . || scan_status=$?
+          if [[ -s "$report" ]]; then
+            python - "$report" <<'PY'
+          from collections import Counter
+          import json
+          from pathlib import Path
+          import re
+          import sys
+
+          report = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+          findings = report["results"]
+          scanned = report.get("paths", {}).get("scanned", [])
+          print(f"Semgrep scanned {len(scanned)} paths, with {len(findings)} findings and {len(report['errors'])} scan errors.")
+          for rule, count in sorted(Counter(finding["check_id"] for finding in findings).items()):
+              label = rule if re.fullmatch(r"[a-zA-Z0-9_.-]{1,200}", rule) else "(nonstandard rule ID)"
+              print(f"Rule {label}: {count}")
+          PY
+          elif [[ "$scan_status" -eq 0 ]]; then
+            echo "Semgrep returned success without a report."
+            exit 1
+          fi
+          exit "$scan_status"
 
   dependencies:
     name: npm dependency audit
