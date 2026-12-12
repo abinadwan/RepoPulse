@@ -1,0 +1,42 @@
+name: Private instance collection
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_live:
+        description: Confirm collection and storage write for this private instance
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: repopulse-private-collection
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    if: ${{ github.event.repository.private && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && inputs.confirm_live == true && vars.REPOPULSE_PRIVATE_INSTANCE_ENABLED == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.21.0'
+      - name: Verify exact LTS runtime
+        run: node -e 'if (process.version !== "v24.21.0" || process.release.lts !== "Krypton") process.exit(1)'
+      - name: Restore, collect and persist private history
+        env:
+          REPOPULSE_GITHUB_TOKEN: ${{ secrets.REPOPULSE_GITHUB_TOKEN }}
+          REPOPULSE_STORAGE_TOKEN: ${{ secrets.REPOPULSE_STORAGE_TOKEN }}
+          REPOPULSE_TARGETS_JSON: ${{ secrets.REPOPULSE_TARGETS_JSON }}
+          REPOPULSE_STORAGE_REPOSITORY: ${{ vars.REPOPULSE_STORAGE_REPOSITORY }}
+          REPOPULSE_STORAGE_REPOSITORY_ID: ${{ vars.REPOPULSE_STORAGE_REPOSITORY_ID }}
+          REPOPULSE_STORAGE_BRANCH: ${{ vars.REPOPULSE_STORAGE_BRANCH }}
+        run: |
+          history=$(mktemp -d "$RUNNER_TEMP/repopulse-history.XXXXXXXX")
+          node src/automation/private-run.mjs "$history"

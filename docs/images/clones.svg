@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="374" height="288" viewBox="0 0 374 288" role="img" aria-labelledby="title description">
+<title id="title">Repository Clones</title>
+<desc id="description">Synthetic daily clones, January 1–6, 2026: 7, 9, 12, unobserved, unobserved, and 14.</desc>
+<style>
+  :root {
+    --surface:#fffefa; --ink:#182722; --muted:#475c53; --border:#d4ded5;
+    --grid:#d8e1d8; --axis:#7b8b80; --views:#087455; --clones:#aa421e;
+    --tile:#14271f; --mark:#aef1c2;
+    font-family:"Segoe UI",system-ui,sans-serif;
+  }
+  @media (prefers-color-scheme:dark) {
+    :root {
+      --surface:#192720; --ink:#f2f4ec; --muted:#b2c5b8; --border:#35483d;
+      --grid:#3d5046; --axis:#728b7b; --views:#75dbad; --clones:#ffac83;
+      --tile:#a3e3bc; --mark:#14291d;
+    }
+  }
+  .card { fill:var(--surface); stroke:var(--border); }
+  .title { fill:var(--ink); font-size:22px; font-weight:750; }
+  .sub,.note,.tick,.legend { fill:var(--muted); font-size:16px; }
+  .label { fill:var(--ink); font-size:16px; font-weight:650; }
+  .rule { stroke:var(--border); }
+  .grid { fill:none; stroke:var(--grid); }
+  .axis,.gap { fill:none; stroke:var(--axis); }
+  .gap { stroke-dasharray:3 4; opacity:.85; }
+  .views { --series:var(--views); }
+  .clones { --series:var(--clones); }
+  .line { fill:none; stroke:var(--series); stroke-width:2.6; stroke-linecap:round; stroke-linejoin:round; }
+  .line.clones { stroke-dasharray:5 4; }
+  .point { fill:var(--series); }
+  .bar { fill:var(--series); stroke:var(--series); stroke-width:1.5; }
+  .secondary { fill:var(--surface); }
+</style>
+<rect x=".5" y=".5" width="373" height="287" rx="13" class="card"/>
+<g transform="translate(17 16) scale(.53)" aria-hidden="true">
+  <rect width="48" height="48" rx="11" fill="var(--tile)"/>
+  <path d="M10 30h8l6-10 6 6 7-11" fill="none" stroke="var(--mark)" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="7.5" y="27.5" width="5" height="5" rx="1" fill="var(--mark)"/>
+  <rect x="34.5" y="12.5" width="5" height="5" rx="1" fill="var(--mark)"/>
+</g>
+<text x="51" y="37" class="title">Repository Clones</text>
+<text x="18" y="64" class="sub">Example project · Clones per UTC day</text>
+<path d="M49 209.0H350" class="axis"/>
+<text x="40" y="214.0" class="tick" text-anchor="end">0</text>
+<path d="M49 179.5H350" class="grid"/>
+<text x="40" y="184.5" class="tick" text-anchor="end">4</text>
+<path d="M49 150.0H350" class="grid"/>
+<text x="40" y="155.0" class="tick" text-anchor="end">8</text>
+<path d="M49 120.5H350" class="grid"/>
+<text x="40" y="125.5" class="tick" text-anchor="end">12</text>
+<path d="M49 91.0H350" class="grid"/>
+<text x="40" y="96.0" class="tick" text-anchor="end">16</text>
+<text x="49.0" y="232" class="tick" text-anchor="start">Jan 1</text>
+<text x="229.6" y="232" class="tick" text-anchor="middle">Jan 4</text>
+<text x="350.0" y="232" class="tick" text-anchor="end">Jan 6</text>
+<path d="M229.6 91V209" class="gap"/>
+<path d="M289.8 91V209" class="gap"/>
+<path d="M49.0 157.38 L109.2 142.62 L169.4 120.5 M350.0 105.75" class="line clones"/>
+<rect x="45.7" y="154.08" width="6.6" height="6.6" rx="1" class="point clones"/>
+<rect x="105.9" y="139.32" width="6.6" height="6.6" rx="1" class="point clones"/>
+<rect x="166.1" y="117.2" width="6.6" height="6.6" rx="1" class="point clones"/>
+<rect x="346.7" y="102.45" width="6.6" height="6.6" rx="1" class="point clones"/>
+<path d="M18 245H356" class="rule"/>
+<text x="18" y="270" class="note">No observations on Jan 4–5</text>
+</svg>

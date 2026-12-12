@@ -1,0 +1,718 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>RepoPulse</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns=%22http%3A//www.w3.org/2000/svg%22%20viewBox=%220%200%2048%2048%22%3E%3Crect%20width=%2248%22%20height=%2248%22%20rx=%2211%22%20fill=%22%2314271f%22/%3E%3Cpath%20d=%22M10%2030h8l6-10%206%206%207-11%22%20fill=%22none%22%20stroke=%22%23aef1c2%22%20stroke-width=%223.4%22%20stroke-linecap=%22round%22%20stroke-linejoin=%22round%22/%3E%3Crect%20x=%227.5%22%20y=%2227.5%22%20width=%225%22%20height=%225%22%20rx=%221%22%20fill=%22%23aef1c2%22/%3E%3Crect%20x=%2234.5%22%20y=%2212.5%22%20width=%225%22%20height=%225%22%20rx=%221%22%20fill=%22%23aef1c2%22/%3E%3C/svg%3E">
+<style>
+:root {
+  color-scheme: light;
+  --canvas: #f5f5ef;
+  --surface: #fffefa;
+  --raised: #eceee6;
+  --ink: #182722;
+  --muted: #475c53;
+  --border: #d4ded5;
+  --control: #7b8b80;
+  --grid: #d8e1d8;
+  --brand: #185844;
+  --on-brand: #fffefa;
+  --views: #087455;
+  --clones: #aa421e;
+  --focus: #086cb4;
+  --signal: #e2f0e6;
+  --alert: #963617;
+  --alert-bg: #f9eae2;
+  --shadow: 0 2px 4px #18272209;
+  --sans: "Segoe UI", system-ui, sans-serif;
+  --sm: .875rem;
+  --s1: .25rem;
+  --s2: .5rem;
+  --s3: .75rem;
+  --s4: 1rem;
+  --s5: 1.5rem;
+  --s6: 2rem;
+  --r1: .5rem;
+  --r2: .85rem;
+  --gutter: clamp(.75rem, 3.4vw, 3rem);
+}
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --canvas: #111b17;
+  --surface: #192720;
+  --raised: #202f27;
+  --ink: #f2f4ec;
+  --muted: #b2c5b8;
+  --border: #35483d;
+  --control: #728b7b;
+  --grid: #3d5046;
+  --brand: #a3e3bc;
+  --on-brand: #14291d;
+  --views: #75dbad;
+  --clones: #ffac83;
+  --focus: #96ccff;
+  --signal: #223e30;
+  --alert: #ffb698;
+  --alert-bg: #422d23;
+  --shadow: 0 2px 5px #0002;
+}
+html[lang="ar"] { --sans: Tahoma, "Segoe UI", system-ui, sans-serif; }
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--canvas); color: var(--ink); font: 1rem/1.55 var(--sans); }
+h1, h2, h3, p, figure { margin: 0; }
+h1, h2, h3 { line-height: 1.25; }
+h1 { font-size: clamp(1.65rem, 3.7vw, 2.75rem); overflow-wrap: anywhere; }
+h2 { font-size: clamp(1.15rem, 2vw, 1.45rem); }
+h3 { font-size: var(--sm); }
+:lang(en) h1 { letter-spacing: -.045em; }
+a { color: inherit; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+::selection { background: var(--brand); color: var(--on-brand); }
+.shell { max-inline-size: 83rem; margin-inline: auto; padding-inline: var(--gutter); }
+.topbar { background: #14271f; color: #f4f5ec; border-block-end: 1px solid #426354; }
+.topbar label { color: #cee0d5; }
+.topbar select { color-scheme: dark; background: #20382e; border-color: #87a397; color: #f4f5ec; }
+.topbar :focus-visible { outline-color: #96ccff; }
+.topbar .shell, .preferences, .wordmark, .hero, .panel-head, .legend, .actions, .status-row { display: flex; align-items: center; gap: var(--s3); }
+.topbar .shell, .hero, .panel-head { justify-content: space-between; }
+.topbar .shell { min-block-size: 4.4rem; padding-block: var(--s2); flex-wrap: wrap; }
+.wordmark { gap: var(--s2); font: 750 1.2rem/1 "Segoe UI", system-ui, sans-serif; letter-spacing: -.045em; }
+.wordmark svg { inline-size: 2rem; block-size: 2rem; flex: none; }
+.preferences { gap: var(--s4); flex-wrap: wrap; }
+.preferences label { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s2); }
+.preferences select { inline-size: auto; }
+.skip { position: fixed; inset-block-start: var(--s2); inset-inline-start: var(--s2); z-index: 2; transform: translateY(-160%); }
+.skip:focus { transform: none; }
+main { padding-block: clamp(1.25rem, 4vw, 2.75rem) var(--s6); }
+.hero { align-items: flex-end; flex-wrap: wrap; margin-block-end: var(--s5); }
+.hero h1 { margin-block-end: var(--s1); }
+#selectedRepo { color: var(--muted); overflow-wrap: anywhere; }
+.status-row { flex-wrap: wrap; margin-block-end: var(--s4); }
+.hero .status-row { margin: 0; }
+#status { font-size: var(--sm); color: var(--muted); }
+#status[data-kind] { display: flex; align-items: center; gap: var(--s2); border: 1px solid var(--border); border-radius: 1.5rem; background: var(--signal); color: var(--brand); padding: var(--s1) var(--s3); }
+#status[data-kind]::before { content: ""; border-radius: 50%; inline-size: .45rem; block-size: .45rem; background: currentColor; flex: none; }
+#status[data-state="error"], .notice { padding: var(--s3); background: var(--alert-bg); color: var(--alert); border-radius: var(--r1); }
+.notice:empty, #actionStatus:empty { display: none; }
+.notice { margin-block: var(--s3); }
+.panel, .metric { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r2); box-shadow: var(--shadow); min-inline-size: 0; }
+.panel { padding: clamp(.75rem, 2.2vw, 1.35rem); }
+.filters { display: grid; grid-template-columns: repeat(2,minmax(0,1.15fr)) repeat(2,minmax(0,.82fr)) auto; align-items: end; gap: var(--s3); margin-block-end: var(--s4); }
+label { display: grid; min-inline-size: 0; gap: var(--s1); color: var(--muted); font-size: var(--sm); font-weight: 650; }
+select, input, button, .skip { min-block-size: 2.75rem; max-inline-size: 100%; font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--control); border-radius: var(--r1); padding: .4rem .6rem; }
+select, input { inline-size: 100%; min-inline-size: 0; }
+input[type="date"] { direction: ltr; }
+input[aria-invalid="true"] { border-color: var(--alert); }
+button { cursor: pointer; font-size: var(--sm); font-weight: 700; }
+button:hover:not(:disabled) { background: var(--raised); }
+button:disabled { cursor: default; color: var(--muted); border-color: var(--border); }
+.actions { gap: var(--s2); min-inline-size: 0; }
+.actions button { flex: 1; }
+#resetDates { white-space: nowrap; }
+#actionStatus { color: var(--muted); font-size: var(--sm); margin-block: var(--s2); }
+.cards { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: var(--s3); margin-block: var(--s4); }
+.cards:empty { display: none; }
+.metric { padding: clamp(.75rem, 2vw, 1.25rem); }
+.metric h2 { display: flex; align-items: center; gap: var(--s2); font-size: var(--sm); color: var(--muted); }
+.metric strong { display: block; margin-block: .2rem; font-size: clamp(1.5rem, 4vw, 2.75rem); font-weight: 720; line-height: 1.15; }
+.metric small { display: block; color: var(--muted); font-size: var(--sm); }
+.metric strong, .readout, table { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.metric h2::before, .legend span::before { content: ""; inline-size: .62rem; block-size: .62rem; background: var(--series); border-radius: 50%; flex: none; }
+.views { --series: var(--views); }
+.clones { --series: var(--clones); }
+.clones h2::before, .legend .clones::before { border-radius: 1px; }
+.workspace { display: grid; gap: var(--s4); align-items: start; }
+.workspace[data-compare] { grid-template-columns: minmax(0,1fr) minmax(16rem,.42fr); }
+.panel-head { align-items: flex-start; flex-wrap: wrap; gap: var(--s2); }
+.subtle, .legend, #coverageNote, footer { font-size: var(--sm); color: var(--muted); }
+.legend { gap: var(--s3); flex-wrap: wrap; }
+.legend span { display: inline-flex; align-items: center; gap: var(--s2); }
+.plot { margin-block: var(--s4) var(--s2); position: relative; }
+#chart { display: block; inline-size: 100%; block-size: clamp(13rem, 29vw, 18rem); direction: ltr; overflow: hidden; }
+.gridline { stroke: var(--grid); }
+.baseline { stroke: var(--control); }
+.tick { fill: var(--muted); font: 12px var(--sans); }
+.series { fill: none; stroke: var(--series); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+.series.clones { stroke-dasharray: 5 4; }
+.marker { fill: var(--series); stroke: var(--surface); stroke-width: 1.5; }
+.guide { stroke: var(--control); stroke-dasharray: 4 3; }
+.point { cursor: crosshair; outline: none; }
+.point:focus-visible { fill: var(--focus); fill-opacity: .12; stroke: var(--focus); stroke-width: 2; }
+.readout { display: flex; flex-wrap: wrap; align-items: start; gap: var(--s2) var(--s3); padding: var(--s2) var(--s3); min-block-size: 3.55rem; border: 1px solid var(--border); border-radius: var(--r1); background: var(--raised); color: var(--muted); font-size: var(--sm); }
+.readout bdi { color: var(--ink); font-weight: 650; }
+#gapNote { margin-block-start: var(--s3); }
+#coverageNote { margin-block: var(--s2) var(--s4); }
+#comparison h2 { margin-block-end: var(--s2); }
+#comparison .subtle { margin-block-end: var(--s4); }
+.compare-item + .compare-item { border-block-start: 1px solid var(--border); padding-block-start: var(--s3); margin-block-start: var(--s4); }
+.compare-entry { margin-block-start: var(--s3); }
+.compare-entry bdi { display: block; overflow-wrap: anywhere; font-size: var(--sm); font-weight: 650; }
+.compare-entry p { font-size: var(--sm); color: var(--muted); margin-block: var(--s1); }
+.track { block-size: .4rem; background: var(--raised); border-radius: var(--r1); }
+.track span { display: block; block-size: 100%; border-radius: inherit; background: var(--series); }
+.track.secondary span { background: transparent; border: 1px solid var(--series); }
+#records { margin-block-start: var(--s4); }
+table { inline-size: 100%; table-layout: fixed; border-collapse: collapse; }
+caption { text-align: start; font-weight: 750; font-size: 1.1rem; padding-block-end: var(--s3); }
+th, td { text-align: start; padding: var(--s2); border-block-end: 1px solid var(--border); }
+th { font-size: var(--sm); color: var(--muted); }
+td { font-size: var(--sm); }
+th:first-child { inline-size: 38%; }
+tbody tr:nth-child(odd) { background: var(--raised); }
+footer { border-block-start: 1px solid var(--border); padding-block: var(--s4) var(--s6); }
+@media (max-width: 67rem) {
+  .filters { grid-template-columns: repeat(4,minmax(0,1fr)); }
+  .actions { grid-column: 1 / -1; }
+  .actions button { flex: none; }
+}
+@media (max-width: 56rem) {
+  .workspace[data-compare] { grid-template-columns: minmax(0,1fr); }
+}
+@media (max-width: 44rem) {
+  .filters { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .preferences, .topbar .shell { gap: var(--s2); }
+  .preferences label { display: grid; }
+  .topbar .shell { align-items: end; }
+}
+@media (max-width: 25rem) {
+  .wordmark { width: 100%; }
+  .preferences { width: 100%; }
+  .preferences label { flex: 1; }
+  .preferences select { inline-size: 100%; }
+  .actions button { flex: 1; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  button { transition: background-color .12s ease; }
+}
+@media (forced-colors: active) {
+  .series, .marker, .track span { forced-color-adjust: none; --views: CanvasText; --clones: LinkText; --surface: Canvas; }
+  .gridline, .baseline, .guide { stroke: GrayText; }
+  .point:focus-visible { stroke: Highlight; }
+}
+</style>
+</head>
+<body>
+<a class="skip" id="skip" href="#content"></a>
+<header class="topbar">
+  <div class="shell">
+    <div class="wordmark" dir="ltr"><svg aria-hidden="true" viewBox="0 0 48 48"><rect width="48" height="48" rx="11" fill="#14271f"/><path d="M10 30h8l6-10 6 6 7-11" fill="none" stroke="#aef1c2" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><rect x="7.5" y="27.5" width="5" height="5" rx="1" fill="#aef1c2"/><rect x="34.5" y="12.5" width="5" height="5" rx="1" fill="#aef1c2"/></svg>RepoPulse</div>
+    <div class="preferences">
+      <label><span id="langLabel"></span><select id="language"><option value="en" lang="en">English</option><option value="ar" lang="ar">العربية</option></select></label>
+      <label><span id="themeLabel"></span><select id="theme"><option value="system"></option><option value="light"></option><option value="dark"></option></select></label>
+    </div>
+  </div>
+</header>
+<main class="shell" id="content" tabindex="-1">
+  <div class="hero">
+    <div><h1 id="pageTitle"></h1><p id="selectedRepo"><bdi></bdi></p></div>
+    <div class="status-row"><p id="status" role="status"></p><button id="retry" type="button" hidden></button></div>
+  </div>
+  <section class="panel filters" id="filters" aria-label="Filters" hidden>
+    <label><span id="repoLabel"></span><select id="repo"></select></label>
+    <label><span id="compareLabel"></span><select id="compare"><option value=""></option></select></label>
+    <label><span id="startLabel"></span><input type="date" id="start"></label>
+    <label><span id="endLabel"></span><input type="date" id="end"></label>
+    <div class="actions" role="group" id="exports">
+      <button id="resetDates" type="button"></button>
+      <button id="csv" type="button">CSV</button>
+      <button id="json" type="button">JSON</button>
+    </div>
+  </section>
+  <p class="notice" id="rangeMessage" role="status"></p>
+  <p id="actionStatus" role="status"></p>
+  <div id="cards" class="cards"></div>
+  <div class="workspace" id="workspace">
+    <section class="panel" id="details" aria-labelledby="chartTitle" hidden>
+      <div class="panel-head"><div><h2 id="chartTitle"></h2><p class="subtle" id="axisNote"></p></div><div class="legend" id="legend"></div></div>
+      <figure class="plot">
+        <svg id="chart" role="group" aria-describedby="gapNote"></svg>
+        <figcaption class="readout" id="tooltip" role="status"></figcaption>
+      </figure>
+      <p class="subtle" id="gapNote"></p>
+      <p id="coverageNote"></p>
+    </section>
+    <section class="panel" id="comparison" aria-labelledby="comparisonTitle" hidden></section>
+  </div>
+  <section class="panel" id="records" aria-labelledby="caption" hidden>
+    <table><caption id="caption"></caption><thead><tr><th id="dateHead" scope="col"></th><th id="viewsHead" scope="col"></th><th id="clonesHead" scope="col"></th></tr></thead><tbody id="rows"></tbody></table>
+  </section>
+</main>
+<footer class="shell"><p id="excluded"></p></footer>
+<script type="module">
+const $ = id => document.getElementById(id);
+const copy = {
+  en: {
+    skip: 'Skip to dashboard', pageTitle: 'Repository traffic', langLabel: 'Language', themeLabel: 'Appearance',
+    themes: ['System', 'Light', 'Dark'], filters: 'Traffic filters', repoLabel: 'Repository',
+    compareLabel: 'Compare with', none: 'No comparison', startLabel: 'From (UTC)', endLabel: 'To (UTC)',
+    resetDates: 'Reset dates', exports: 'Dates and exports', exportReady: format => format + ' download started.',
+    chartTitle: 'Daily traffic', axisNote: 'Events per day · UTC', caption: 'Daily observations (UTC)',
+    dateHead: 'Date', viewsHead: 'Views', clonesHead: 'Clones', coverage: 'Days with data',
+    loading: 'Loading the data feed…', error: 'The data feed could not be loaded or validated.',
+    retry: 'Try again', empty: 'No data in the selected range.', noRepos: 'This feed has no repositories.',
+    range: 'Choose an end date on or after the start date.',
+    synthetic: 'Synthetic demo', 'approved-public': 'Approved public data',
+    comparisonTitle: 'Repository comparison', comparisonNote: 'Totals use the selected date range. Check the days with data for each repository before comparing totals.',
+    gapNote: 'A gap or dash means an observation is missing. Zero is a recorded value.',
+    chartHint: 'Hover, tap or use the arrow keys to inspect a date.',
+    coverageNote: (observed, span) => observed + ' of ' + span + ' days with an observation in the chart window.',
+    excluded: 'RepoPulse · Daily views and clones from a limited traffic feed. Dates use UTC.'
+  },
+  ar: {
+    skip: 'انتقل إلى لوحة المعلومات', pageTitle: 'حركة المستودعات', langLabel: 'اللغة', themeLabel: 'المظهر',
+    themes: ['النظام', 'فاتح', 'داكن'], filters: 'عوامل تصفية الحركة', repoLabel: 'المستودع',
+    compareLabel: 'المقارنة مع', none: 'بدون مقارنة', startLabel: 'من (UTC)', endLabel: 'إلى (UTC)',
+    resetDates: 'مسح التواريخ', exports: 'التواريخ والتصدير', exportReady: format => 'بدأ تنزيل ملف ' + format + '.',
+    chartTitle: 'الحركة اليومية', axisNote: 'العمليات لكل يوم · UTC', caption: 'القياسات اليومية (UTC)',
+    dateHead: 'التاريخ', viewsHead: 'المشاهدات', clonesHead: 'عمليات الاستنساخ', coverage: 'الأيام ذات البيانات',
+    loading: 'جارٍ تحميل موجز البيانات…', error: 'تعذّر تحميل موجز البيانات أو التحقّق منه.',
+    retry: 'إعادة المحاولة', empty: 'لا توجد بيانات في الفترة المحدّدة.', noRepos: 'لا يتضمّن الموجز أي مستودعات.',
+    range: 'اختر تاريخ انتهاء يوافق تاريخ البدء أو يليه.',
+    synthetic: 'بيانات تجريبية', 'approved-public': 'بيانات عامة مُعتمدة',
+    comparisonTitle: 'مقارنة المستودعات', comparisonNote: 'تخصّ الإجماليات الفترة المحدّدة. قبل مقارنة الإجماليات، راجع عدد الأيام ذات البيانات لكل مستودع.',
+    gapNote: 'تشير الفجوة أو الشرطة إلى غياب القياس. الصفر قيمة مسجّلة.',
+    chartHint: 'أشِر إلى تاريخ أو اضغط عليه أو استخدم مفاتيح الأسهم لاستعراضه.',
+    coverageNote: (observed, span) => 'تتوفّر قياسات في ' + observed + ' من أصل ' + span + ' يومًا في نطاق الرسم.',
+    excluded: 'RepoPulse · المشاهدات وعمليات الاستنساخ اليومية من موجز حركة محدود. جميع التواريخ بتوقيت UTC.'
+  }
+};
+
+const metrics = ['views', 'clones'];
+const day = 86_400_000;
+const svgNS = 'http://www.w3.org/2000/svg';
+const systemTheme = matchMedia('(prefers-color-scheme: dark)');
+let feed;
+let phase = 'loading';
+let current = [];
+let chartSize;
+let chartResizeFrame = null;
+let downloadFormat;
+const date = value => typeof value === 'string' && /^\d{4}-\d\d-\d\d$/.test(value) && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0,10) === value;
+const shape = (value, keys) => value && typeof value === 'object' && !Array.isArray(value) && Object.keys(value).length === keys.length && keys.every(key => Object.hasOwn(value,key));
+const count = value => value === null || (Number.isSafeInteger(value) && value >= 0);
+function validate(value) {
+  if (!shape(value,['schemaVersion','datasetKind','repositories']) || value.schemaVersion !== 1 || !['synthetic','approved-public'].includes(value.datasetKind) || !Array.isArray(value.repositories) || value.repositories.length > 100) throw Error();
+  const labels=new Set();
+  for (const repo of value.repositories) {
+    if (!shape(repo,['label','daily']) || typeof repo.label !== 'string' || !repo.label.trim() || repo.label.length > 100 || labels.has(repo.label) || !Array.isArray(repo.daily) || repo.daily.length > 3660) throw Error();
+    labels.add(repo.label);
+    let previous='';
+    for (const row of repo.daily) {
+      if (!shape(row,['date','views','clones']) || !date(row.date) || row.date <= previous || !count(row.views) || !count(row.clones) || (row.views === null && row.clones === null)) throw Error();
+      previous=row.date;
+    }
+  }
+  return value;
+}
+
+
+function svg(tag, attributes = {}, content) {
+  const node = document.createElementNS(svgNS, tag);
+  for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, value);
+  if (content !== undefined) node.textContent = content;
+  return node;
+}
+
+function formatters() {
+  const lang = $('language').value;
+  const locale = lang === 'ar' ? 'ar-SA-u-nu-arab' : 'en-US';
+  return {
+    t: copy[lang],
+    number: new Intl.NumberFormat(locale),
+    compact: new Intl.NumberFormat(locale, { notation: 'compact', maximumSignificantDigits: 3 }),
+    date: new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC', calendar: 'gregory' }),
+    shortDate: includeYear => new Intl.DateTimeFormat(locale, {
+      day: 'numeric', month: 'short', ...(includeYear ? { year: '2-digit' } : {}),
+      timeZone: 'UTC', calendar: 'gregory'
+    })
+  };
+}
+
+function plotSize() {
+  const chart = $('chart');
+  return [Math.max(260, chart.clientWidth), Math.max(180, chart.clientHeight)];
+}
+
+function chartRows(rows, first, span) {
+  const observed = rows.map(row => ({ ...row, time: Date.parse(row.date) }));
+  if (span > 31) return observed;
+  const byDay = new Map(observed.map(row => [row.time, row]));
+  return Array.from({ length: span }, (_, i) => {
+    const time = first + i * day;
+    return byDay.get(time) ?? { time, views: null, clones: null };
+  });
+}
+
+function draw(rows, formats = formatters()) {
+  const chart = $('chart');
+  const readout = $('tooltip');
+  const { t, number, compact, date, shortDate } = formats;
+  chart.replaceChildren();
+  readout.textContent = t.chartHint;
+  chart.setAttribute('aria-label', t.chartTitle);
+  if (!rows.length) return;
+
+  const [width, height] = plotSize();
+  chartSize = width + 'x' + height;
+  chart.setAttribute('viewBox', '0 0 ' + width + ' ' + height);
+  const first = Date.parse(rows[0].date);
+  const last = Date.parse(rows.at(-1).date);
+  const span = Math.round((last - first) / day) + 1;
+  const samples = chartRows(rows, first, span);
+  const top = 12;
+  const bottom = height - 29;
+  const left = width < 380 ? 51 : 66;
+  const right = width - 10;
+  const peak = rows.reduce((value, row) => Math.max(value, row.views ?? 0, row.clones ?? 0), 1);
+  const ideal = peak / 4;
+  const unit = 10 ** Math.floor(Math.log10(ideal));
+  const step = Math.max(1, [1, 2, 2.5, 5, 10].find(value => value * unit >= ideal) * unit);
+  const tickCount = Math.ceil(peak / step);
+  const xAt = time => span === 1 ? (left + right) / 2 : left + (right - left) * (time - first) / (last - first);
+  const yAt = value => bottom - (bottom - top) * (value / (step * tickCount));
+
+  for (let i = 0; i <= tickCount; i++) {
+    const y = yAt(i * step);
+    chart.append(
+      svg('line', { x1: left, x2: right, y1: y, y2: y, class: i ? 'gridline' : 'baseline', 'aria-hidden': 'true' }),
+      svg('text', { x: left - 8, y: y + 4, 'text-anchor': 'end', class: 'tick', 'aria-hidden': 'true' }, compact.format(i * step))
+    );
+  }
+  const acrossYears = new Date(first).getUTCFullYear() !== new Date(last).getUTCFullYear();
+  const tickDate = shortDate(acrossYears);
+  const intervals = Math.min(span - 1, Math.max(1, Math.floor((right - left) / (acrossYears ? 106 : 78))));
+  for (let i = 0; i <= intervals; i++) {
+    const time = first + (intervals ? Math.round((span - 1) * i / intervals) : 0) * day;
+    chart.append(svg('text', {
+      x: xAt(time), y: bottom + 20, 'text-anchor': !intervals ? 'middle' : i === 0 ? 'start' : i === intervals ? 'end' : 'middle',
+      class: 'tick', 'aria-hidden': 'true'
+    }, tickDate.format(time)));
+  }
+
+  const guide = svg('line', { y1: top, y2: bottom, class: 'guide', visibility: 'hidden', 'aria-hidden': 'true' });
+  chart.append(guide);
+  for (const key of metrics) {
+    const segments = [];
+    const markers = [];
+    let previous = null;
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i];
+      const time = Date.parse(row.date);
+      if (row[key] === null) { previous = null; continue; }
+      const x = xAt(time);
+      const y = yAt(row[key]);
+      const connected = previous !== null && time - previous === day;
+      segments.push((connected ? 'L' : 'M') + x.toFixed(2) + ' ' + y.toFixed(2));
+      const next = rows[i + 1];
+      const continues = next && next[key] !== null && Date.parse(next.date) - time === day;
+      if (rows.length < width / 15 || (!connected && !continues)) {
+        markers.push(key === 'views'
+          ? svg('circle', { cx: x, cy: y, r: 4.5, class: 'marker views' })
+          : svg('rect', { x: x - 4, y: y - 4, width: 8, height: 8, rx: 1, class: 'marker clones' }));
+      }
+      previous = time;
+    }
+    const series = svg('g', { 'aria-hidden': 'true' });
+    series.append(svg('path', { d: segments.join(' '), class: 'series ' + key }), ...markers);
+    chart.append(series);
+  }
+
+  let focused = null;
+  let hovered = null;
+  let tabIndex = 0;
+  const position = (index, indexOffset, edge) => {
+    const neighbor = samples[index + indexOffset];
+    return neighbor ? (xAt(samples[index].time) + xAt(neighbor.time)) / 2 : edge;
+  };
+  const labels = row => [
+    date.format(row.time),
+    ...metrics.map(key => t[key + 'Head'] + ': ' + (row[key] === null ? '—' : number.format(row[key])))
+  ];
+  const show = () => {
+    const index = hovered ?? focused;
+    if (index === null) {
+      guide.setAttribute('visibility', 'hidden');
+      readout.textContent = t.chartHint;
+      return;
+    }
+    const row = samples[index];
+    const x = xAt(row.time);
+    guide.setAttribute('x1', x);
+    guide.setAttribute('x2', x);
+    guide.setAttribute('visibility', 'visible');
+    readout.replaceChildren(...labels(row).map(value => {
+      const entry = document.createElement('bdi');
+      entry.textContent = value;
+      return entry;
+    }));
+  };
+
+  const targets = samples.map((row, index) => {
+    const x = position(index, -1, left);
+    const end = position(index, 1, right);
+    return svg('rect', { x, y: top, width: end - x, height: bottom - top,
+      class: 'point', fill: 'transparent', role: 'img', 'aria-label': labels(row).join(' · '), tabindex: index ? -1 : 0 });
+  });
+  const group = svg('g');
+  chart.append(group);
+  group.append(...targets);
+  // Use delegated events so long series do not allocate listeners for each sample.
+  const indices = new Map(targets.map((target, index) => [target, index]));
+  group.addEventListener('pointerover', event => {
+    hovered = indices.get(event.target) ?? null;
+    show();
+  });
+  group.addEventListener('pointerleave', () => { hovered = null; show(); });
+  group.addEventListener('click', event => event.target.focus());
+  group.addEventListener('focusin', event => {
+    focused = indices.get(event.target);
+    targets[tabIndex].setAttribute('tabindex', '-1');
+    tabIndex = focused;
+    targets[tabIndex].setAttribute('tabindex', '0');
+    show();
+  });
+  group.addEventListener('focusout', () => {
+    focused = null;
+    show();
+    queueMicrotask(() => {
+      if (!chart.contains(document.activeElement) && chartSize !== plotSize().join('x')) draw(current);
+    });
+  });
+  group.addEventListener('keydown', event => {
+    if (event.key === 'Escape') {
+      focused = hovered = null;
+      show();
+      return;
+    }
+    const next = { ArrowRight: tabIndex + 1, ArrowLeft: tabIndex - 1, Home: 0, End: targets.length - 1 }[event.key];
+    if (!Number.isInteger(next)) return;
+    event.preventDefault();
+    hovered = null;
+    targets[Math.max(0, Math.min(next, targets.length - 1))].focus();
+    focused = tabIndex;
+    show();
+  });
+}
+
+new ResizeObserver(() => {
+  if (chartResizeFrame !== null) return;
+  // ResizeObserver callbacks must not mutate SVG layout during delivery.
+  chartResizeFrame = requestAnimationFrame(() => {
+    chartResizeFrame = null;
+    if (current.length && !$('chart').contains(document.activeElement) && chartSize !== plotSize().join('x')) draw(current);
+  });
+}).observe($('chart'));
+
+function summarize(rows, key) {
+  let total = 0n;
+  let days = 0;
+  for (const row of rows) {
+    if (row[key] === null) continue;
+    total += BigInt(row[key]);
+    days++;
+  }
+  return { total, days };
+}
+
+function selectRange(rows, start, end) {
+  return rows.filter(row => (!start || row.date >= start) && (!end || row.date <= end));
+}
+
+function textElement(tag, text, className) {
+  const node = document.createElement(tag);
+  node.textContent = text;
+  if (className) node.className = className;
+  return node;
+}
+
+function renderComparison(selected, comparison, compared, formats) {
+  const { t, number } = formats;
+  const panel = $('comparison');
+  panel.hidden = !comparison;
+  $('workspace').toggleAttribute('data-compare', Boolean(comparison && current.length));
+  panel.replaceChildren();
+  if (!comparison) return;
+  const heading = textElement('h2', t.comparisonTitle);
+  heading.id = 'comparisonTitle';
+  panel.append(heading, textElement('p', t.comparisonNote, 'subtle'));
+
+  for (const key of metrics) {
+    const block = textElement('div', '', 'compare-item ' + key);
+    block.append(textElement('h3', t[key + 'Head']));
+    const primary = summarize(current, key);
+    const secondary = summarize(compared, key);
+    const largest = primary.total > secondary.total ? primary.total : secondary.total;
+    for (const [index, entry] of [primary, secondary].entries()) {
+      const repository = index === 0 ? selected : comparison;
+      const item = textElement('div', '', 'compare-entry');
+      item.append(textElement('bdi', repository.label),
+        textElement('p', (entry.days ? number.format(entry.total) : '—') + ' · ' + t.coverage + ': ' + number.format(entry.days)));
+      if (largest) {
+        const track = textElement('div', '', index ? 'track secondary' : 'track');
+        const bar = document.createElement('span');
+        track.setAttribute('aria-hidden', 'true');
+        bar.style.inlineSize = Number(entry.total * 1000n / largest) / 10 + '%';
+        track.append(bar);
+        item.append(track);
+      }
+      block.append(item);
+    }
+    panel.append(block);
+  }
+}
+
+function render() {
+  const lang = $('language').value;
+  const formats = formatters();
+  const { t, number, date: localizedDate } = formats;
+  document.documentElement.lang = lang;
+  document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
+  for (const id of ['skip', 'pageTitle', 'langLabel', 'themeLabel', 'repoLabel', 'compareLabel', 'startLabel',
+    'endLabel', 'resetDates', 'chartTitle', 'axisNote', 'gapNote', 'caption', 'dateHead', 'viewsHead', 'clonesHead',
+    'excluded', 'retry']) $(id).textContent = t[id];
+  $('filters').setAttribute('aria-label', t.filters);
+  $('exports').setAttribute('aria-label', t.exports);
+  $('compare').options[0].textContent = t.none;
+  [...$('theme').options].forEach((option, index) => { option.textContent = t.themes[index]; });
+  $('legend').replaceChildren(...metrics.map(key => textElement('span', t[key + 'Head'], key)));
+
+  const selected = feed?.repositories[Number($('repo').value)];
+  const start = $('start').value;
+  const end = $('end').value;
+  const valid = !$('start').validity.badInput && !$('end').validity.badInput &&
+    (!start || date(start)) && (!end || date(end)) && (!start || !end || start <= end);
+  current = valid && selected ? selectRange(selected.daily, start, end) : [];
+  const selectedLabel = $('selectedRepo').firstElementChild;
+  selectedLabel.textContent = selected?.label ?? '';
+  $('selectedRepo').hidden = !selected;
+  $('status').textContent = phase === 'ready' ? t[feed.datasetKind] : t[phase];
+  $('status').dataset.state = phase;
+  $('status').toggleAttribute('data-kind', phase === 'ready');
+  $('retry').hidden = phase !== 'error';
+  $('filters').hidden = !selected;
+  $('rangeMessage').textContent = phase !== 'ready' ? '' : !selected ? t.noRepos : !valid ? t.range : current.length ? '' : t.empty;
+  for (const id of ['start', 'end']) {
+    if (valid) $(id).removeAttribute('aria-invalid');
+    else $(id).setAttribute('aria-invalid', 'true');
+  }
+  $('resetDates').disabled = !start && !end && valid;
+  $('csv').disabled = $('json').disabled = !current.length;
+  $('details').hidden = $('records').hidden = !current.length;
+  $('actionStatus').textContent = downloadFormat ? t.exportReady(downloadFormat.toUpperCase()) : '';
+
+  const compareValue = $('compare').value;
+  for (const option of $('compare').options) option.disabled = option.value !== '' && option.value === $('repo').value;
+  if (compareValue === $('repo').value) $('compare').value = '';
+  const comparison = valid && $('compare').value !== '' ? feed.repositories[Number($('compare').value)] : null;
+  renderComparison(selected, comparison, comparison ? selectRange(comparison.daily, start, end) : [], formats);
+
+  const cards = [];
+  if (selected && valid) {
+    for (const key of metrics) {
+      const { total, days } = summarize(current, key);
+      const card = textElement('article', '', 'metric ' + key);
+      card.append(textElement('h2', t[key + 'Head']), textElement('strong', days ? number.format(total) : '—'),
+        textElement('small', t.coverage + ': ' + number.format(days)));
+      cards.push(card);
+    }
+  }
+  $('cards').replaceChildren(...cards);
+  const records = document.createDocumentFragment();
+  for (const row of current) {
+    const tr = document.createElement('tr');
+    const timestamp = textElement('time', localizedDate.format(Date.parse(row.date)));
+    timestamp.dateTime = row.date;
+    tr.insertCell().append(timestamp);
+    for (const key of metrics) tr.insertCell().textContent = row[key] === null ? '—' : number.format(row[key]);
+    records.append(tr);
+  }
+  $('rows').replaceChildren(records);
+  if (current.length) {
+    const chartDays = 1 + Math.round((Date.parse(current.at(-1).date) - Date.parse(current[0].date)) / day);
+    $('coverageNote').textContent = t.coverageNote(number.format(current.length), number.format(chartDays));
+  }
+  draw(current, formats);
+}
+
+
+function exportData(format) {
+  if (!current.length) return;
+  const data = format === 'csv'
+    ? 'date,views,clones\r\n' + current.map(row => [row.date, row.views ?? '', row.clones ?? ''].join(',')).join('\r\n')
+    : JSON.stringify({
+      schemaVersion: 1, datasetKind: feed.datasetKind,
+      repositories: [{ label: feed.repositories[Number($('repo').value)].label, daily: current }]
+    });
+  const url = URL.createObjectURL(new Blob([data], { type: format === 'csv' ? 'text/csv' : 'application/json' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'repopulse.' + format;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  downloadFormat = format;
+  $('actionStatus').textContent = formatters().t.exportReady(format.toUpperCase());
+}
+
+function applyTheme() {
+  const theme = $('theme').value;
+  document.documentElement.dataset.theme = theme === 'system' ? (systemTheme.matches ? 'dark' : 'light') : theme;
+}
+
+for (const id of ['language', 'repo', 'compare', 'start', 'end']) {
+  // WebKit may defer a date field's change event until focus leaves it.
+  const eventType = id === 'start' || id === 'end' ? 'input' : 'change';
+  $(id).addEventListener(eventType, () => {
+    if (id !== 'language') downloadFormat = undefined;
+    render();
+  });
+}
+$('resetDates').addEventListener('click', () => {
+  $('start').value = $('end').value = '';
+  downloadFormat = undefined;
+  render();
+  $('start').focus();
+});
+$('theme').addEventListener('change', applyTheme);
+systemTheme.addEventListener('change', applyTheme);
+for (const format of ['csv', 'json']) $(format).addEventListener('click', () => exportData(format));
+
+async function loadFeed() {
+  phase = 'loading';
+  render();
+  try {
+    const response=await fetch('./feed.json',{mode:'same-origin',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(10000)});
+    if(!response.ok || !response.body) throw Error();
+    const reader=response.body.getReader(), decoder=new TextDecoder('utf-8',{fatal:true});
+    let text='', bytes=0;
+    try { for(;;) { const {done,value}=await reader.read(); if(done) break; bytes+=value.byteLength; if(bytes>16*1024*1024) throw Error(); text+=decoder.decode(value,{stream:true}); } }
+    finally { await reader.cancel(); }
+    feed=validate(JSON.parse(text+decoder.decode()));
+    $('repo').replaceChildren();
+    $('compare').replaceChildren(document.createElement('option'));
+    $('compare').options[0].value = '';
+    feed.repositories.forEach((repo, index) => {
+      const option = textElement('option', repo.label);
+      option.value = String(index);
+      $('repo').append(option);
+      $('compare').append(option.cloneNode(true));
+    });
+    phase = 'ready';
+  } catch {
+    phase = 'error';
+  }
+  render();
+}
+
+$('retry').addEventListener('click', async () => {
+  $('status').tabIndex = -1;
+  $('status').focus({ preventScroll: true });
+  await loadFeed();
+});
+applyTheme();
+await loadFeed();
+</script>
+</body>
+</html>
