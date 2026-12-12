@@ -1,5 +1,9 @@
 # Project state
 
+## P10 release-readiness checkpoint — 2026-12-12
+
+PR #15 integrated the candidate into main at `cd8a1966a60a197021420b364d21547d1bbefe81`. Hosted synthetic Node and browser workflows passed all seven jobs. The owner removed develop; main is the sole baseline. Branch protection is deferred by the owner until public visibility, and remains a release gate. Public distribution, Pages, release, full history inspection, independent review and vulnerability reporting channel verification remain pending. This checkpoint is private and must be excluded from distribution.
+
 ## Current checkpoint — P10 design candidate
 
 The owner handover records P00–P09 accepted and progress at 90.91%. GitHub PR #15 was verified open and draft, with `develop` at `8000bc40b4d3fc480db748ace58567cf1eca65e3` and `main` at `0fe9479d9625a36c6a303e99c3a5d8e45340bcd6`. Local design work starts from that verified `develop` revision.
