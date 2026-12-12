@@ -1,0 +1,72 @@
+name: Security audit
+
+on:
+  push:
+    branches: [main, 'feature/**', 'fix/**', 'release/**']
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: '23 3 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  secrets:
+    name: Gitleaks history scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install pinned scanner
+        run: go install github.com/zricethezav/gitleaks/v8@v8.24.3
+      - name: Scan reachable Git history
+        run: |
+          "$(go env GOPATH)/bin/gitleaks" git --redact=100 --no-banner --log-opts="--all" .
+
+  sast:
+    name: Semgrep static analysis
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install pinned scanner
+        run: python3 -m venv "$RUNNER_TEMP/semgrep" && "$RUNNER_TEMP/semgrep/bin/pip" install semgrep==1.120.0
+      - name: Scan source
+        run: |
+          "$RUNNER_TEMP/semgrep/bin/semgrep" scan --config p/javascript --config p/security-audit --metrics=off --disable-version-check --error --quiet --json --output "$RUNNER_TEMP/semgrep.json" .
+
+  dependencies:
+    name: npm dependency audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.21.0'
+      - name: Audit browser test dependencies without installing packages
+        working-directory: ci/browser
+        run: npm audit --package-lock-only --ignore-scripts --audit-level=moderate
+
+  workflows:
+    name: zizmor workflow audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install pinned scanner
+        run: python3 -m venv "$RUNNER_TEMP/zizmor" && "$RUNNER_TEMP/zizmor/bin/pip" install zizmor==1.11.0
+      - name: Audit workflows without API credentials
+        run: |
+          "$RUNNER_TEMP/zizmor/bin/zizmor" --offline --format json .github/workflows > "$RUNNER_TEMP/zizmor.json"
