@@ -2,7 +2,7 @@ import { lstat, mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
-import { repositorySlug } from '../github/client.mjs';
+import { ApiError, repositorySlug, validToken } from '../github/client.mjs';
 import { validateLiveFeed } from '../history/live-feed-schema.mjs';
 import { liveFeedBytes } from './export-live-feed.mjs';
 import { githubRead, publicationMaxAge } from './live-delivery.mjs';
@@ -61,23 +61,35 @@ export async function buildLivePages(output, directory, digest, { verifyPublic, 
   await writeFile(join(output, 'LICENSE'), license, { flag: 'wx' });
 }
 
+export async function verifyPublicRepository(name, token, transport) {
+  if (!validToken(token)) throw new Error('Invalid API request');
+  const route = repositorySlug(name);
+  const repo = await githubRead('/repos/' + route, token, transport);
+  return repo?.private === false && repo.visibility === 'public' && repositorySlug(repo.full_name) === route;
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   let stage = 'input validation';
   try {
-    const { FEED_SHA256: sha } = process.env;
+    const { FEED_SHA256: sha, FEED_READ_TOKEN: token } = process.env;
     const [, , directory, output, extra] = process.argv;
     if (!directory || !output || extra !== undefined) throw new Error();
+    stage = 'read credential configuration';
+    if (!validToken(token)) throw new Error();
+    stage = 'input validation';
     await buildLivePages(output, directory, sha, {
       verifyPublic: async name => {
-        const route = repositorySlug(name);
-        stage = 'anonymous public metadata';
-        const repo = await githubRead('/repos/' + route, null);
+        stage = 'authenticated public metadata';
+        const isPublic = await verifyPublicRepository(name, token);
         stage = 'visibility or site assembly';
-        return repo?.private === false && repo.visibility === 'public' && repositorySlug(repo.full_name) === route;
+        return isPublic;
       }
     });
-  } catch {
-    console.error('Live Pages build refused: ' + stage);
+  } catch (error) {
+    const status = error instanceof ApiError ? error.httpStatus : null;
+    const detail = stage === 'authenticated public metadata' && Number.isInteger(status) && status >= 100 && status <= 599
+      ? ` (HTTP ${status}${error.quotaExhausted ? '; quota exhausted' : ''})` : '';
+    console.error('Live Pages build refused: ' + stage + detail);
     process.exitCode = 1;
   }
 }

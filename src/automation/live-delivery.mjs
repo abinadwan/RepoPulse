@@ -1,5 +1,5 @@
 import { pathToFileURL } from 'node:url';
-import { repositorySlug, validToken } from '../github/client.mjs';
+import { ApiError, repositorySlug, validToken } from '../github/client.mjs';
 import { liveFeedBytes } from './export-live-feed.mjs';
 
 const producerWorkflow = 'private-collection.yml';
@@ -21,7 +21,14 @@ export async function githubRead(path, token, transport = fetch) {
     signal: AbortSignal.timeout(10_000),
     headers: { ...(anonymous ? {} : { Authorization: 'Bearer ' + token }), Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2026-03-10' }
   });
-  if (!response.ok || !response.body) bad('Publication metadata unavailable');
+  if (!response.ok) {
+    const status = response.status;
+    await response.body?.cancel().catch(() => {});
+    const failure = new ApiError('Publication metadata HTTP ' + status, status);
+    failure.quotaExhausted = response.headers.get('x-ratelimit-remaining') === '0';
+    throw failure;
+  }
+  if (!response.body) bad('Publication metadata unavailable');
   const chunks = [];
   let size = 0;
   for await (const chunk of response.body) {
