@@ -9,7 +9,7 @@ import { emptyHistory, mergeCollection } from '../src/history/history.mjs';
 import { validateLiveFeed } from '../src/history/live-feed-schema.mjs';
 import { exportLiveFeed, liveFeedBytes } from '../src/automation/export-live-feed.mjs';
 import { dispatchFeed, verifyDelivery, githubRead } from '../src/automation/live-delivery.mjs';
-import { buildLivePages, readLiveFeed } from '../src/automation/pages.mjs';
+import { buildLivePages, readLiveFeed, verifyPublicRepository } from '../src/automation/pages.mjs';
 
 const updatedAt = '2026-01-04T02:00:00.000Z';
 const day1 = '2026-01-02', day2 = '2026-01-04';
@@ -199,6 +199,27 @@ test('anonymous metadata reads omit credentials and cannot read actions', async 
   await assert.rejects(githubRead('/repos/example/project/actions/runs', null, () => assert.fail()), /Invalid API/);
 });
 
+test('Pages visibility requires authenticated fixed-origin metadata and explicit public identity', async () => {
+  const token = 'synthetic-read-token';
+  const check = (data, status = 200, headers = {}) => verifyPublicRepository('Example/Project', token, async (url, options) => {
+    assert.equal(url.href, 'https://api.github.com/repos/example/project');
+    assert.equal(options.redirect, 'error');
+    assert.equal(options.headers.Authorization, 'Bearer ' + token);
+    return Response.json(data, { status, headers });
+  });
+  assert.equal(await check(meta('project', 1)), true);
+  assert.equal(await check(meta('project', 1, 'private')), false);
+  assert.equal(await check(meta('project', 1, 'internal')), false);
+  assert.equal(await check({ ...meta('project', 1), private: true }), false);
+  assert.equal(await check(meta('other-project', 2)), false);
+  await assert.rejects(verifyPublicRepository('example/project', null, () => assert.fail()), /Invalid API request/);
+  for (const status of [403, 429, 503]) {
+    await assert.rejects(check({ message: 'sensitive-marker' }, status), { message: `Publication metadata HTTP ${status}` });
+  }
+  await assert.rejects(check({}, 403, { 'x-ratelimit-remaining': '0' }), { quotaExhausted: true });
+  await assert.rejects(check({}, 403, { 'x-ratelimit-remaining': '12' }), { quotaExhausted: false });
+});
+
 test('normal Pages CI has no deployment while production gates by event, caller and concurrency', async () => {
   const [synthetic, live] = await Promise.all(['pages.yml', 'live-pages.yml'].map(file =>
     readFile(new URL('../.github/workflows/' + file, import.meta.url), 'utf8')));
@@ -210,6 +231,10 @@ test('normal Pages CI has no deployment while production gates by event, caller 
   assert.doesNotMatch(live, /PUBLIC_METADATA_TOKEN/);
   // A delayed approval or deploy-only retry cannot reuse the build job's checks.
   const deploy = live.split(/\n  deploy:\s/)[1];
+  const build = live.split(/\n  build:\s/)[1].split(/\n  deploy:\s/)[0];
+  for (const job of [build, deploy]) {
+    assert.match(job, /env:\s+FEED_READ_TOKEN: \$\{\{ secrets\.REPOPULSE_FEED_READ_TOKEN \}\}\s+run: node src\/automation\/pages\.mjs /);
+  }
   assert.ok(/name: github-pages[\s\S]*live-delivery\.mjs verify[\s\S]*actions\/download-artifact[\s\S]*pages\.mjs [\s\S]*live-delivery\.mjs verify[\s\S]*actions\/deploy-pages/.test(deploy));
   assert.ok(live.indexOf('live-delivery.mjs verify') < live.indexOf('actions/download-artifact'));
 });

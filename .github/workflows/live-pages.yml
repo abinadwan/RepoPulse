@@ -63,6 +63,8 @@ jobs:
           skip-decompress: true
           digest-mismatch: error
       - name: Recheck visibility and build exact Pages inventory
+        env:
+          FEED_READ_TOKEN: ${{ secrets.REPOPULSE_FEED_READ_TOKEN }}
         run: node src/automation/pages.mjs "$RUNNER_TEMP/repopulse-live-input" "$RUNNER_TEMP/repopulse-live-site"
       - name: Upload verified Pages files
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
@@ -112,6 +114,8 @@ jobs:
           skip-decompress: true
           digest-mismatch: error
       - name: Recheck exact feed bytes, age and visibility without replacing the Pages artifact
+        env:
+          FEED_READ_TOKEN: ${{ secrets.REPOPULSE_FEED_READ_TOKEN }}
         run: node src/automation/pages.mjs "$RUNNER_TEMP/repopulse-live-input" "$RUNNER_TEMP/repopulse-recheck"
       - name: Reject supersession during visibility checks
         env: *source-proof
