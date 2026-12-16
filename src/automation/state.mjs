@@ -79,7 +79,7 @@ export function stateStore({ repository, repositoryId, token, key, expectedMain,
   // an old encrypted snapshot into a new child fails authentication.
   const aad = parent => Buffer.from(`RepoPulse:v1:${repositoryId}:${parent ?? 'root'}`);
   function encrypt(history, parent) {
-    const nonce = randomBytes(12), cipher = createCipheriv('aes-256-gcm', secret, nonce);
+    const nonce = randomBytes(12), cipher = createCipheriv('aes-256-gcm', secret, nonce, { authTagLength: 16 });
     cipher.setAAD(aad(parent));
     const encrypted = Buffer.concat([cipher.update(JSON.stringify(history)), cipher.final()]);
     return Buffer.concat([Buffer.from([1]), nonce, cipher.getAuthTag(), encrypted]);
@@ -87,7 +87,7 @@ export function stateStore({ repository, repositoryId, token, key, expectedMain,
   function decrypt(bytes, parent) {
     try {
       check(bytes[0] === 1);
-      const cipher = createDecipheriv('aes-256-gcm', secret, bytes.subarray(1, 13));
+      const cipher = createDecipheriv('aes-256-gcm', secret, bytes.subarray(1, 13), { authTagLength: 16 });
       cipher.setAAD(aad(parent));
       cipher.setAuthTag(bytes.subarray(13, overhead));
       const history = parse(Buffer.concat([cipher.update(bytes.subarray(overhead)), cipher.final()]));

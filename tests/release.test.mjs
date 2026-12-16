@@ -20,13 +20,16 @@ test('package, Unreleased entry and draft agree on the planned stable tag', asyn
 
 test('the first README badge links to the latest official stable release, not a planned version', async () => {
   const readme = await read('README.md');
-  const firstBadge = readme.split(/\r?\n/).find(line => line.includes('img.shields.io/'));
+  const firstBadge = readme.split(/\r?\n/).find(line => /^(?:\[)?!\[/.test(line));
   const link = firstBadge?.match(/^\[!\[([^\]]+)\]\(([^)]+)\)\]\(([^)]+)\)$/);
   assert.ok(link, 'expected a linked release badge');
   const [, alt, image, destination] = link;
   assert.match(alt, /release/i);
   const upstream = 'abinadwan/RepoPulse';
   const url = new URL(image);
+  assert.equal(url.username, '');
+  assert.equal(url.password, '');
+  assert.equal(url.hash, '');
   assert.equal(url.origin + url.pathname, `https://img.shields.io/github/v/release/${upstream}`);
   assert.equal(url.searchParams.get('style'), 'for-the-badge');
   assert.equal(url.searchParams.get('logo'), 'github');
