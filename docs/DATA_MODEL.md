@@ -1,8 +1,10 @@
-# JSON v1 contracts
+# Configuration, history and dashboard contracts
 
 ## Configuration and history
 
-Configuration is private, `{schemaVersion:1,repositories:[{owner,repo,expectedId,enabled}]}`. Require distinct case-insensitive slugs and distinct pinned IDs. The operator must verify and supply the ID before collection. The collector checks it against metadata; there is no slug-only enrollment or automatic pin change. Configure at most 100 targets, with at least one enabled for a private run. `expectedId` is the canonical decimal string form of GitHub's positive integer repository ID. Reject unsafe numeric IDs rather than rounding. The collector never reads credentials from JSON. Reject unknown schema versions and unsupported configuration keys.
+The private [workflow configuration](CONFIGURATION.md) is `{schemaVersion:1,repositories:[{owner,repo,expectedId,enabled,publishFrom}]}`. Each target requires an explicit `publishFrom` UTC date (`YYYY-MM-DD`). This inclusive publication boundary also applies to imported observations. It does not limit private retention. The workflow strips this field before passing targets to the read-only collector.
+
+Require distinct case-insensitive slugs and distinct pinned IDs. The operator must verify and supply the ID before collection. The collector checks it against metadata; there is no slug-only enrollment or automatic pin change. Configure at most 100 targets, with at least one enabled for a private run. `expectedId` is the canonical decimal string form of GitHub's positive integer repository ID. Reject unsafe numeric IDs rather than rounding. The collector never reads credentials from JSON. Reject unknown schema versions and unsupported configuration keys.
 
 History is a single private JSON document `{schemaVersion:1,datasetKind,repositories}` with `datasetKind` either `private` or `synthetic`. Repositories are keyed by stable repository ID; each stores `identity:{id,nodeId,slug,private,lastSeenAt}`, named `series` below, and operation health records. `nodeId` is opaque; the numeric ID is canonical and the node ID is corroborating metadata. Repository names and release tags are display labels, not keys. All timestamps are canonical UTC ISO strings and date keys are real Gregorian dates. Counters are nonnegative safe integers.
 
@@ -44,7 +46,19 @@ January 5 is missing, not zero. Exact replay keeps these four keys, and a newer 
 
 Migration is an explicit local operation: validate v1 on read, reject future versions without modifying them, and require future migrations to preserve IDs, counts, gaps and timestamps. Validate converted output before replace, with a retained validated prior copy. `migrateHistory` rewrites an existing validated v1 document; it does not convert other versions.
 
-## Dashboard feed
+## Encrypted workflow state
+
+The [state store](../src/automation/state.mjs) encrypts the validated private v1 history with AES-256-GCM. Each revision on the installation repository's dedicated `repopulse-state` branch contains only `history.enc`. Authentication binds the snapshot to the repository ID and parent revision (or root). Keep the key separate. Never commit plaintext history. For an existing installation, follow [migration and rollback](RELEASE-v0.1.1.md#migration-and-rollback) rather than initializing empty state.
+
+## Dashboard feeds
+
+### Live v2
+
+The [live feed](../src/history/live-feed-schema.mjs) is `{schemaVersion:2,datasetKind:"approved-public",updatedAt,repositories:[{label,daily}]}`. `updatedAt` is the feed's UTC timestamp, not a guarantee of complete observations. Labels are verified public `owner/repo` names. The feed covers at most 100 repositories and the most recent 3,660 UTC dates through the update date, subject to each target's `publishFrom`.
+
+Each row contains `date`, `views`, `uniqueViews`, `viewsState`, `clones`, `uniqueClones` and `clonesState`. Each metric group has a count and daily unique count when `available`, or two nulls when `partial` or `missing`. The current UTC day cannot be `available`. Omit dates missing both groups. Do not publish private IDs, per-observation timestamps, health or other series.
+
+### Synthetic demo and manual v1 projection
 
 The feed is a separate v1 document: `{schemaVersion:1,datasetKind,repositories:[{label,daily:[{date,views,clones}]}]}`. `datasetKind` is `synthetic` or `approved-public`, never `private`. The dashboard accepts up to 16 MiB, 100 distinct repository labels and 3,660 strictly ascending daily rows per label.
 

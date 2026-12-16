@@ -1,11 +1,9 @@
 import { lstat, mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
-import { pathToFileURL } from 'node:url';
-import { ApiError, repositorySlug, validToken } from '../github/client.mjs';
 import { validateLiveFeed } from '../history/live-feed-schema.mjs';
 import { liveFeedBytes } from './export-live-feed.mjs';
-import { githubRead, publicationMaxAge } from './live-delivery.mjs';
+const publicationMaxAge = 48 * 60 * 60 * 1000;
 
 const syntheticDigest = 'e90b2701eb8e707888c8e8e5ffd56a6041d4f2480a205415c63532be49b0a305';
 
@@ -42,7 +40,7 @@ export async function readLiveFeed(directory, digest, { now = Date.now } = {}) {
   return { feed, bytes };
 }
 
-export async function buildLivePages(output, directory, digest, { verifyPublic, now } = {}) {
+export async function buildLivePages(output, directory, digest, { verifyPublic, beforeWrite, now } = {}) {
   if (typeof verifyPublic !== 'function') throw new Error('Public visibility verification is required');
   const { bytes, feed } = await readLiveFeed(directory, digest, { now });
   for (const { label } of feed.repositories) {
@@ -55,41 +53,9 @@ export async function buildLivePages(output, directory, digest, { verifyPublic, 
   const marker = '/* REPOPULSE_LIVE_VALIDATOR */ null';
   if (source.split(marker).length !== 2) throw new Error('Missing dashboard validator marker');
   const html = source.replace(marker, () => '(' + validateLiveFeed.toString() + ')');
+  if (beforeWrite) await beforeWrite();
   await mkdir(output);
   await writeFile(join(output, 'index.html'), html, { flag: 'wx' });
   await writeFile(join(output, 'feed.json'), bytes, { flag: 'wx' });
   await writeFile(join(output, 'LICENSE'), license, { flag: 'wx' });
-}
-
-export async function verifyPublicRepository(name, token, transport) {
-  if (!validToken(token)) throw new Error('Invalid API request');
-  const route = repositorySlug(name);
-  const repo = await githubRead('/repos/' + route, token, transport);
-  return repo?.private === false && repo.visibility === 'public' && repositorySlug(repo.full_name) === route;
-}
-
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  let stage = 'input validation';
-  try {
-    const { FEED_SHA256: sha, FEED_READ_TOKEN: token } = process.env;
-    const [, , directory, output, extra] = process.argv;
-    if (!directory || !output || extra !== undefined) throw new Error();
-    stage = 'read credential configuration';
-    if (!validToken(token)) throw new Error();
-    stage = 'input validation';
-    await buildLivePages(output, directory, sha, {
-      verifyPublic: async name => {
-        stage = 'authenticated public metadata';
-        const isPublic = await verifyPublicRepository(name, token);
-        stage = 'visibility or site assembly';
-        return isPublic;
-      }
-    });
-  } catch (error) {
-    const status = error instanceof ApiError ? error.httpStatus : null;
-    const detail = stage === 'authenticated public metadata' && Number.isInteger(status) && status >= 100 && status <= 599
-      ? ` (HTTP ${status}${error.quotaExhausted ? '; quota exhausted' : ''})` : '';
-    console.error('Live Pages build refused: ' + stage + detail);
-    process.exitCode = 1;
-  }
 }

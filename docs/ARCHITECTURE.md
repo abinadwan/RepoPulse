@@ -1,37 +1,31 @@
 # Architecture
 
-The Node.js collector writes private history. The standalone HTML dashboard reads a separate, same-origin JSON feed. The two paths are not connected by the shipped workflows.
+The [RepoPulse workflow](../.github/workflows/live-pages.yml) runs from `main` in the installation repository. `REPOPULSE_ENABLED=true` enables manual runs and the daily 02:23 UTC schedule. The workflow uses the `github-pages` concurrency group with `cancel-in-progress: false` to serialize collection through deployment.
 
 ```mermaid
 flowchart LR
-  subgraph Private[Private instance]
-    A[Confirmed manual run] --> C[Collector]
-    C -->|GET only| G[Tracked repositories]
-    C --> V[Validation and merge]
-    V --> H[Local history]
-    H <-->|Restore and revision-checked save| S[Private storage repository]
-  end
-  subgraph Demo[Synthetic site]
-    F[Pinned synthetic fixture] --> B[Pages build]
-    U[HTML dashboard and license] --> B
-    B --> D[Static files only]
-  end
+  T[GitHub REST API] -->|Read only| C[Collect and merge]
+  C <-->|Restore and save| H[(Encrypted repopulse-state)]
+  C --> P[Select approved public traffic]
+  P --> A[Static Pages artifact]
+  A --> D[Recheck and deploy]
+  D --> B[Dashboard and exports]
 ```
 
-## Collection and persistence
+## Collection and storage
 
-The GitHub client handles fixed-origin requests, pagination and retries. The collector checks pinned repository identities and records separate outcomes for each operation. History validation and merging preserve earlier good data when an operation fails. [Analytics rules](ANALYTICS_RULES.md) describe the private series and the narrower dashboard view.
+Manual `initialize` creates empty encrypted state only. Manual or scheduled `collect` requires existing state. The `repopulse` job environment holds the [target approvals, history key and read-only PAT](CONFIGURATION.md). The job uses its `GITHUB_TOKEN` with `contents: write` for state storage, never as a collection credential.
 
-Local collection and migration acquire `history.lock` exclusively before reading and validating `history.json`. Changed history is validated before replacement. The store writes the prior validated bytes to `history.previous.json` when available, then replaces the primary. Both replacements use a same-directory temporary file, synced and closed before rename. Do not assume crash durability across filesystems. Check for a live writer before recovering a stale lock.
+The [collector](../src/github/collector.mjs) checks pinned repository IDs around bounded GitHub REST reads. It normalizes repository metrics, views, clones, referrers, paths and releases with asset observations. The [history merge](../src/history/history.mjs) keys repositories by stable ID and series by UTC day. Failed observations do not replace better samples. Encrypted history retains all normalized series, including nonpublic targets and pre-cutoff dates, subject to validation and the 16 MiB history limit.
 
-The opt-in [private installation workflow](../.github/workflows/private-installation.yml) runs manually on the private instance's default branch. It restores existing history, collects under the local lock, then saves through the GitHub Contents API using the restored file's blob SHA. On a revision conflict, start a fresh run against the new baseline; there is no force push or automatic merge. An incomplete collection can save valid observations and still exit with status 2.
+The [state store](../src/automation/state.mjs) checks the installation identity and reads a pinned commit from `repopulse-state`. Its tree contains only `history.enc`. Before saving, the store verifies the current revision and checks retention of existing observations and asset evidence. An unchanged snapshot needs no commit. Changed snapshots advance the branch without a force update. A conflict requires a fresh restore, not an overwrite. Check the saved revision even if later stages fail.
 
-The workflow has read-only contents permission. `REPOPULSE_GITHUB_TOKEN` reads tracked repositories; a distinct `REPOPULSE_STORAGE_TOKEN` writes to the configured private storage repository. If a development checkout contains `p05-collect.yml`, exclude it from new installations. It checks out a historical revision and does not schedule the current private workflow.
+## Publication
 
-## Dashboard and publication boundary
+The live projection uses authenticated GitHub metadata to check the configured slug, pinned ID and current visibility. Only enabled, verified public repositories qualify. Private and internal repositories stay out of the feed. A missing or inaccessible enabled target prevents a successful run. Each target's `publishFrom` date is inclusive. The feed covers at most 3,660 UTC days ending on the update date.
 
-The [dashboard](../dashboard/index.html) embeds CSS and JavaScript and fetches `./feed.json` without credentials. It renders daily views and clones with observed-day coverage and repository comparison. The dashboard accepts the public-feed schema only. Serve the synthetic demo over HTTP; no CDN or hosted analytics service is required.
+The [live feed schema](../src/history/live-feed-schema.mjs) allows a feed timestamp, public repository labels, UTC dates, daily views and clones, corresponding daily unique counts and observation states. Partial and missing values are not zero. The Pages artifact contains only `index.html`, `feed.json` and `LICENSE`.
 
-The [Pages builder](../src/automation/pages.mjs) checks the synthetic fixture's digest and packages only the HTML, feed and license. CI verifies this build without deploying. Treat every Pages artifact as public.
+After any `github-pages` approval, deployment checks the installation's `main` and state SHAs, freshness and current public identities via authenticated GitHub metadata. It uses native `contents: read`, `pages: write` and `id-token: write` permissions without the PAT, key or configuration. Failure can leave the last site online.
 
-A separate [v1 projection library](../src/history/public-feed.mjs) binds manual batch approval to the private selection and exact public bytes. The opt-in [v2 exporter](../src/automation/export-live-feed.mjs) verifies current public identities and produces a limited feed from persisted history. The read-only producer artifact and dispatch are checked on the consumer before the production build. See [activation and recovery](INSTALLATION.md#operate-opt-in-live-pages).
+The [dashboard](../dashboard/index.html) fetches same-origin `./feed.json` without credentials and filters, compares and exports in the browser. The [local preview](../README.md#quick-start) and synthetic CI use a pinned fixture, not live secrets or state. CI does not deploy. See [analytics rules](ANALYTICS_RULES.md) and the [security model](SECURITY_MODEL.md).

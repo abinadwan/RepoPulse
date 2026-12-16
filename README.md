@@ -2,9 +2,9 @@
 
 **Keep a longer view of your GitHub traffic.** RepoPulse records daily views and clones before GitHub's rolling 14-day window moves on. Explore and compare that retained history in a bilingual dashboard, with per-metric coverage and CSV or JSON exports.
 
-[![Live Dashboard](https://img.shields.io/badge/Live%20Dashboard-Open%20RepoPulse-2EA44F?style=for-the-badge&logo=github&logoColor=white)](https://abinadwan.github.io/RepoPulse/)
+[![Latest stable GitHub Release](https://img.shields.io/github/v/release/abinadwan/RepoPulse?style=for-the-badge&logo=github&logoColor=white&color=2EA44F)](https://github.com/abinadwan/RepoPulse/releases/latest)
 
-[Live Dashboard](https://abinadwan.github.io/RepoPulse/) · [Run the demo](#quick-start) · [Set up private collection](docs/INSTALLATION.md) · [Understand the data](#data-and-limits) · [MIT license](LICENSE)
+[Run the demo](#quick-start) · [Install RepoPulse](docs/INSTALLATION.md) · [Configure targets](docs/CONFIGURATION.md) · [Understand the data](#data-and-limits) · [MIT license](LICENSE)
 
 ![JavaScript ESM](https://img.shields.io/badge/JavaScript-ESM-F7DF1E?logo=javascript&logoColor=black)
 ![Node.js 24 / 26 LTS](https://img.shields.io/badge/Node.js-24%20%7C%2026%20LTS-339933?logo=nodedotjs&logoColor=white)
@@ -17,26 +17,15 @@
 
 ## Dashboard
 
-### Live Dashboard
+Run RepoPulse in **one GitHub repository**. A single GitHub Actions workflow collects traffic for your selected repositories, saves encrypted history on a dedicated branch and deploys a static dashboard to GitHub Pages. The collector never writes to the repositories it monitors.
 
-**[Open the live RepoPulse dashboard →](https://abinadwan.github.io/RepoPulse/)**
-
-Explore real GitHub repository traffic through an interactive dashboard powered by retained daily observations.
-
-- **Real traffic data** — actual GitHub views, clones, and daily unique counts.
-- **Historical analytics** — explore retained observations beyond GitHub's rolling 14-day window.
-- **Repository comparison** — compare traffic across monitored public repositories.
-- **Daily updates** — scheduled collection and automated publication.
-- **Bilingual interface** — English and Arabic with LTR and RTL layouts.
-- **Adaptive appearance** — light, dark, and system themes.
-- **Data exports** — download filtered observations as CSV or JSON.
-- **Privacy-first architecture** — private history remains private, while only eligible public repository metrics are published.
-
-[![Open RepoPulse Dashboard](https://img.shields.io/badge/View%20Live%20Analytics-2EA44F?style=for-the-badge&logo=github&logoColor=white)](https://abinadwan.github.io/RepoPulse/)
+- **Inspect daily traffic.** See views, clones and daily unique counts where available. Gaps distinguish missing observations from zeroes.
+- **Compare repositories.** Apply one date range and check how many days each metric covers before comparing totals.
+- **Explore in English or Arabic.** Switch between left-to-right and right-to-left layouts, choose a light or dark theme, and download filtered data as CSV or JSON.
 
 ### Dashboard previews
 
-[![RepoPulse in English with daily views, clones, and observed-day coverage](docs/images/dashboard-en-light.png)](https://abinadwan.github.io/RepoPulse/)
+[![RepoPulse in English with daily views, clones, and observed-day coverage](docs/images/dashboard-en-light.png)](docs/images/dashboard-en-light.png)
 
 | Other views | Preview |
 | --- | --- |
@@ -45,19 +34,17 @@ Explore real GitHub repository traffic through an interactive dashboard powered 
 | العربية · dark | [Dashboard](docs/images/dashboard-ar-dark.png) |
 | العربية · mobile | [Dashboard](docs/images/dashboard-ar-mobile.png) |
 
-These captures use the built-in synthetic data for illustration. The [live dashboard](https://abinadwan.github.io/RepoPulse/) displays actual eligible repository traffic. The local demo runs without credentials or external assets.
+These captures use the built-in synthetic data. The [local demo](#quick-start) runs without credentials or external assets.
 
 ## Traffic examples
 
-Explore synthetic daily observations, shared-day comparisons, and retained history. Gaps mark dates without an observation.
+These synthetic examples compare traffic across shared days and show how missing observations appear in the history.
 
 ![Repository Views — daily counts for Example project, with no observation on January 4.](docs/images/views.svg)
 ![Repository Clones — daily counts for Example project, with no observations on January 4 and 5.](docs/images/clones.svg)
 
 ![Repository Comparison — totals for Example project and Example library across two shared UTC days.](docs/images/comparison.svg)
 ![Historical Trends — weekly views and clones observations, with a gap on January 26.](docs/images/trends.svg)
-
-These examples illustrate how RepoPulse presents traffic observations. For actual repository metrics, visit the [live dashboard](https://abinadwan.github.io/RepoPulse/).
 
 ## Quick start
 
@@ -74,87 +61,36 @@ Open <http://127.0.0.1:4173/>. If the port is busy, pass another port as the fir
 3. Under **Compare with**, choose **Example library**. Both repositories use the same date filter. Check observed days for each metric before interpreting totals. The chart and downloads cover the primary repository and selected dates.
 4. Choose **CSV** or **JSON** to download the filtered observations. Switch **Language** for the Arabic right-to-left interface and use **Appearance** to choose the system setting, light, or dark.
 
-The local preview uses synthetic data and is independent of the production dashboard.
+The preview and synthetic CI use a pinned fixture. Neither collects metrics nor deploys to Pages.
 
 ## Collect your own metrics
 
-Use a private source repository for the opt-in GitHub Actions workflow and a private storage repository for history. The collector reads the tracked repositories through the GitHub REST API. It uses a separate, storage-scoped token for revision-checked writes to history.
+**Treat Pages as public, even if your installation repository is private.** Anyone with access to the site can read its entire feed, regardless of dashboard filters. Publish only repository names and traffic you have permission to share.
 
-The private installation supports scheduled daily collection and explicitly confirmed manual execution.
+Follow the [installation guide](docs/INSTALLATION.md) for the full setup and the [configuration reference](docs/CONFIGURATION.md) for permissions, target examples and publication dates.
 
-```mermaid
-flowchart TD
-    A[Prepare private source and storage] --> B{History exists?}
-    B -->|Yes| C[Keep and verify history]
-    B -->|No| D[Initialize empty history once]
-    C --> E[Set targets and storage identity]
-    D --> E
-    E --> F[Configure separate scoped tokens]
-    F --> G[Confirm initial manual workflow run]
-    G --> H[Verify result and stored revision]
-    H --> I[Enable scheduled daily collection]
-    I --> J{Live publication enabled?}
-    J -->|Yes| K[Generate sanitized public feed]
-    J -->|No| L[Retain private history only]
-    K --> M[Verify and deploy dashboard]
-```
-
-Follow the [installation guide](docs/INSTALLATION.md) for permissions, upgrades, live publication, and recovery.
+1. Put the reviewed source on `main` in your installation repository. Protect workflow changes and the `repopulse` environment. Choose **GitHub Actions** as the Pages source.
+2. Set three secrets in `repopulse`: `REPOPULSE_GITHUB_TOKEN` (one fine-grained, read-only PAT for the targets), `REPOPULSE_HISTORY_KEY` (32 random bytes encoded as Base64) and `REPOPULSE_TARGETS_JSON` (pin each repository with `expectedId` and review `publishFrom` before publication). Back up the key securely, separate from the history.
+3. **Already collecting?** Keep the workflow disabled and follow the [migration and rollback notes](docs/RELEASE-v0.1.1.md#migration-and-rollback) instead. For a new installation, set the repository variable `REPOPULSE_ENABLED=true` when ready. Run **Actions → RepoPulse → Run workflow** on `main` with mode `initialize` once.
+4. Run `collect` manually and verify the encrypted revision and Pages output. This is a live run, not a preview. The same workflow schedules daily collection at 02:23 UTC. Scheduled runs can start late and never initialize history. The installation must not monitor itself.
 
 ### Live data pipeline
 
-RepoPulse separates private collection and historical storage from public dashboard publication.
+The [RepoPulse workflow](.github/workflows/live-pages.yml) uses native GitHub Actions job permissions for state writes and Pages deployment. The target PAT is for reading GitHub data only.
 
 ```mermaid
 flowchart LR
-    subgraph Private["Private collection"]
-        API[GitHub REST API] -->|Read-only metrics| Job[GitHub Actions]
-        Store[(Private history repository)] <-->|Restore and revision-checked save| Job
-        Job --> Project[Sanitized public projection]
-        Project --> Artifact[Verified feed artifact]
-    end
-
-    subgraph Public["Public dashboard"]
-        Artifact --> Verify[Provenance and integrity verification]
-        Verify --> Build[Static Pages package]
-        UI[Standalone dashboard] --> Build
-        Build --> Revalidate[Deployment-time revalidation]
-        Revalidate --> Pages[GitHub Pages]
-        Pages --> Browser[Live dashboard]
-        Browser --> Export[CSV or JSON]
-    end
+    Targets[GitHub REST API] -->|Read only| Job[Collect on main]
+    Job <-->|Restore and save| State[(Encrypted repopulse-state branch)]
+    Job --> Filter[Select approved public traffic]
+    Filter --> Check[Recheck identity and public visibility]
+    Check --> Pages[GitHub Pages]
+    Pages --> Browser[Dashboard and exports]
 ```
 
-Only eligible, identity-verified public repository observations are included in the sanitized public feed.
+Only approved dates for verified public repositories belong in the live feed. Private and internal repositories, raw history, credentials and configuration stay out of Pages. Visibility checks cannot retract earlier downloads. If a site exposes data you no longer want to share, stop publication and take the site offline; disabling a schedule alone does not remove a deployment.
 
-### Synthetic demo
-
-The synthetic demo remains available for local exploration, development, and automated verification without accessing private history or production credentials.
-
-```mermaid
-flowchart LR
-    Sample[Pinned synthetic feed] --> Build[Static demo package]
-    UI[Standalone dashboard] --> Build
-    Build --> Browser[Local preview]
-    Build --> CI[Automated verification]
-    Browser --> Export[CSV or JSON]
-```
-
-Synthetic CI does not automatically replace the production dashboard.
-
-### Data boundaries
-
-The dashboard reads a limited same-origin feed. The synthetic demo and CI use a pinned fixture. The opt-in [live workflow](docs/INSTALLATION.md#operate-opt-in-live-pages) publishes allowlisted daily totals and daily uniques for identity-verified public repositories after a successful private collection.
-
-- Private history remains in private storage.
-- Private and internal repositories are excluded from public publication.
-- Only sanitized, eligible observations are transferred.
-- Artifact provenance and SHA-256 integrity are verified.
-- Repository visibility and feed freshness are revalidated before deployment.
-- Credentials and private configuration are never included in the public dashboard.
-- Historical publication is subject to explicit authorization.
-
-Configuration and production authorization are required for live publication.
+**Never clear or reinitialize history after a failure.** Pause runs, preserve `repopulse-state` and the matching key, and use the [recovery instructions](docs/INSTALLATION.md).
 
 ## Data and limits
 
@@ -172,7 +108,7 @@ Read the [analytics rules](docs/ANALYTICS_RULES.md) and [API contracts](docs/API
 
 ## Project resources
 
-- [Live Dashboard](https://abinadwan.github.io/RepoPulse/) · [Installation guide](docs/INSTALLATION.md)
+- [Installation guide](docs/INSTALLATION.md) · [Configuration reference](docs/CONFIGURATION.md)
 - [Architecture](docs/ARCHITECTURE.md) · [Design and brand assets](docs/DESIGN.md) · [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md)
 - [Security model](docs/SECURITY_MODEL.md) · [Report a vulnerability privately](SECURITY.md)
 - [Contributing](CONTRIBUTING.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [MIT license](LICENSE)
@@ -182,7 +118,7 @@ Read the [analytics rules](docs/ANALYTICS_RULES.md) and [API contracts](docs/API
 <p align="center">
   <strong>RepoPulse — Your repositories. Your metrics. Your pulse.</strong>
   <br><br>
-  <a href="https://abinadwan.github.io/RepoPulse/">
-    <img src="https://img.shields.io/badge/Explore%20Live%20Dashboard-2EA44F?style=for-the-badge&logo=github&logoColor=white" alt="Explore Live Dashboard">
+  <a href="#quick-start">
+    <img src="https://img.shields.io/badge/Explore%20the%20Demo-2EA44F?style=for-the-badge&logo=github&logoColor=white" alt="Explore the demo">
   </a>
 </p>

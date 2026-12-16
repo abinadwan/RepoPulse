@@ -15,6 +15,6 @@
 
 ## Checklist
 
-- [ ] This change targets `develop` and stays within the stated scope.
+- [ ] This change targets `main` and stays within the stated scope.
 - [ ] I checked the diff and attachments for private data.
 - [ ] I requested independent review if this is a material change.

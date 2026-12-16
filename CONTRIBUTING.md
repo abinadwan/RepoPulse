@@ -1,6 +1,6 @@
 # Contributing to RepoPulse
 
-External contributions are not open during private development. These guidelines apply to current collaborators. Follow the [Code of Conduct](CODE_OF_CONDUCT.md) in all project spaces.
+External contributions are not open at this stage. These guidelines apply to current collaborators. Follow the [Code of Conduct](CODE_OF_CONDUCT.md) in all project spaces.
 
 ## Reporting a problem or suggesting a change
 

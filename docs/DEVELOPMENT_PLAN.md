@@ -1,6 +1,6 @@
 # Development plan
 
-Move through the gates in order unless a documented dependency allows an independent task. Use focused branches from `develop`; verify candidate and owner authorization before any operation affecting integration or release.
+Move through the gates in order unless a documented dependency allows an independent task. Use focused branches from `main` and target `main`; verify candidate and owner authorization before any operation affecting integration or release.
 
 | Task | Depends on | Scope and checkpoint |
 | --- | --- | --- |
@@ -11,7 +11,7 @@ Move through the gates in order unless a documented dependency allows an indepen
 | P02 | P01 | Collector ports and API adapter; fixtures precede implementation, with authorized live verification deferred until credentials are configured securely. |
 | P03 | P02 | Persistence, validation, migration and aggregation with failure/replay and concurrent-write tests. |
 | P04 | P03 and visual approval | Single-file interface and local synthetic demo; verify bidi, comparison, themes, data states and exports. |
-| P05 | P04 | CI and collector workflows, dedicated private persistence path, secret handling and failure visibility. |
+| P05 | P04 | Synthetic CI, opt-in collection and Pages workflow, encrypted state branch, secret handling and failure visibility. |
 | P06 | P05 | Threat model, provenance, data boundaries, credential and privacy verification. |
 | P07 | P06 | Verify supported runtimes, platforms, browsers and independent review. |
 | P08 | P07 | Installation, configuration, upgrade, troubleshooting and template guides. |
