@@ -1,6 +1,6 @@
 # Option B test inventory
 
-Comparison revision: `0d4b79a`. Dispositions describe the reviewed working-tree snapshot, not hosted results. The baseline had 98 Node tests. The intermediate Option B snapshot registered 105 tests (85 passed, 20 failed on Node 26.10.0): 12 state, six migration and two release assertions were awaiting implementation/documentation reconciliation. Re-run on the final integrated revision; these are not release acceptance results. Browser scenarios are separate from Node counts.
+Comparison revision: `0d4b79a` (98 Node tests). Baseline B (`9fd8ca6`) and optimized C (`dc62f12`) each passed 107 Node tests. B added the public schema, migration and lifecycle coverage below; C kept the suite intact and removed duplicate workflow execution, not test cases. Browser scenarios are counted separately.
 
 | Suite | Individual cases and disposition |
 | --- | --- |
@@ -17,6 +17,7 @@ Comparison revision: `0d4b79a`. Dispositions describe the reviewed working-tree 
 | public-feed (1) | Keep approval bound to exact publication bytes and field allowlist. |
 | public-history (6) | Add pin-based projection with zeros/gaps/partial/unavailable; ambiguous approval and malformed-source rejection; rejection of extra metadata/invalid pins/ambiguous labels; state/time/value validation; monotonic merge and approved rename; conflicts at equivalent instants. This is the schema boundary, not another storage transport mock. |
 | release (3) | Adapt version/title consistency and single canonical dynamic badge checks; add two-secret/public Git disclosure docs contract. |
+| rehearsal (2) | Add fresh installation across independent stores with stable digest and no duplicate commits; add offline dry run, authenticated public-only migration, exact readback/replay and no additional Git objects. |
 | single (6) | Keep disclosure/parser; workflow scheduling, manual mode and permissions; self-target and supersession rejection; adapt fresh lifecycle/zero/cutoff/explicit initialization to public history; keep partial save and no publish/revoked visibility; keep stale code/state, replaced identity, corrupt feed and read-only retry rejection. Mock-store scenarios complement the Git-object fixture. |
 | state (12) | Keep stale code/default branch; replace nonce/private round-trip with canonical public round-trip; replace key validation with destination/schema rejection; retain generic commit identity, bounded stream and exact blob bytes; replace ciphertext replay/wrong key with Git hash/tree/repository verification and a separate canonical JSON/parser gate; replace private evidence retention with public traffic correction/zero preservation; replace asset evidence scenario with post-save exact readback; retain head change/lost update, racing initialization and bounded/redirect-safe requests. No key or nonce behavior should be kept as a current-state contract. |
 | store (6) | Keep local writer serialization; failed replacement and previous backup; primary install recovery/temp cleanup; unchanged file/backup bytes; explicit v1 file upgrade and original bytes; standalone real collector integration with mocked HTTP. These are local-file mechanics, not cross-repository storage. |
@@ -27,6 +28,6 @@ Keep both synthetic and live-shaped fixtures under Chromium, Firefox and WebKit.
 
 ## Remaining validation
 
-- Permanent cross-run installation and real-store synthetic migration/replay should exercise application entry points with the shared mock Git transport, not only manually compose isolated unit tests. Confirm their disposition on the final integrated revision.
+- The shared Git fixture models the REST Git object store in memory; it is not a live GitHub service. Browser smoke uses pinned Playwright tooling, with synthetic and live-shaped fixtures rather than actual historical records.
 - Synthetic runs do not prove hosted native-token metadata access, rulesets, Pages environments, schedules or migration of production data.
 - Do not treat old encryption failures as reasons to delete state integrity tests. Git hash and canonical schema verification, optimistic concurrency and private-data exclusion replace only the retired cryptographic mechanisms.

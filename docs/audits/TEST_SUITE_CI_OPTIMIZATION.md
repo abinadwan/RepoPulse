@@ -1,8 +1,8 @@
 # Test suite and CI optimization audit
 
-## Baseline and blocking discrepancy
+## Executive summary and comparison points
 
-Draft PR #25 still points to `0d4b79a62bc1e291e7d4f57398be5d113314f133`, targeting protected `main` at `9eb4bc8cb5204a0445872f7880043d753bb5f734`. That remote head retains encrypted storage. The local worktree has uncommitted Option B changes, but its storage and migration implementations are still from the encrypted baseline. It is not a verified Option B baseline. No final SHA or hosted after measurements exist yet.
+Draft PR #25 targets protected `main` at `9eb4bc8cb5204a0445872f7880043d753bb5f734`. A is the encrypted baseline (`0d4b79a62bc1e291e7d4f57398be5d113314f133`); B is the completed JSON implementation before CI optimization (`9fd8ca6187e46b2cd6057f182d6e5d15fc328158`); C is the measured optimized implementation (`dc62f12d58da7e9d17de47b341fe060c068d45ae`). The subsequent documentation commit records C's measurements without changing executable code. Option B repaired the 20 failures below; CI optimization did not remove tests. See the [test inventory](TEST_INVENTORY.md) for dispositions.
 
 ## Baseline measurements
 
@@ -10,6 +10,8 @@ Draft PR #25 still points to `0d4b79a62bc1e291e7d4f57398be5d113314f133`, targeti
 | --- | --- | --- | --- |
 | Clean committed PR head, Node 24.22.3 | 98 passed | 95.87% | 91.72% |
 | Local in-progress Option B, Node 26.10.0 | 105: 85 passed, 20 failed | 87.52% | 90.68% |
+| B, Node 24.22.3 and 26.10.0 | 107 passed on each | 96.23% | 92.00% |
+| C, Node 26.10.0 | 107 passed | 96.23% | 92.00% |
 
 Node's built-in test reporter measured lines and branches for `src/**/*.mjs`. It did not report statements separately. The local results are diagnostic only, not an equivalent before/after comparison.
 
@@ -63,8 +65,21 @@ Baseline: 26 successful checks (25 runner jobs and one CodeQL summary), 671 runn
 
 GitHub reports only `main` as a protected branch and no remote `develop` branch. Effective `main` rules require strict status checks: `Gitleaks history scan`, `Semgrep static analysis`, `npm dependency audit`, `zizmor workflow audit`, `verify` for Ubuntu and Windows × Node 24.21.0 and 26.14.0, and `browser` for Chromium, Firefox and WebKit. One Ubuntu Node 26 context appears twice in the rule; no rules were changed.
 
-The existing local CI changes keep those job names and matrices, run on PRs to main and pushes to main, and remove duplicate feature-branch push execution. Security scheduled/manual triggers are retained. Live collection and deployment are outside this audit. The removal targets 11 duplicate jobs per PR update; actual duration and consumption effects have not been measured. No cost savings are claimed.
+The verification workflows keep those job names and matrices, run on PRs to main and pushes to main, and remove duplicate feature/fix/release push execution. Branches without a PR no longer get automatic checks. Weekly and manual security triggers remain. No change to dependencies, caches, job parallelism, or cancellation: the measured duplication is removed at the trigger, while pinned installs and full-history scans retain their existing trust boundaries. Live workflow concurrency and credentials are unchanged by C.
 
-## Open verification gates
+## Hosted measurements after integration and optimization
 
-The inventory, scoped optimization and hosted after measurements must not be reported complete until the implementation and verification gates above pass. Do not weaken or delete tests to accommodate an incomplete implementation, and do not push the mixed worktree. No production operations, release or settings changes were performed.
+Columns are summed runner seconds / first job start to last job completion in seconds. Links identify the measured run.
+
+| Workflow | B | C |
+| --- | --- | --- |
+| Node PR, four parallel Linux/Windows Node jobs | [63 / 36](https://github.com/abinadwan/RepoPulse/actions/runs/50047880155) | [73 / 25](https://github.com/abinadwan/RepoPulse/actions/runs/50048214412) |
+| Browser PR, Chromium/Firefox/WebKit | [150 / 63](https://github.com/abinadwan/RepoPulse/actions/runs/50047880138) | [160 / 90](https://github.com/abinadwan/RepoPulse/actions/runs/50048214517) |
+| Synthetic Pages PR, one build | [10 / 10](https://github.com/abinadwan/RepoPulse/actions/runs/50047880143) | [11 / 11](https://github.com/abinadwan/RepoPulse/actions/runs/50048214436) |
+| Security PR, four parallel scanners | [72 / 47](https://github.com/abinadwan/RepoPulse/actions/runs/50047880242) | [68 / 27](https://github.com/abinadwan/RepoPulse/actions/runs/50048214364) |
+| CodeQL, Actions and JavaScript/TypeScript | [86 / 55](https://github.com/abinadwan/RepoPulse/actions/runs/50047877186) | [77 / 45](https://github.com/abinadwan/RepoPulse/actions/runs/50048207485) |
+| Node push | [69 / 21](https://github.com/abinadwan/RepoPulse/actions/runs/50047877676) | Not triggered |
+| Browser push | [125 / 58](https://github.com/abinadwan/RepoPulse/actions/runs/50047877635) | Not triggered |
+| Security push | [65 / 28](https://github.com/abinadwan/RepoPulse/actions/runs/50047877612) | Not triggered |
+
+B passed 26 checks and used 640 runner seconds (10.67 minutes). C passed 15 checks including all 11 unique required checks and used 389 runner seconds (6.48 minutes): 251 fewer runner seconds (4.18 minutes, 39.2%) for this sampled cycle. The PR browser run took longer, so this does not establish lower PR latency or billed cost. C still ran Semgrep, Gitleaks, zizmor, npm audit and managed CodeQL. Verification jobs retain `contents: read`; live initialization/collection and Pages deployment are separately gated and were not run. Synthetic rehearsal does not validate hosted live tokens, scheduler behavior, real data, or publication. No production operations, release or settings changes were performed.
