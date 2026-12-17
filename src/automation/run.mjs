@@ -2,11 +2,11 @@ import { createHash } from 'node:crypto';
 import { appendFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { ApiError, createClient, repositorySlug, validToken } from '../github/client.mjs';
-import { collect } from '../github/collector.mjs';
-import { emptyHistory, mergeCollection } from '../history/history.mjs';
+import { traffic } from '../github/normalize.mjs';
+import { emptyPublic, mergePublic } from './public-history.mjs';
 import { stateStore } from './state.mjs';
-import { checkDestination, collectorConfig, parseJson, parseTargets } from './targets.mjs';
-import { exportLiveFeed } from './export-live-feed.mjs';
+import { checkDestination, parseJson, parseTargets } from './targets.mjs';
+import { exportLiveFeed, matchRepository } from './export-live-feed.mjs';
 import { buildLivePages } from './pages.mjs';
 
 const requireValid = condition => { if (!condition) throw new Error('RepoPulse validation failed'); };
@@ -15,6 +15,34 @@ const sha = value => typeof value === 'string' && /^[a-f0-9]{40}$/.test(value);
 
 class Incomplete extends Error {}
 
+// Never stage a raw response or use the installation writer for traffic.
+// Verify public visibility on both sides of each request, then again before persistence.
+async function sample(targets, client, now) {
+  const incoming = emptyPublic();
+  let incomplete = false;
+  for (const target of targets) {
+    const { slug, pin, publishFrom } = target;
+    if (publishFrom > new Date(now()).toISOString().slice(0, 10)) continue;
+    const verify = async () => matchRepository(target, await client.get(slug, 'metadata'));
+    const label = await verify();
+    if (!label) continue;
+    const series = { views: {}, clones: {} };
+    for (const metric of Object.keys(series)) {
+      const today = new Date(now()).toISOString().slice(0, 10);
+      try {
+        const rows = traffic(metric, await client.get(slug, metric), today);
+        const observedAt = new Date(now()).toISOString();
+        for (const { date, state, value } of rows) {
+          if (date >= publishFrom) series[metric][date] = { state, value, observedAt };
+        }
+      } catch { incomplete = true; }
+      requireValid(await verify() === label);
+    }
+    incoming.repositories[pin] = { label, series };
+  }
+  return { incoming, incomplete };
+}
+
 export async function run({ mode, config, token, store, repository, repositoryId, transport = fetch, now = Date.now }) {
   const targets = parseTargets(config).filter(target => target.enabled);
   requireValid(targets.length && validToken(token));
@@ -22,23 +50,27 @@ export async function run({ mode, config, token, store, repository, repositoryId
   await store.checkMain();
   if (mode === 'initialize') {
     requireValid(await store.load({ allowMissing: true }) === null);
-    const revision = await store.save(emptyHistory('private'), null);
+    const revision = await store.save(emptyPublic(), null);
     requireValid((await store.load()).revision === revision);
     return null;
   }
   requireValid(mode === 'collect');
   const previous = await store.load();
-  const options = { auth: () => token, transport, now };
-  const collection = await collect(collectorConfig(config), options);
-  const history = mergeCollection(previous.history, collection);
+  const client = createClient({ auth: () => token, transport, now });
+  const { incoming, incomplete } = await sample(targets, client, now);
+  const history = mergePublic(previous.history, incoming);
+  for (const target of targets) {
+    const added = incoming.repositories[target.pin];
+    if (added) requireValid(matchRepository(target, await client.get(target.slug, 'metadata')) === added.label);
+  }
   // Keep valid observations from partial runs but never present them as a fresh site.
   const revision = await store.save(history, previous.revision);
   requireValid(sha(revision));
-  if (collection.results.some(result => Object.values(result.operations).some(op => op.outcome !== 'available'))) {
+  if (incomplete) {
     throw new Incomplete('Collection incomplete; state saved; publication withheld');
   }
   const json = await exportLiveFeed(history, config, {
-    resolve: createClient(options).resolve, updatedAt: new Date(now()).toISOString()
+    resolve: client.resolve, updatedAt: new Date(now()).toISOString()
   });
   const pins = new Map(targets.map(t => [t.slug, t.pin]));
   const identities = JSON.parse(json).repositories.map(({ label }) => [repositorySlug(label), pins.get(repositorySlug(label))]);
@@ -47,7 +79,7 @@ export async function run({ mode, config, token, store, repository, repositoryId
   return { json, digest: hash(json), revision, proof: hash(JSON.stringify(identities)) };
 }
 
-// Deployment has no decryption key, target configuration or collection credential.
+// Deployment has no target configuration or collection credential.
 // Reconstruct the identity proof independently, after any environment approval.
 export async function recheck({ input, output, digest, revision, proof, head, repository, token, transport = fetch, now }) {
   requireValid(sha(revision) && sha(head) && typeof token === 'string' && /^[!-~]{1,4096}$/.test(token));
@@ -105,7 +137,7 @@ if (import.meta.main) {
       requireValid(token !== env.REPOPULSE_GITHUB_TOKEN);
       const repositoryId = env.GITHUB_REPOSITORY_ID;
       requireValid(sha(env.GITHUB_SHA));
-      const store = stateStore({ repository, repositoryId, token, key: env.REPOPULSE_HISTORY_KEY, expectedMain: env.GITHUB_SHA });
+      const store = stateStore({ repository, repositoryId, token, expectedMain: env.GITHUB_SHA });
       const result = await run({ mode, store, repository, repositoryId, config: parseJson(env.REPOPULSE_TARGETS_JSON), token: env.REPOPULSE_GITHUB_TOKEN });
       if (result) {
         await writeFile(join(env.RUNNER_TEMP, 'feed.json'), result.json, { flag: 'wx', mode: 0o600 });

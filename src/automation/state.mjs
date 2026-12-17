@@ -1,58 +1,29 @@
-import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { repositorySlug } from '../github/client.mjs';
-import { instant, maxHistoryBytes, validateHistory } from '../history/history.mjs';
+import { validatePublic, assertRetained } from './public-history.mjs';
+import { parseJson } from './targets.mjs';
 
-const branch = 'repopulse-state', ref = `refs/heads/${branch}`, path = 'history.enc';
+const branch = 'repopulse-state', ref = `refs/heads/${branch}`, path = 'history.json';
 const author = { name: 'RepoPulse', email: 'noreply@repopulse.invalid' };
-const overhead = 1 + 12 + 16; // Version, random nonce, GCM authentication tag.
+const maxHistoryBytes = 48 * 1024 * 1024;
 const check = ok => { if (!ok) throw new Error('Invalid or changed RepoPulse state'); };
 const sha = value => typeof value === 'string' && /^[0-9a-f]{40}$/.test(value);
-const parse = bytes => JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
-const privateHistory = history => check(validateHistory(history).datasetKind === 'private');
-const quality = { unavailable: 0, partial: 1, available: 2 };
+const decode = bytes => new TextDecoder('utf-8', { fatal: true }).decode(bytes);
 
-// Mirror mergeCollection: better quality can win over recency, but an observation
-// cannot change in place, and cumulative asset evidence is never discarded.
-export function assertRetained(previous, next) {
-  privateHistory(previous);
-  privateHistory(next);
-  for (const [id, old] of Object.entries(previous.repositories)) {
-    const current = next.repositories[id];
-    check(current && instant(current.identity.lastSeenAt) >= instant(old.identity.lastSeenAt));
-    if (instant(current.identity.lastSeenAt) === instant(old.identity.lastSeenAt)) check(isDeepStrictEqual(current.identity, old.identity));
-    const legacy = new Map();
-    for (const [name, rows] of Object.entries(old.series)) for (const [date, row] of Object.entries(rows)) {
-      const newer = current.series[name][date];
-      check(newer && quality[newer.state] >= quality[row.state]);
-      if (instant(newer.observedAt) === instant(row.observedAt)) { check(isDeepStrictEqual(newer, row)); continue; }
-      check(newer.state !== row.state || instant(newer.observedAt) > instant(row.observedAt));
-      // Older v1 snapshots can carry evidence only in the daily release row.
-      if (name === 'releases') for (const release of row.value?.releases ?? []) for (const asset of release.assets) {
-        if (old.assetEvidence?.[asset.id]) continue;
-        if (!legacy.has(asset.id)) legacy.set(asset.id, []);
-        legacy.get(asset.id).push({ observedAt: row.observedAt, downloads: asset.downloads });
-      }
-    }
-    for (const [name, health] of Object.entries(old.health)) {
-      const newer = current.health[name];
-      check(newer && instant(newer.attemptedAt) >= instant(health.attemptedAt));
-      if (instant(newer.attemptedAt) === instant(health.attemptedAt)) check(newer.outcome === health.outcome && isDeepStrictEqual(newer.error, health.error));
-      if (health.lastSuccessAt) check(newer.lastSuccessAt && instant(newer.lastSuccessAt) >= instant(health.lastSuccessAt));
-    }
-    for (const [asset, sample] of Object.entries(old.lastAssetSamples)) {
-      const evidence = current.assetEvidence?.[asset], latest = current.lastAssetSamples[asset];
-      check(latest && (evidence || (!old.assetEvidence?.[asset] && isDeepStrictEqual(latest, sample))));
-      const samples = new Map((evidence ?? [latest]).map(s => [instant(s.observedAt), s.downloads]));
-      for (const s of old.assetEvidence?.[asset] ?? [sample]) check(samples.get(instant(s.observedAt)) === s.downloads);
-      for (const s of legacy.get(asset) ?? []) check(samples.get(instant(s.observedAt)) === s.downloads);
-      const resets = new Set((current.assetDiscontinuities[asset] ?? []).map(instant));
-      for (const at of old.assetDiscontinuities[asset] ?? []) check(resets.has(instant(at)));
-    }
-  }
+// Validate before creating even an unreferenced blob: Git objects are public.
+function canonical(history) {
+  validatePublic(history);
+  const json = JSON.stringify(history, (_, value) => {
+    if (!value || typeof value !== 'object') return value;
+    return Object.fromEntries(Object.keys(value).sort().map(key => [key, value[key]]));
+  }, 2);
+  const bytes = Buffer.from(json + '\n');
+  check(bytes.length <= maxHistoryBytes);
+  return bytes;
 }
 
-// Git's object identifiers (not the ciphertext authentication mechanism).
+// Git object IDs verify transfer integrity, not the authority of a branch writer.
 const gitHash = (kind, bytes) => createHash('sha1').update(`${kind} ${bytes.length}\0`).update(bytes).digest('hex');
 const treeHash = blob => gitHash('tree', Buffer.concat([Buffer.from(`100644 ${path}\0`), Buffer.from(blob, 'hex')]));
 
@@ -67,34 +38,10 @@ async function bounded(response, limit) {
   return bytes.subarray(0, size);
 }
 
-export function stateStore({ repository, repositoryId, token, key, expectedMain, transport = fetch }) {
+export function stateStore({ repository, repositoryId, token, expectedMain, transport = fetch }) {
   const slug = repositorySlug(repository), base = `https://api.github.com/repos/${repository}`;
   check(typeof repositoryId === 'string' && /^[1-9]\d{0,15}$/.test(repositoryId) && Number.isSafeInteger(Number(repositoryId)));
-  check(typeof token === 'string' && /^[!-~]{1,4096}$/.test(token) && token !== key);
-  check(typeof key === 'string' && key.length === 44);
-  const secret = Buffer.from(key, 'base64');
-  check(secret.length === 32 && secret.toString('base64') === key && !secret.every(b => b === secret[0]));
-
-  // Bind the blob to its repository and position in the state branch. Copying
-  // an old encrypted snapshot into a new child fails authentication.
-  const aad = parent => Buffer.from(`RepoPulse:v1:${repositoryId}:${parent ?? 'root'}`);
-  function encrypt(history, parent) {
-    const nonce = randomBytes(12), cipher = createCipheriv('aes-256-gcm', secret, nonce, { authTagLength: 16 });
-    cipher.setAAD(aad(parent));
-    const encrypted = Buffer.concat([cipher.update(JSON.stringify(history)), cipher.final()]);
-    return Buffer.concat([Buffer.from([1]), nonce, cipher.getAuthTag(), encrypted]);
-  }
-  function decrypt(bytes, parent) {
-    try {
-      check(bytes[0] === 1);
-      const cipher = createDecipheriv('aes-256-gcm', secret, bytes.subarray(1, 13), { authTagLength: 16 });
-      cipher.setAAD(aad(parent));
-      cipher.setAuthTag(bytes.subarray(13, overhead));
-      const history = parse(Buffer.concat([cipher.update(bytes.subarray(overhead)), cipher.final()]));
-      privateHistory(history);
-      return history;
-    } catch { throw new Error('Cannot authenticate or validate RepoPulse state'); }
-  }
+  check(typeof token === 'string' && /^[!-~]{1,4096}$/.test(token));
 
   async function request(route, { method = 'GET', body, rawSize, missing = false } = {}) {
     try {
@@ -112,7 +59,7 @@ export function stateStore({ repository, repositoryId, token, key, expectedMain,
       }
       const bytes = await bounded(response, rawSize ?? 256 * 1024);
       if (rawSize) { check(bytes.length === rawSize); return bytes; }
-      const data = parse(bytes);
+      const data = JSON.parse(decode(bytes));
       check(data && typeof data === 'object' && !Array.isArray(data));
       return data;
     } catch { throw new Error('RepoPulse state request failed'); }
@@ -148,16 +95,18 @@ export function stateStore({ repository, repositoryId, token, key, expectedMain,
     check(tree.sha === commit.tree.sha && tree.truncated === false && Array.isArray(tree.tree) && tree.tree.length === 1);
     const [entry] = tree.tree;
     check(entry?.path === path && entry.mode === '100644' && entry.type === 'blob' && sha(entry.sha) && tree.sha === treeHash(entry.sha));
-    check(Number.isSafeInteger(entry.size) && entry.size > overhead && entry.size <= maxHistoryBytes + overhead);
+    check(Number.isSafeInteger(entry.size) && entry.size > 0 && entry.size <= maxHistoryBytes);
     const bytes = await request(`/git/blobs/${entry.sha}`, { rawSize: entry.size });
     check(gitHash('blob', bytes) === entry.sha);
-    return { history: decrypt(bytes, parent), revision };
+    const history = parseJson(decode(bytes));
+    check(canonical(history).equals(bytes));
+    return { history, revision };
   }
   const post = (route, body) => request(`/git/${route}`, { method: 'POST', body });
   async function save(history, revision) {
     check(revision === null || sha(revision));
     const snapshot = structuredClone(history);
-    privateHistory(snapshot);
+    const bytes = canonical(snapshot);
     if (revision === null) check(await readRef(true) === null);
     else {
       const current = await load();
@@ -168,19 +117,20 @@ export function stateStore({ repository, repositoryId, token, key, expectedMain,
         return revision;
       }
     }
-    const bytes = encrypt(snapshot, revision);
     const blob = await post('blobs', { encoding: 'base64', content: bytes.toString('base64') });
     check(blob.sha === gitHash('blob', bytes));
     const tree = await post('trees', { tree: [{ path, mode: '100644', type: 'blob', sha: blob.sha }] });
     check(tree.sha === treeHash(blob.sha));
     const parents = revision === null ? [] : [revision];
-    const commit = await post('commits', { message: 'Persist encrypted RepoPulse state', tree: tree.sha, parents, author, committer: author });
+    const commit = await post('commits', { message: 'Persist public RepoPulse traffic', tree: tree.sha, parents, author, committer: author });
     check(sha(commit.sha) && commit.sha !== revision && commit.tree?.sha === tree.sha && Array.isArray(commit.parents) &&
       isDeepStrictEqual(commit.parents.map(p => p?.sha), parents));
     check(await readRef(revision === null) === revision);
     const result = revision === null ? await post('refs', { ref, sha: commit.sha }) :
       await request(`/git/${ref}`, { method: 'PATCH', body: { sha: commit.sha, force: false } });
     check(revisionOf(result) === commit.sha);
+    const saved = await load();
+    check(saved.revision === commit.sha && isDeepStrictEqual(saved.history, snapshot));
     return commit.sha;
   }
   return { load, save, head: () => readRef(false), checkMain };

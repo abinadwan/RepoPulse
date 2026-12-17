@@ -1,6 +1,7 @@
 import { lstat, readFile } from 'node:fs/promises';
 import { isDeepStrictEqual } from 'node:util';
-import { emptyHistory, maxHistoryBytes, validateHistory } from '../history/history.mjs';
+import { maxHistoryBytes, validateHistory } from '../history/history.mjs';
+import { projectPublic, validatePublic } from './public-history.mjs';
 import { checkDestination, parseJson, parseTargets } from './targets.mjs';
 
 function check(ok) {
@@ -34,20 +35,48 @@ function totals(records) {
   return days ? { days, count, sumOfDailyUniques } : null;
 }
 
-function verify(source, pins, history) {
-  validateHistory(history);
-  check(history.datasetKind === 'private' && Object.keys(history.repositories).length === pins.length);
-  for (const pin of pins) {
+// Reconstruct the expected series independently of the projection. Exact row
+// equality checks absent dates, zeroes, observation timestamps and all states.
+function verify(source, approvals, today, history) {
+  validatePublic(history);
+  check(Object.keys(history.repositories).length === approvals.length);
+  for (const { pin, label, publishFrom } of approvals) {
     const before = source.repositories[pin], after = history.repositories[pin];
+    check(before.identity.private === false && after.label === label);
     for (const name of ['views', 'clones']) {
-      check(isDeepStrictEqual(totals(before.series[name]), totals(after.series[name])));
+      const rows = Object.fromEntries(Object.entries(before.series[name]).filter(([date]) => date >= publishFrom && date <= today));
+      check(isDeepStrictEqual(totals(rows), totals(after.series[name])));
+      check(isDeepStrictEqual(rows, after.series[name]));
     }
-    // Preserve every normalized record, including gaps, partial rows and reset evidence.
-    check(isDeepStrictEqual(before, after));
   }
 }
 
-export async function runMigration({ args, env, output, report, read = readSnapshot, storageFactory }) {
+async function verifyVisibility(approvals, token, transport) {
+  check(typeof token === 'string' && /^[!-~]{1,4096}$/.test(token));
+  for (const { pin, slug, label } of approvals) {
+    const response = await transport(new URL('https://api.github.com/repos/' + slug), {
+      method: 'GET', redirect: 'error', signal: AbortSignal.timeout(10000),
+      headers: { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2026-03-10' }
+    });
+    if (response.status !== 200 || response.redirected) {
+      await response.body?.cancel();
+      throw new Error('Metadata unavailable');
+    }
+    const chunks = [];
+    let size = 0;
+    for await (const chunk of response.body) {
+      size += chunk.byteLength;
+      check(size <= 1024 * 1024);
+      chunks.push(chunk);
+    }
+    const metadata = parseJson(new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks)));
+    check(metadata.id === Number(pin) && metadata.full_name === label && metadata.private === false && metadata.visibility === 'public');
+  }
+}
+
+export async function runMigration({ args, env, output, report, read = readSnapshot, storageFactory, transport = fetch, now = Date.now }) {
+  const success = status => output(JSON.stringify({ status, verification: 'passed', pins: 'matched', dates: 'matched',
+    gaps: 'matched', zeros: 'matched', states: 'matched', totals: 'matched' }));
   let stage = 'arguments';
   try {
     const [snapshot, approval, flag] = args;
@@ -57,33 +86,43 @@ export async function runMigration({ args, env, output, report, read = readSnaps
     const source = validateHistory(await readJson(read, snapshot, maxHistoryBytes));
     check(source.datasetKind === 'private');
     stage = 'approval';
-    const targets = parseTargets(await readJson(read, approval, 64 * 1024));
-    const pins = targets.filter(target => target.enabled).map(target => target.pin);
-    check(pins.length && pins.every(pin => Object.hasOwn(source.repositories, pin)));
-
-    // The stable ID follows renames. publishFrom governs public projection, never private retention.
+    const config = await readJson(read, approval, 64 * 1024);
+    const targets = parseTargets(config);
+    const today = new Date(now()).toISOString().slice(0, 10);
+    const approvals = [];
+    for (const [index, { enabled, pin, slug, publishFrom }] of targets.entries()) {
+      if (!enabled) continue;
+      const record = source.repositories[pin];
+      check(record);
+      if (record.identity.private !== false || publishFrom > today) continue;
+      if (!['views', 'clones'].some(name => Object.keys(record.series[name]).some(date => date >= publishFrom && date <= today))) continue;
+      const { owner, repo } = config.repositories[index];
+      approvals.push({ pin, slug, publishFrom, label: `${owner}/${repo}` });
+    }
+    check(approvals.length);
     stage = 'validation';
-    const selected = emptyHistory('private');
-    for (const pin of pins) selected.repositories[pin] = source.repositories[pin];
-    const history = JSON.parse(JSON.stringify(selected));
-    verify(source, pins, history);
+    const history = projectPublic(source, approvals, today);
+    verify(source, approvals, today, history);
     if (!flag) {
-      output(JSON.stringify({ status: 'dry_run', validation: 'passed', totals: 'matched' }));
+      success('dry_run');
       return 0;
     }
 
     stage = 'load';
     checkDestination(targets, env.GITHUB_REPOSITORY, env.GITHUB_REPOSITORY_ID);
+    stage = 'visibility';
+    await verifyVisibility(approvals, env.GITHUB_TOKEN, transport);
+    stage = 'load';
     const { stateStore } = await import('./state.mjs');
     const store = (storageFactory ?? stateStore)({ repository: env.GITHUB_REPOSITORY, repositoryId: env.GITHUB_REPOSITORY_ID,
-      token: env.GITHUB_TOKEN, key: env.REPOPULSE_HISTORY_KEY });
+      token: env.GITHUB_TOKEN });
     const current = await store.load({ allowMissing: true });
     if (current !== null) {
       // Only an exact replay proves the import. Even normal later collection
       // changes must fail closed, without merging or replacing existing state.
       stage = 'existing';
-      verify(source, pins, current.history);
-      output(JSON.stringify({ status: 'already_imported', verification: 'passed' }));
+      verify(source, approvals, today, current.history);
+      success('already_imported');
       return 0;
     }
 
@@ -92,8 +131,8 @@ export async function runMigration({ args, env, output, report, read = readSnaps
     stage = 'verify';
     const stored = await store.load();
     check(typeof revision === 'string' && /^[0-9a-f]{40}$/.test(revision) && stored.revision === revision);
-    verify(source, pins, stored.history);
-    output(JSON.stringify({ status: 'imported', verification: 'passed' }));
+    verify(source, approvals, today, stored.history);
+    success('imported');
     return 0;
   } catch {
     report(JSON.stringify({ status: 'failed', stage }));

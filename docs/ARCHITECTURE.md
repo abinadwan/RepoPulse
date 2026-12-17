@@ -4,28 +4,29 @@ The [RepoPulse workflow](../.github/workflows/live-pages.yml) runs from `main` i
 
 ```mermaid
 flowchart LR
-  T[GitHub REST API] -->|Read only| C[Collect and merge]
-  C <-->|Restore and save| H[(Encrypted repopulse-state)]
-  C --> P[Select approved public traffic]
-  P --> A[Static Pages artifact]
-  A --> D[Recheck and deploy]
+  T[GitHub metadata and traffic] -->|Read only| C[Verify public targets and filter dates]
+  C --> M[Merge approved traffic]
+  M <-->|Restore and save| H[(repopulse-state: history.json)]
+  M --> P[Apply current Pages approvals]
+  P --> A[Same-run feed artifact]
+  A --> D[Recheck, build and deploy]
   D --> B[Dashboard and exports]
 ```
 
 ## Collection and storage
 
-Manual `initialize` creates empty encrypted state only. Manual or scheduled `collect` requires existing state. The `repopulse` job environment holds the [target approvals, history key and read-only PAT](CONFIGURATION.md). The job uses its `GITHUB_TOKEN` with `contents: write` for state storage, never as a collection credential.
+Manual `initialize` creates empty history once. Manual and scheduled `collect` require existing valid history, so a missing branch cannot silently start a replacement dataset. The `repopulse` environment holds [target approvals and a read-only PAT](CONFIGURATION.md). The job uses its native `GITHUB_TOKEN` with `contents: write` for installation storage, never to collect target traffic.
 
-The [collector](../src/github/collector.mjs) checks pinned repository IDs around bounded GitHub REST reads. It normalizes repository metrics, views, clones, referrers, paths and releases with asset observations. The [history merge](../src/history/history.mjs) keys repositories by stable ID and series by UTC day. Failed observations do not replace better samples. Encrypted history retains all normalized series, including nonpublic targets and pre-cutoff dates, subject to validation and the 16 MiB history limit.
+**The state write is publication.** The live path accepts only enabled targets verified public under their configured name and stable numeric ID. Only daily views, clones and their daily uniques on or after the target's inclusive `publishFrom` date are eligible for new records. The [public traffic schema](DATA_MODEL.md#public-traffic-history) also stores observation states and timestamps. Missing or failed observations do not erase better samples. Neither the full private source dataset nor raw API responses belong on the branch.
 
-The [state store](../src/automation/state.mjs) checks the installation identity and reads a pinned commit from `repopulse-state`. Its tree contains only `history.enc`. Before saving, the store verifies the current revision and checks retention of existing observations and asset evidence. An unchanged snapshot needs no commit. Changed snapshots advance the branch without a force update. A conflict requires a fresh restore, not an overwrite. Check the saved revision even if later stages fail.
+The [state store](../src/automation/state.mjs) checks the installation identity and reads a pinned commit from `repopulse-state`. Its tree contains only canonical `history.json` (48 MiB maximum). A changed snapshot advances the branch without a force update after revision and retention checks. A conflict requires a fresh restore, not an overwrite. Disabling a target or tightening a cutoff does not prune historical records. Inspect the saved revision even if later stages fail.
 
 ## Publication
 
-The live projection uses authenticated GitHub metadata to check the configured slug, pinned ID and current visibility. Only enabled, verified public repositories qualify. Private and internal repositories stay out of the feed. A missing or inaccessible enabled target prevents a successful run. Each target's `publishFrom` date is inclusive. The feed covers at most 3,660 UTC days ending on the update date.
+Pages is a separate, narrower projection. It applies current approvals, identity, public visibility and the inclusive date cutoff again. The feed covers at most 3,660 UTC days ending on the update date and is limited to 16 MiB. The collection job transfers this feed within the same run. No dispatch or downstream workflow triggered by a Git push is needed.
 
 The [live feed schema](../src/history/live-feed-schema.mjs) allows a feed timestamp, public repository labels, UTC dates, daily views and clones, corresponding daily unique counts and observation states. Partial and missing values are not zero. The Pages artifact contains only `index.html`, `feed.json` and `LICENSE`.
 
-After any `github-pages` approval, deployment checks the installation's `main` and state SHAs, freshness and current public identities via authenticated GitHub metadata. It uses native `contents: read`, `pages: write` and `id-token: write` permissions without the PAT, key or configuration. Failure can leave the last site online.
+After any `github-pages` approval, deployment checks the exact feed digest, the installation's `main` and state SHAs, freshness and current public identities via authenticated GitHub metadata. It uses native `contents: read`, `pages: write` and `id-token: write` permissions without the target PAT or configuration. Failure can leave the last site online. Deployment approval cannot prevent or retract a state commit or feed artifact.
 
 The [dashboard](../dashboard/index.html) fetches same-origin `./feed.json` without credentials and filters, compares and exports in the browser. The [local preview](../README.md#quick-start) and synthetic CI use a pinned fixture, not live secrets or state. CI does not deploy. See [analytics rules](ANALYTICS_RULES.md) and the [security model](SECURITY_MODEL.md).

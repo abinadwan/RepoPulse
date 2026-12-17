@@ -1,4 +1,4 @@
-import { validateHistory } from '../history/history.mjs';
+import { validatePublic } from './public-history.mjs';
 import { validateLiveFeed } from '../history/live-feed-schema.mjs';
 import { repositorySlug } from '../github/client.mjs';
 import { parseTargets } from './targets.mjs';
@@ -11,7 +11,7 @@ function projectSample(sample) {
   return [null, null, sample?.state === 'partial' ? 'partial' : 'missing'];
 }
 
-function matchRepository(target, metadata) {
+export function matchRepository(target, metadata) {
   if (!metadata || !Number.isSafeInteger(metadata.id) || String(metadata.id) !== target.pin ||
       typeof metadata.full_name !== 'string') throw new Error('Repository identity could not be verified');
   if (repositorySlug(metadata.full_name) !== target.slug) throw new Error('Target name changed');
@@ -23,7 +23,7 @@ function matchRepository(target, metadata) {
 }
 
 export async function exportLiveFeed(history, configuration, { resolve, updatedAt }) {
-  validateHistory(history);
+  validatePublic(history);
   const output = validateLiveFeed({ schemaVersion: 2, datasetKind: 'approved-public', updatedAt, repositories: [] });
   const first = new Date(Date.parse(updatedAt.slice(0, 10)) - 3659 * utcDay).toISOString().slice(0, 10);
   const last = updatedAt.slice(0, 10);

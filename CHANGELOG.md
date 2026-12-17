@@ -2,8 +2,9 @@
 
 ## Unreleased — v0.1.1
 
-- Run collection, encrypted history storage and GitHub Pages deployment in one installation repository. One opt-in workflow on `main` handles manual initialization, manual collection and daily runs.
-- Keep encrypted history on `repopulse-state`. Use one read-only target PAT and native job permissions for state writes and deployment. Existing installations must plan their migration before enabling the workflow.
+- Run public traffic collection, JSON history storage and GitHub Pages deployment in one installation repository. One opt-in workflow on `main` handles manual initialization, manual collection and daily runs.
+- Save only approved traffic in readable `history.json` on `repopulse-state`. Enabling a target authorizes permanent Git disclosure. Migration excludes private data and unrelated analytics; preserve the original backup separately.
+- Use two environment secrets: a read-only target PAT and the target approvals. Native job permissions handle state writes and deployment.
 - Pin repository identity with `expectedId`, limit publication with `publishFrom` and recheck public visibility before deployment. Keep the credential-free demo and synthetic CI separate from live publication.
 - Link the first README badge to the latest stable GitHub Release. It tracks published releases, not this draft.
 

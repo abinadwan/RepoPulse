@@ -1,13 +1,13 @@
 # Roadmap
 
-## v0.1.1 — one installation repository
+## RepoPulse v0.1.1 — Single Repository Architecture
 
-The next planned release brings collection, encrypted history and Pages deployment into one repository. Keep the bilingual dashboard, CSV and JSON exports, and credential-free demo. See the [changelog](CHANGELOG.md) and [draft release notes](docs/RELEASE-v0.1.1.md).
+The next planned release brings public traffic collection, readable JSON history and Pages deployment into one repository. Keep the bilingual dashboard, CSV and JSON exports, and credential-free demo. See the [changelog](CHANGELOG.md) and [draft release notes](docs/RELEASE-v0.1.1.md).
 
 ### Before release
 
-- Rehearse a new installation and an offline migration using synthetic history. Verify rollback without clearing the state branch or losing newer observations.
-- Review the protected environment, branch rules and job permissions independently. Confirm that missing state, a wrong key or a conflicting writer cannot silently reset history.
+- Rehearse a new installation and migration using synthetic history. Check that only approved public traffic survives projection and that repeated imports do not change state. Verify rollback without losing newer observations.
+- Review both protected environments, branch rules and job permissions independently. Confirm that missing state, invalid data or a conflicting writer cannot silently reset history.
 - Check that a change in repository identity or visibility blocks unsafe publication. Inspect the final Pages package for sensitive data.
 - Run the supported Node.js and browser checks, review the distribution and verify the private vulnerability-reporting channel.
 

@@ -1,8 +1,11 @@
 # ![RepoPulse — Your repositories. Your metrics. Your pulse.](docs/images/banner.png)
 
-**Keep a longer view of your GitHub traffic.** RepoPulse records daily views and clones before GitHub's rolling 14-day window moves on. Explore and compare that retained history in a bilingual dashboard, with per-metric coverage and CSV or JSON exports.
+[![Latest Release](https://img.shields.io/github/v/release/abinadwan/RepoPulse?style=flat-square&label=Release&color=blue)](https://github.com/abinadwan/RepoPulse/releases/latest)
+[![CI](https://img.shields.io/github/actions/workflow/status/abinadwan/RepoPulse/p05-ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/abinadwan/RepoPulse/actions/workflows/p05-ci.yml)
+[![Security](https://img.shields.io/github/actions/workflow/status/abinadwan/RepoPulse/security-audit.yml?branch=main&style=flat-square&label=Security)](https://github.com/abinadwan/RepoPulse/actions/workflows/security-audit.yml)
+[![MIT license](https://img.shields.io/badge/License-MIT-2EA44F?style=flat-square)](LICENSE)
 
-[![Latest stable GitHub Release](https://img.shields.io/github/v/release/abinadwan/RepoPulse?style=for-the-badge&logo=github&logoColor=white&color=2EA44F)](https://github.com/abinadwan/RepoPulse/releases/latest)
+**Keep a longer view of your GitHub traffic.** RepoPulse records daily views and clones before GitHub's rolling 14-day window moves on. Explore and compare that retained history in a bilingual dashboard, with per-metric coverage and CSV or JSON exports.
 
 [Run the demo](#quick-start) · [Install RepoPulse](docs/INSTALLATION.md) · [Configure targets](docs/CONFIGURATION.md) · [Understand the data](#data-and-limits) · [MIT license](LICENSE)
 
@@ -13,11 +16,10 @@
 ![GitHub REST API](https://img.shields.io/badge/GitHub-REST%20API-181717?logo=github&logoColor=white)
 ![GitHub Actions](https://img.shields.io/badge/GitHub%20Actions-CI-2088FF?logo=githubactions&logoColor=white)
 ![Playwright 1.66.0 (CI only)](https://img.shields.io/badge/Playwright-1.66.0%20%28CI%20only%29-2E8555)
-![MIT license](https://img.shields.io/badge/License-MIT-2EA44F)
 
 ## Dashboard
 
-Run RepoPulse in **one GitHub repository**. A single GitHub Actions workflow collects traffic for your selected repositories, saves encrypted history on a dedicated branch and deploys a static dashboard to GitHub Pages. The collector never writes to the repositories it monitors.
+Run RepoPulse in **one GitHub repository**. A single GitHub Actions workflow reads traffic from approved public repositories, saves it as JSON on a dedicated branch and deploys a static dashboard to GitHub Pages. The collector never writes to the repositories it monitors.
 
 - **Inspect daily traffic.** See views, clones and daily unique counts where available. Gaps distinguish missing observations from zeroes.
 - **Compare repositories.** Apply one date range and check how many days each metric covers before comparing totals.
@@ -65,14 +67,14 @@ The preview and synthetic CI use a pinned fixture. Neither collects metrics nor 
 
 ## Collect your own metrics
 
-**Treat Pages as public, even if your installation repository is private.** Anyone with access to the site can read its entire feed, regardless of dashboard filters. Publish only repository names and traffic you have permission to share.
+**Enable a target only if you approve permanent public disclosure.** Traffic for a public repository is not automatically public. RepoPulse commits readable `history.json` to `repopulse-state` before deploying Pages. The Git record includes repository IDs and labels, daily views, clones, daily unique counts, observation states and timestamps from the inclusive `publishFrom` date. Check backfilled and imported dates too. Git revisions and copies can survive a later visibility change, disabling a target or taking the site offline.
 
 Follow the [installation guide](docs/INSTALLATION.md) for the full setup and the [configuration reference](docs/CONFIGURATION.md) for permissions, target examples and publication dates.
 
-1. Put the reviewed source on `main` in your installation repository. Protect workflow changes and the `repopulse` environment. Choose **GitHub Actions** as the Pages source.
-2. Set three secrets in `repopulse`: `REPOPULSE_GITHUB_TOKEN` (one fine-grained, read-only PAT for the targets), `REPOPULSE_HISTORY_KEY` (32 random bytes encoded as Base64) and `REPOPULSE_TARGETS_JSON` (pin each repository with `expectedId` and review `publishFrom` before publication). Back up the key securely, separate from the history.
+1. Put reviewed source on `main`. Restrict the `repopulse` and `github-pages` environments to `main`. Protect the state branch against deletion and force pushes. Choose **GitHub Actions** as the Pages source.
+2. Set two secrets in `repopulse`: `REPOPULSE_GITHUB_TOKEN` (a fine-grained PAT with read-only Metadata and Administration on selected targets) and `REPOPULSE_TARGETS_JSON` (pin each public repository with `expectedId` and approve its `publishFrom` date).
 3. **Already collecting?** Keep the workflow disabled and follow the [migration and rollback notes](docs/RELEASE-v0.1.1.md#migration-and-rollback) instead. For a new installation, set the repository variable `REPOPULSE_ENABLED=true` when ready. Run **Actions → RepoPulse → Run workflow** on `main` with mode `initialize` once.
-4. Run `collect` manually and verify the encrypted revision and Pages output. This is a live run, not a preview. The same workflow schedules daily collection at 02:23 UTC. Scheduled runs can start late and never initialize history. The installation must not monitor itself.
+4. After `initialize` creates empty `history.json`, run `collect` manually and verify the saved revision and Pages output. This is a live run, not a preview. The daily 02:23 UTC schedule can start late and never initializes history. The installation must not monitor itself.
 
 ### Live data pipeline
 
@@ -81,24 +83,24 @@ The [RepoPulse workflow](.github/workflows/live-pages.yml) uses native GitHub Ac
 ```mermaid
 flowchart LR
     Targets[GitHub REST API] -->|Read only| Job[Collect on main]
-    Job <-->|Restore and save| State[(Encrypted repopulse-state branch)]
-    Job --> Filter[Select approved public traffic]
+    Job --> Filter[Verify public identity and approved dates]
+    Filter <-->|Restore and save| State[(Public traffic history)]
     Filter --> Check[Recheck identity and public visibility]
     Check --> Pages[GitHub Pages]
     Pages --> Browser[Dashboard and exports]
 ```
 
-Only approved dates for verified public repositories belong in the live feed. Private and internal repositories, raw history, credentials and configuration stay out of Pages. Visibility checks cannot retract earlier downloads. If a site exposes data you no longer want to share, stop publication and take the site offline; disabling a schedule alone does not remove a deployment.
+Treat both the state branch and Pages as public. Dashboard filters do not restrict access to either dataset. Never commit private history, credentials or configuration. If a site exposes unintended data, stop publication, take the site offline and review the Git history and artifacts separately.
 
-**Never clear or reinitialize history after a failure.** Pause runs, preserve `repopulse-state` and the matching key, and use the [recovery instructions](docs/INSTALLATION.md).
+**Never clear or reinitialize history after a failure.** Pause runs, preserve `repopulse-state` and use the [recovery instructions](docs/INSTALLATION.md).
 
 ## Data and limits
 
 | Source | Interpretation |
 | --- | --- |
 | GitHub traffic | GitHub exposes a rolling 14-day window. Views and clones count events. Coverage is the number of UTC days with an observation for that metric. |
-| Referrers and popular paths | Ranked snapshots can overlap. Keep them in private history and interpret each snapshot individually. |
-| Repository and release metadata | Stars, forks, subscribers, and uploaded release asset downloads can be recorded privately. Download counts are cumulative observations. |
+| Git history | Up to 48 MiB of public traffic JSON per snapshot. Back up the state branch and monitor its growth. |
+| Pages feed | Up to 16 MiB of dashboard data. A failed deployment does not undo a history commit. |
 
 The dashboard displays daily views and clones, including daily unique counts where available.
 

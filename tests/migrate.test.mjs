@@ -1,13 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { runMigration } from '../src/automation/migrate.mjs';
-import { exportLiveFeed } from '../src/automation/export-live-feed.mjs';
-import { emptyHistory, mergeCollection } from '../src/history/history.mjs';
+import { emptyHistory } from '../src/history/history.mjs';
 
 const day = '2026-01-03', observedAt = `${day}T01:00:00.000Z`;
 const row = (value, state = 'available') => ({ observedAt, state, value });
 const approval = { schemaVersion: 1, repositories: [
-  { owner: 'example', repo: 'renamed', expectedId: '42', enabled: true, publishFrom: '2026-02-01' },
+  { owner: 'example', repo: 'renamed', expectedId: '42', enabled: true, publishFrom: '2026-01-01' },
   { owner: 'example', repo: 'disabled', expectedId: '43', enabled: false, publishFrom: '2026-01-01' },
 ] };
 const repository = {
@@ -24,21 +23,30 @@ const repository = {
   health: { metadata: { attemptedAt: observedAt, lastSuccessAt: observedAt, outcome: 'available', error: null } },
   lastAssetSamples: { 8: { observedAt, downloads: 2 } }, assetDiscontinuities: {}, assetEvidence: { 8: [{ observedAt, downloads: 2 }] },
 };
-const selected = { ...emptyHistory('private'), repositories: { 42: repository } };
-const source = { ...selected, repositories: { ...selected.repositories,
+const selected = { schemaVersion: 1, datasetKind: 'public-traffic', repositories: {
+  42: { label: 'example/renamed', series: { views: repository.series.views, clones: repository.series.clones } },
+} };
+const source = { ...emptyHistory('private'), repositories: { 42: repository,
   43: { ...repository, identity: { ...repository.identity, id: '43', slug: 'example/disabled' } },
   44: { ...repository, identity: { ...repository.identity, id: '44', slug: 'example/omitted' } },
 } };
 const files = ['snapshot', 'approval'], apply = [...files, '--apply'];
-const env = { GITHUB_REPOSITORY: 'example/dashboard', GITHUB_REPOSITORY_ID: '77', GITHUB_TOKEN: 'synthetic-token', REPOPULSE_HISTORY_KEY: 'synthetic-key' };
+const env = { GITHUB_REPOSITORY: 'example/dashboard', GITHUB_REPOSITORY_ID: '77', GITHUB_TOKEN: 'synthetic-token' };
+const meta = { id: 42, full_name: 'example/renamed', private: false, visibility: 'public' };
+const matched = { verification: 'passed', pins: 'matched', dates: 'matched', gaps: 'matched', zeros: 'matched', states: 'matched', totals: 'matched' };
 const revision = 'a'.repeat(40);
 const encode = value => Buffer.isBuffer(value) ? value : Buffer.from(typeof value === 'string' ? value : JSON.stringify(value, null, 2));
 
-async function run({ args = apply, history = source, config = approval, existing = null, readback, fail } = {}) {
+async function run({ args = apply, history = source, config = approval, existing = null, readback, fail, metadata = meta, requests = [], credentials = env } = {}) {
   const calls = [], messages = [];
   const record = text => messages.push(JSON.parse(text));
   let current = existing;
-  const code = await runMigration({ args, env: args.includes('--apply') ? env : undefined, output: record, report: record,
+  const code = await runMigration({ args, env: args.includes('--apply') ? credentials : undefined, output: record, report: record,
+    now: () => Date.parse(observedAt),
+    transport: async (url, options) => {
+      requests.push([String(url), options.method, options.headers.Authorization, options.redirect]);
+      return metadata instanceof Response ? metadata : Response.json(metadata);
+    },
     read: async file => encode(file === files[0] ? history : config),
     storageFactory(options) {
       calls.push(options);
@@ -62,35 +70,73 @@ async function run({ args = apply, history = source, config = approval, existing
 }
 
 test('dry run validates private approval offline without credentials, labels or values in its report', async () => {
-  assert.deepEqual(await run({ args: files }), { code: 0, calls: [], message: { status: 'dry_run', validation: 'passed', totals: 'matched' } });
+  const requests = [];
+  assert.deepEqual(await run({ args: files, requests }), { code: 0, calls: [], message: { status: 'dry_run', ...matched } });
+  assert.deepEqual(requests, []);
 });
 
-test('apply creates once, preserving all six private series, explicit zero, gaps, evidence and pre-cutoff rows by pin', async () => {
-  const { code, calls, message } = await run();
+test('apply creates once with only public traffic, explicit zero, gaps and states by pin', async () => {
+  const requests = [];
+  const { code, calls, message } = await run({ requests });
   assert.equal(code, 0);
+  assert.deepEqual(requests, [['https://api.github.com/repos/example/renamed', 'GET', 'Bearer synthetic-token', 'error']]);
   assert.deepEqual(calls, [
-    { repository: env.GITHUB_REPOSITORY, repositoryId: env.GITHUB_REPOSITORY_ID, token: env.GITHUB_TOKEN, key: env.REPOPULSE_HISTORY_KEY },
+    { repository: env.GITHUB_REPOSITORY, repositoryId: env.GITHUB_REPOSITORY_ID, token: env.GITHUB_TOKEN },
     ['load', { allowMissing: true }], ['save', selected, null], ['load', undefined],
   ]);
-  assert.deepEqual(message, { status: 'imported', verification: 'passed' });
+  assert.deepEqual(message, { status: 'imported', ...matched });
 });
 
-test('imported history stays encrypted before approval, with inclusive publication and no future labels', async () => {
-  const {calls}=await run();
-  const imported=calls[2][1];
-  const options={updatedAt:observedAt,resolve:async()=>({id:42,full_name:'example/renamed',private:false,visibility:'public'})};
-  assert.deepEqual(JSON.parse(await exportLiveFeed(imported,approval,options)).repositories,[]);
+test('cutoff is inclusive; no prior traffic, private records, future labels or unrelated fields', async () => {
   const approved=structuredClone(approval);
   approved.repositories[0].publishFrom='2026-01-02';
-  const json=await exportLiveFeed(imported,approved,options);
-  assert.doesNotMatch(json,/2026-01-01|fixture|original|disabled|omitted/);
-  const [repo]=JSON.parse(json).repositories;
-  assert.deepEqual(repo.daily.map(d=>[d.date,d.viewsState,d.clones]),[['2026-01-02','missing',1],[day,'partial',null]]);
+  approved.repositories.push({ ...approved.repositories[0], expectedId: '44', repo: 'omitted', publishFrom: '2026-02-01' });
+  const history = structuredClone(source);
+  history.repositories[42].series.views['2026-01-04'] = { observedAt: '2026-01-05T01:00:00.000Z', state: 'available', value: { count: 2, uniques: 1 } };
+  history.repositories[45] = { ...repository, identity: { ...repository.identity, id: '45', private: true, slug: 'example/secret' } };
+  approved.repositories.push({ ...approved.repositories[0], expectedId: '45', repo: 'secret' });
+  const requests = [];
+  const { calls } = await run({ config: approved, history, requests });
+  assert.equal(requests.length, 1);
+  const expected = structuredClone(selected);
+  delete expected.repositories[42].series.views['2026-01-01'];
+  delete expected.repositories[42].series.clones['2026-01-01'];
+  assert.deepEqual(calls[2][1], expected);
   approved.repositories[0].owner='example';
   approved.repositories[0].repo='dashboard';
   const rejected=await run({config:approved});
   assert.equal(rejected.code,1);
   assert.deepEqual(rejected.calls,[]);
+});
+
+test('no public approved observations means failure without metadata or storage calls', async () => {
+  for (const args of [files, apply]) for (const scenario of ['private', 'future', 'empty']) {
+    const history = structuredClone(source), config = structuredClone(approval), requests = [];
+    if (scenario === 'private') history.repositories[42].identity.private = true;
+    if (scenario === 'future') config.repositories[0].publishFrom = '2026-02-01';
+    if (scenario === 'empty') history.repositories[42].series.views = history.repositories[42].series.clones = {};
+    const result = await run({ args, history, config, requests });
+    assert.equal(result.code, 1);
+    assert.deepEqual(result.calls, []);
+    assert.deepEqual(requests, []);
+  }
+});
+
+test('recheck identity and visibility on every apply; no fallback, redirect, writes or sensitive output', async () => {
+  for (const metadata of [{...meta,id:43}, {...meta,id:'42'}, {...meta,full_name:'example/other'}, {...meta,private:true},
+    {...meta,visibility:'internal'}, {...meta,visibility:undefined}, Response.redirect('https://example.invalid'),
+    new Response('fixture.example',{status:403}), new Response(JSON.stringify(meta).replace('"id":42', '"id":43,"id":42')),
+    new Response(JSON.stringify(meta).replace('"id":42', '"id":42.00000000000000001'))]) {
+    const requests = [];
+    const result = await run({ metadata, requests, existing: {history:selected,revision} });
+    assert.deepEqual(result, { code: 1, calls: [], message: { status:'failed', stage:'visibility' } });
+    assert.equal(requests.length, 1);
+  }
+  const requests = [];
+  const result = await run({ credentials: {...env, GITHUB_TOKEN: ''}, requests });
+  assert.equal(result.code, 1);
+  assert.deepEqual(requests, []);
+  assert.deepEqual(result.calls, []);
 });
 
 test('rejects invalid arguments, disabled-only selection, unknown enabled pins, ambiguous approvals and malformed dates before storage', async () => {
@@ -133,7 +179,7 @@ test('rejects invalid v1 history, identity drift, null/zero substitution and uns
     h => { h.datasetKind = 'synthetic'; }, h => { h.schemaVersion = 2; }, h => { h.repositories[42].identity.id = '43'; },
     h => { h.repositories[42].series.clones['2026-01-01'].value = { count: 0, uniques: 0 }; },
     h => { h.repositories[42].series.views['2026-01-01'].value = null; },
-    h => { h.repositories[42].series.clones['2025-12-31'] = row({ count: Number.MAX_SAFE_INTEGER, uniques: 1 }); },
+    h => { h.repositories[42].series.clones['2026-01-01'] = row({ count: Number.MAX_SAFE_INTEGER, uniques: 1 }); },
   ]) {
     const history = structuredClone(source);
     mutate(history);
@@ -147,7 +193,7 @@ test('reapplying to exactly the selected history is a verified no-op', async () 
   const result = await run({ existing: { history: structuredClone(selected), revision } });
   assert.equal(result.code, 0);
   assert.equal(result.calls.length, 2);
-  assert.deepEqual(result.message, { status: 'already_imported', verification: 'passed' });
+  assert.deepEqual(result.message, { status: 'already_imported', ...matched });
 });
 
 test('a later observation with changed finalized views is not a verified import', async () => {
@@ -155,7 +201,6 @@ test('a later observation with changed finalized views is not a verified import'
   const finalized = history.repositories[42].series.views['2026-01-01'];
   finalized.value.count++;
   finalized.observedAt = '2026-01-03T02:00:00.000Z';
-  history.repositories[42].identity.lastSeenAt = finalized.observedAt;
   const result = await run({ existing: { history, revision } });
   assert.equal(result.code, 1);
   assert.equal(result.calls.length, 2);
@@ -163,17 +208,15 @@ test('a later observation with changed finalized views is not a verified import'
 });
 
 test('existing state with later collection, additional pins or missing records is never replaced', async () => {
-  const later = '2026-01-04T01:00:00.000Z';
-  const { lastSeenAt, ...identity } = repository.identity;
-  const updated = mergeCollection(selected, { schemaVersion: 1, results: [{ expectedId: '42', identity, operations: {
-    views: { attemptedAt: later, observedAt: later, lastSuccessAt: later, outcome: 'available', error: null,
-      value: [{ date: day, state: 'available', value: { count: 5, uniques: 2 } }] },
-  } }] });
+  const updated = structuredClone(selected);
+  updated.repositories[42].series.views[day].observedAt = '2026-01-03T02:00:00.000Z';
   const conflict = structuredClone(selected);
   conflict.repositories[42].series.views['2026-01-01'].value.count++;
   const sameTotals = structuredClone(selected);
-  sameTotals.repositories[42].series.metrics[day].value.stars++;
-  for (const history of [updated, source, emptyHistory('private'), conflict, sameTotals, null]) {
+  delete sameTotals.repositories[42].series.clones['2026-01-01'];
+  const extra = structuredClone(selected);
+  extra.repositories[43] = { ...extra.repositories[42], label: 'example/extra' };
+  for (const history of [updated, source, extra, emptyHistory('private'), conflict, sameTotals, null]) {
     const result = await run({ existing: { history, revision } });
     assert.equal(result.code, 1);
     assert.equal(result.calls.length, 2);

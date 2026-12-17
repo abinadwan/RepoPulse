@@ -7,13 +7,13 @@ Development branch: `feature/v0.1.1-single-repository`. Base: `9eb4bc8cb5204a044
 | Boundary | Verified production baseline | Candidate |
 | --- | --- | --- |
 | Execution | Separate producer and Pages workflows in different repositories | One main-only workflow; scheduled or manual collection and a dependent Pages job |
-| History | Private v1 JSON in another repository | Same normalized v1 records in a dedicated encrypted branch in the installation |
-| Credentials | Target, storage, dispatch and two feed-read credentials | One target-read PAT, a backed-up encryption key and native job tokens |
+| History | Private v1 JSON in another repository | Approved public traffic only in `repopulse-state` as normalized JSON; excluded records remain in the original source |
+| Credentials | Target, storage, dispatch and two feed-read credentials | One target-read PAT, private approval configuration and native job tokens |
 | Publishing | Cross-repository proof and feed retrieval | Same-run digest-bound public projection, numeric identity proof and current ref checks |
 | Dashboard | Bilingual v2 traffic feed | Same schema, assets, metrics and exports; explicit per-target disclosure date |
 
 ## Verification and decision boundary
 
-Use only synthetic inputs for tests. Exercise fresh initialization, encrypted round trips and conflict rejection, import and exact replay, partial collection, date cutoffs, identity changes, stale deployments, dashboard rendering and the locked security checks. A fixture pass does not certify live GitHub grants or a real migration. The draft PR's check runs are the evidence for the specific submitted revision.
+Use only synthetic inputs for tests. Exercise fresh initialization, canonical JSON round trips and conflict rejection, import and exact replay, partial collection, date cutoffs, identity changes, stale deployments, dashboard rendering and the locked security checks. A fixture pass does not certify live GitHub grants or a real migration. The draft PR's check runs are the evidence for the specific submitted revision. The [CI audit](audits/TEST_SUITE_CI_OPTIMIZATION.md) distinguishes the encrypted baseline, the integrated public JSON baseline, and the optimized revision.
 
 No installation changes, publication, real import or release are authorized by this branch. Before a separately approved cutover, review the [release notes](RELEASE-v0.1.1.md), [security model](SECURITY_MODEL.md) and [migration instructions](INSTALLATION.md#offline-migration). Preserve the old writer until the cutover window, and keep an immutable backup and the old recovery source. Never use empty initialization instead of migration. Verify a manual run and an unattended cycle before retiring any prior credentials. See [rollback](INSTALLATION.md#recovery-and-rollback).

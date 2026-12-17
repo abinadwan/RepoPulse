@@ -5,7 +5,7 @@ import { link, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ApiError } from '../src/github/client.mjs';
-import { emptyHistory, mergeCollection } from '../src/history/history.mjs';
+import { emptyPublic } from '../src/automation/public-history.mjs';
 import { validateLiveFeed } from '../src/history/live-feed-schema.mjs';
 import { exportLiveFeed, liveFeedBytes } from '../src/automation/export-live-feed.mjs';
 import { buildLivePages, readLiveFeed } from '../src/automation/pages.mjs';
@@ -17,22 +17,12 @@ const target = (repo, id, enabled = true) => ({ owner: 'example', repo, expected
 const configuration = (...repositories) => ({ schemaVersion: 1, repositories });
 const meta = (name, id, visibility = 'public') => ({ id, full_name: 'example/' + name, visibility, private: visibility !== 'public' });
 
-const history = mergeCollection(emptyHistory('synthetic'), { schemaVersion: 1, results: [{
-  expectedId: '1', identity: { id: '1', slug: 'example/old-name', private: true, nodeId: 'marker-internal' },
-  operations: {
-    views: {
-      attemptedAt: updatedAt, observedAt: updatedAt, lastSuccessAt: updatedAt, outcome: 'available', error: null,
-      value: [
-        { date: day1, state: 'available', value: { count: 12, uniques: 7 } },
-        { date: day2, state: 'partial', value: { count: 9, uniques: 2 } },
-      ]
-    },
-    clones: {
-      attemptedAt: updatedAt, observedAt: updatedAt, lastSuccessAt: updatedAt, outcome: 'available', error: null,
-      value: [{ date: day1, state: 'available', value: { count: 0, uniques: 0 } }]
-    }
-  }
-}] });
+const history = emptyPublic();
+const observation = (count, uniques, state='available') => ({ observedAt:updatedAt, state, value:{count,uniques} });
+history.repositories['1'] = { label:'example/old-name', series:{
+  views:{[day1]:observation(12,7), [day2]:observation(9,2,'partial')},
+  clones:{[day1]:observation(0,0)}
+} };
 
 test('current metadata, configuration and pinned identities govern publication and historical totals', async () => {
   const visits = [];

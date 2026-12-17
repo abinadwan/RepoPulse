@@ -17,4 +17,5 @@
 
 - [ ] This change targets `main` and stays within the stated scope.
 - [ ] I checked the diff and attachments for private data.
+- [ ] For changes affecting public data, I checked disclosure before Git writes as well as before Pages deployment, using synthetic inputs only.
 - [ ] I requested independent review if this is a material change.

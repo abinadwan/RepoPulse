@@ -25,7 +25,8 @@ test('one protected workflow handles schedule, initialization and deployment wit
   const [collect, deploy] = workflow.split(/\n  deploy:/);
   assert.match(collect,/contents: write/);
   assert.doesNotMatch(collect,/pages: write|id-token: write/);
-  assert.doesNotMatch(deploy,/contents: write|REPOPULSE_HISTORY_KEY|REPOPULSE_GITHUB_TOKEN|REPOPULSE_TARGETS_JSON/);
+  assert.deepEqual([...workflow.matchAll(/secrets\.(\w+)/g)].map(m=>m[1]).sort(),['REPOPULSE_GITHUB_TOKEN','REPOPULSE_TARGETS_JSON']);
+  assert.doesNotMatch(deploy,/contents: write|REPOPULSE_GITHUB_TOKEN|REPOPULSE_TARGETS_JSON/);
   assert.match(deploy,/recheck[\s\S]*actions\/deploy-pages/);
   assert.match(deploy,/actions\/download-artifact@[a-f0-9]{40}[\s\S]*digest-mismatch: error/);
 });
@@ -35,7 +36,7 @@ const metadata = {id:42, full_name:'Example/App', node_id:'internal-marker', pri
   stargazers_count:2, forks_count:0, subscribers_count:1};
 const head = 'a'.repeat(40), revision = 'b'.repeat(40);
 function fixture() {
-  const db = { record: null, saves:0, api:0, meta:metadata };
+  const db = { record: null, saves:0, api:0, meta:metadata, paths:new Set() };
   db.store = {
     async checkMain() {},
     async load({allowMissing}={}) { if (!db.record && !allowMissing) throw new Error('missing'); return db.record; },
@@ -48,6 +49,7 @@ function fixture() {
   };
   db.transport = async (url, options) => {
     db.api++;
+    db.paths.add(url.pathname);
     assert.equal(options.method,'GET');
     assert.equal(options.headers.Authorization,'Bearer synthetic-read');
     if (db.failViews && url.pathname.endsWith('/views')) return new Response(null,{status:404});
@@ -80,7 +82,9 @@ test('fresh installation, approved dates, zero and repeat collection; initialize
   assert.equal(db.api,0);
   await assert.rejects(db.run('initialize'));
   const result=await db.run('collect');
-  assert.equal(Object.keys(db.record.history.repositories[42].series.views).length,2);
+  assert.equal(Object.keys(db.record.history.repositories[42].series.views).length,1);
+  assert.doesNotMatch(JSON.stringify(db.record),/internal-marker|2026-01-01|referrers|nodeId|synthetic-read|stargazers/);
+  assert.deepEqual([...db.paths],['/repos/example/app','/repos/example/app/traffic/views','/repos/example/app/traffic/clones']);
   assert.doesNotMatch(result.json,/internal-marker|2026-01-01|referrers|nodeId|synthetic-read/);
   const [repo]=JSON.parse(result.json).repositories;
   assert.equal(repo.daily.length,1);
@@ -94,14 +98,17 @@ test('failed reads preserve last good traffic, incomplete run never publishes; r
   db.failViews=true;
   await assert.rejects(db.run('collect',()=>now()+3600000),/incomplete; state saved; publication withheld/);
   assert.equal(db.saves,3);
-  assert.equal(db.record.history.repositories[42].health.views.outcome,'unavailable');
-  assert.equal(db.record.history.repositories[42].health.clones.lastSuccessAt,new Date(now()+3600000).toISOString());
+  assert.equal(db.record.history.repositories[42].series.clones['2026-01-02'].observedAt,new Date(now()+3600000).toISOString());
   assert.equal(db.record.history.repositories[42].series.views['2026-01-02'].value.count,2);
   db.failViews=false;
   db.meta={...metadata,private:true,visibility:'private'};
+  db.paths.clear();
+  const before=structuredClone(db.record);
   const newer=Date.parse('2026-01-04T10:00:00Z');
   const result=await db.run('collect',()=>newer);
   assert.deepEqual(JSON.parse(result.json).repositories,[]);
+  assert.deepEqual(db.record,before);
+  assert.deepEqual([...db.paths],['/repos/example/app']);
 });
 
 test('deployment rejects stale code, later state, private or replaced identities and corrupt feed; retry is read only',async t=>{

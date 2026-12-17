@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: Initialize empty encrypted state once, or collect and publish
+        description: Initialize empty JSON history once, or collect and publish
         required: true
         type: choice
         options: [collect, initialize]
@@ -37,13 +37,12 @@ jobs:
         with:
           node-version: '24.21.0'
           package-manager-cache: false
-      - name: Restore, collect and persist encrypted history
+      - name: Restore, collect and persist approved public traffic
         id: collect
         env:
           MODE: ${{ inputs.mode }}
           GITHUB_TOKEN: ${{ github.token }}
           REPOPULSE_TARGETS_JSON: ${{ secrets.REPOPULSE_TARGETS_JSON }}
-          REPOPULSE_HISTORY_KEY: ${{ secrets.REPOPULSE_HISTORY_KEY }}
           REPOPULSE_GITHUB_TOKEN: ${{ secrets.REPOPULSE_GITHUB_TOKEN }}
         run: node src/automation/run.mjs run
       - name: Transfer only approved traffic within this run
