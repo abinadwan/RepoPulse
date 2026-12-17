@@ -1,33 +1,36 @@
 # Security model
 
-Treat GitHub responses and dashboard feeds as untrusted input. The dashboard has no file import control. Credentials exist only in the Node process environment or private Actions Secrets; never export them to the dashboard. Selected-target credentials are read-only per API contract. The separate workflow token may write only the private persistence repository. Use explicit job permissions, SHA-pinned verified actions, isolate CI from collection, and do not expose collection secrets to pull requests. Private runner preflight rejects identical credential values before contacting storage. Distinct values do not establish effective grants; verify repository scope and permissions out of band. Document expiry, revocation and rotation; verify the replacement privately before revoking the old credential where possible. Use a fresh operator-controlled history directory and trusted ancestors, inaccessible to untrusted writers; the storage adapter assumes that boundary when saving runner-local history.
+**Treat each state commit, feed artifact and Pages deployment as public.** A private installation follows the same rules. Do not use this design if any stored field must remain confidential or if publication permission can depend on future removal.
 
-```mermaid
-flowchart LR
-  Net[Untrusted upstream JSON] --> API[Network and schema checks]
-  API --> Private[Private validated store]
-  Private -->|Approval and public identity checks| Projection[Allowlisted public projection]
-  Projection --> Candidate[Separate candidate feed only]
-  Synthetic[Pinned synthetic fixture] --> Public[Static Pages build]
-  Public --> UI[Same-origin feed and text-only rendering]
-```
+## Who can do what
 
-Threat controls: exact API origin and validated redirect/pagination paths; explicit request budgets; project-owned file roots and filenames; no deriving filesystem paths from remote strings; bounded input size/depth/array length; reject unsupported schemas; copy only approved fields using safe maps; no raw API bodies/errors in logs. Render untrusted text with DOM text APIs, never as HTML or href. CSV currently emits only canonical dates, nonnegative integer counts and empty cells. Before adding any text columns, introduce a CSV encoder that quotes delimiters and neutralizes formula triggers, including leading whitespace/control characters. Before writing/importing/exporting, reduce referrers to public-looking host labels and popular content to allowlisted repository-relative path shapes; drop URL query, fragment and userinfo, and omit free-form page titles. Bound release/asset names and reject obvious credential-like text; names and paths can still contain sensitive information, so keep them private. Private Git history retains prior versions; treat leaked credentials as compromised even after removing a value. No private analytics uploads, raw history in public artifacts, or private browser telemetry. Treat Pages as public. Apply the exact-batch approval policy to the manual v1 projection and the separately authorized automatic policy below to v2. Build into an isolated output directory from an allowlist; never copy the private store or credential files. Public-package tests verify provenance and projected fields; a claimed synthetic flag alone is not proof. Document that download/export and browser extensions are outside dashboard containment.
+| Boundary | Authority |
+| --- | --- |
+| Collection in `repopulse` | A fine-grained read-only PAT with Metadata and Administration reads the approved targets. The job has the target configuration. Its native `GITHUB_TOKEN` has `contents: write` for installation state. |
+| Deployment in `github-pages` | Native `contents: read`, `pages: write` and `id-token: write` for verification and deployment. No target PAT or configuration. |
+| Offline migration | Dry run needs no credential. Only `--apply` needs a short-lived token with Metadata read, public identity access and Contents read/write limited to the installation. |
+| Pull requests, synthetic CI and local preview | Synthetic data only. No live secrets, state writes or deployment. |
+| Browser | Fetches the same-origin public feed without a GitHub credential. Anyone with repository read access can also inspect history directly. |
 
-### Opt-in automatic public feed
+Restrict both environments to `main`. Verify required checks, reviewers and effective branch rules. Limit write and administrative access to trusted maintainers. A Contents grant is **not branch-scoped**. Review code and pinned actions before approval. Never run untrusted pull request code with secrets. Do not rely on log masking for JSON, transformed secrets or upstream responses.
 
-Owner authorization covers only enabled configuration entries whose current GitHub identity matches the pinned repository ID and whose visibility is verified public. Private, internal, disabled and explicitly inaccessible targets are excluded. Unknown, malformed or contradictory metadata, identity mismatches, and transient verification failures abort the batch. The consumer rechecks public visibility before publishing. Cached copies may remain available after a repository becomes private.
+## Public history
 
-The v2 allowlist is the canonical public repository label, one UTC feed update timestamp, UTC day, finalized daily views and unique visitors, finalized daily clones and unique cloners, and per-series observation states. Missing and partial values use null. The export covers up to 3,660 UTC days, up to 100 repositories and 16 MiB. Uniques summed across days are labelled as sums of daily uniques. The existing separately approved v1 batch projection remains available with its original digest check.
+The [state store](../src/automation/state.mjs) writes plain `history.json` to `repopulse-state`. This design needs no encryption key because it excludes confidential material before writing. It cannot make a private archive safe by hiding fields on Pages. Anyone who can read the repository can copy the entire branch and earlier revisions.
 
-The exporter writes only an unarchived feed artifact in the private source after a successful persisted collection. The public workflow takes bounded coordinates and a digest through workflow dispatch. Only the configured actor and main can proceed. It checks private source identity, workflow, successful run and attempt, latest eligible run, artifact provenance, digest, freshness, size, file type, schema and visibility. Workflow-level serialization covers the build and deploy. The build publishes only index.html, feed.json and LICENSE. Pull request and normal branch CI build only the synthetic fixture with read permissions. The public dashboard receives neither publishing credentials nor private history. See the [production setup](INSTALLATION.md#operate-opt-in-live-pages) for token restrictions, rotation, and recovery.
+- Enabling a target authorizes permanent disclosure of its numeric ID, public name, eligible daily views and clones, daily uniques, coverage states, partial values and observation times. Review the [exact schema](DATA_MODEL.md#public-traffic-history) and [target approval](CONFIGURATION.md#target-approval) first.
+- Require the approved name, numeric ID and current public visibility. Check dates individually, especially after a visibility change or transfer. Public visibility today does not prove earlier traffic is safe to publish. Exclude unauthorized dates with `publishFrom` before the first write.
+- Keep source snapshots, target configuration, credentials, private labels, raw responses and diagnostics out of Git, CI, artifacts, reports and Pages. The legacy import selects approved traffic only. Never publish the original dataset.
+- Block force pushes and deletion. Restrict state writes to trusted actors. Track the last verified revision independently and protect backups. Git object checks and non-force updates guard against corruption and competing writers, not a malicious writer or rollback to an older valid revision.
 
-## Provenance and release checks
+## Disclosure and verification
 
-- The root `LICENSE` covers project source and documentation; preserve its MIT notice in source distributions. `package.json` declares no runtime or development dependencies. The dashboard uses browser-native APIs and the Pages build uses Node built-ins; do not add external scripts, assets or package dependencies without reviewing their source and redistribution terms.
-- GitHub Actions are workflow dependencies, not vendored application files. The current [checkout pin](https://github.com/actions/checkout/blob/11bd71901bbe5b1630ceea73d27597364c9af683/LICENSE) and [setup-node pin](https://github.com/actions/setup-node/blob/49933ea5288caeca8642d1e84afbd3f7d6820020/LICENSE) both carry upstream MIT notices. Review upstream source, license and exact commit whenever introducing or changing a pin. Keep checkout credentials out of the working tree and do not pass collection secrets to CI or Pages builds.
-- Before release, inspect the exact package inventory and reachable Git metadata separately. A clean package does not make private author metadata or older Git objects safe to publish. An allowlisted file path or a checksum alone does not establish that its contents are safe to publish.
+The [GitHub client](../src/github/client.mjs) bounds API requests. Treat metadata, traffic and feeds as untrusted. Identity and visibility checks are point-in-time observations, not a lock. Collection can commit state before a later failure; the feed artifact can exist before deployment approval.
 
-## Recovery
+After any deployment approval, the workflow verifies the exact feed, freshness, source and state revisions, and public identities. It does not read later changes to the approval secret. Before changing approvals, pause new runs, cancel queued and pending jobs, and wait for active jobs to stop. Use a fresh authorized collection, never a stale deployment retry.
 
-Failure recovery: leave validated history unchanged if the write fails. Preserve last-good samples when individual endpoints fail. Do not automatically restore a backup over unexplained corruption: identify revision and writer state, validate the selected prior copy, and require operator-confirmed restoration. Keep actual tokens, identities and historical datasets outside reusable source and release artifacts.
+Disabling a target, changing visibility, tightening a cutoff or turning off Pages cannot recall approved records. They remain in history and may exist in caches, downloads or forks. A failed deployment can leave the previous site online.
+
+## Rotation and incident response
+
+Review PAT scope and expiry regularly. Test an authorized read-only replacement and revoke obsolete credentials. For suspected compromise, pause live runs, cancel pending jobs, revoke affected credentials and preserve redacted evidence privately. If unauthorized data was disclosed, take Pages offline separately, restrict access to affected repositories and artifacts, and assess Git revisions and downstream copies. Deleting a file or reverting code does not remove prior exposure. Follow [recovery and rollback](INSTALLATION.md#recovery-and-rollback) and [report vulnerabilities privately](../SECURITY.md).

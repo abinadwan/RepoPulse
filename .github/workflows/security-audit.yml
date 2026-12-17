@@ -1,8 +1,8 @@
-name: Security audit
+name: CI — Security audit
 
 on:
   push:
-    branches: [main, 'feature/**', 'fix/**', 'release/**']
+    branches: [main]
   pull_request:
     branches: [main]
   schedule:

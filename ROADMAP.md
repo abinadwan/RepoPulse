@@ -1,17 +1,14 @@
 # Roadmap
 
-These milestones describe the scope of the v0.1.0 work. See the [changelog](CHANGELOG.md) for verified features and release limitations.
+## RepoPulse v0.1.1 — Single Repository Architecture
 
-- P00 — Foundation and baseline verification: accepted with limitations
-- P01 — Architecture and data contracts: accepted with limitations
-- P02 — GitHub API client and collector: accepted with limitations for development; subsequent live Release Assets verification covers an isolated fixture only
-- P03 — Persistence, migration, and aggregation
-- P04 — Bilingual dashboard for daily views and clones
-- P05 — Scheduled and manual verification; manual collection for opt-in private installations
-- P06 — Security and privacy verification
-- P07 — Cross-platform, browser, and independent verification
-- P08 — Documentation and template distribution preparation
-- P09 — Local release candidate and evidence report
-- P10 — Release readiness in progress: synthetic CI, distribution inventory, history and dependency audits, independent review, verified vulnerability reporting, and branch protection. Public release requires separate explicit authorization.
+The next planned release brings public traffic collection, readable JSON history and Pages deployment into one repository. Keep the bilingual dashboard, CSV and JSON exports, and credential-free demo. See the [changelog](CHANGELOG.md) and [draft release notes](docs/RELEASE-v0.1.1.md).
 
-- Live dashboard integration uses an opt-in public-only projection. Production activation and the first deployed-data verification require separate authorization.
+### Before release
+
+- Rehearse a new installation and a migration with synthetic history. Check that the saved state contains only approved public traffic and that replaying the same import leaves it unchanged. Verify that rollback preserves newer observations.
+- Review both protected environments, branch rules and job permissions independently. Confirm that missing state, invalid data or a conflicting writer cannot silently reset history.
+- Check that a change in repository identity or visibility blocks unsafe publication. Inspect the final Pages package for sensitive data.
+- Run the supported Node.js and browser checks, review the distribution and verify the private vulnerability-reporting channel.
+
+Hosted verification, production activation, tagging and publication each require separate owner approval. A passing local test suite does not verify a hosted deployment.

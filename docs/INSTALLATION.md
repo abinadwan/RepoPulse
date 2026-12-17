@@ -1,105 +1,56 @@
-# Install a private RepoPulse instance
+# Install RepoPulse
 
-Use this guide for manual collection on GitHub.com. For a credential-free preview, use the [synthetic demo](../README.md) instead. Already collecting? [Upgrade in place](#upgrade-in-place) without initializing storage again.
+One GitHub.com repository holds the reviewed source, public traffic history and GitHub Pages dashboard. For a preview without credentials, use the [synthetic demo](../README.md#quick-start).
 
-## Prepare two private repositories
+**A state write publishes data even if Pages never deploys.** Approve permanent Git disclosure of the [stored fields](DATA_MODEL.md#public-traffic-history) before enabling collection or applying a migration. A private installation follows the same policy. If you already have historical records, use [offline migration](#offline-migration) or [upgrades](#upgrades), not `initialize`.
 
-1. **Source:** Copy the reviewed source, synthetic dashboard feed and [MIT license](../LICENSE) into a private repository. Put the [Private instance collection workflow](../.github/workflows/private-installation.yml) on its default branch. Restrict who can change code and workflows or run jobs with secrets. GitHub Actions must be available; the workflow installs and checks Node.js 24.21.0 LTS on Ubuntu.
-2. **Check for other writers before adding secrets.** If your checkout includes `p05-collect.yml`, omit it from the copy or disable it. That separate scheduled workflow uses the same secret names, checks out a different revision and does not honor the private instance opt-in. Do not reuse another installation's credentials or storage.
-3. **Storage:** Create a separate private, unarchived repository. On its default branch, commit a root file named `history.json` with the following contents **once, for new storage only**:
+## Prepare the repository
 
-```json
-{"schemaVersion":1,"datasetKind":"private","repositories":{}}
-```
-
-Never replace an existing history with this example. Keep history, imports, backups and logs out of the source repository, dashboard feed, Pages and build artifacts. Private collection does not deploy a dashboard. See the [security model](SECURITY_MODEL.md) for trust boundaries and recovery.
-
-## Configure GitHub Actions
-
-In the **source** repository, open **Settings → Secrets and variables → Actions**. Leave collection disabled while configuring access. Use authorized repository metadata for all IDs: the positive decimal REST `id`, not `node_id`. The values below are synthetic.
-
-### Repository variables
-
-| Name | Example | Requirement |
-| --- | --- | --- |
-| `REPOPULSE_STORAGE_REPOSITORY` | `example-owner/private-history` | Exact storage `full_name`, including case |
-| `REPOPULSE_STORAGE_REPOSITORY_ID` | `987654321` | Storage repository ID, digits only, no leading zeros |
-| `REPOPULSE_STORAGE_BRANCH` | `main` | Existing storage default branch, not a `refs/` name |
-| `REPOPULSE_PRIVATE_INSTANCE_ENABLED` | `false` | Set to `true` only when ready for an authorized run |
-
-### Repository secrets
-
-| Name | Contents and minimum repository permissions |
-| --- | --- |
-| `REPOPULSE_GITHUB_TOKEN` | Fine-grained personal access token for monitored repositories only. Metadata **read**, Administration **read** for traffic, Contents **read** for releases and assets. |
-| `REPOPULSE_STORAGE_TOKEN` | Different fine-grained personal access token for storage only. Metadata **read**, Contents **read/write**. |
-| `REPOPULSE_TARGETS_JSON` | JSON text, not a path. Replace the synthetic example below privately. |
-
-The collector sends only GET requests to monitored repositories. GitHub traffic requires push access for the underlying actor, **not write permissions on the collection token**. Preflight rejects identical tokens but cannot verify their effective grants. Check both scopes, selected repositories and expiration dates separately. See [API permissions and limits](API_CONTRACTS.md).
-
-```json
-{
-  "schemaVersion": 1,
-  "repositories": [
-    { "owner": "example-owner", "repo": "example-repo", "expectedId": "123456789", "enabled": true }
-  ]
-}
-```
-
-Use only the fields shown. Quote each target's `expectedId` as a decimal string without leading zeros. Include at least one enabled target and at most 100 entries, counting disabled ones. Neither IDs nor case-insensitive `owner/repo` pairs may repeat. Keep the JSON within the 48 KB Actions secret limit; the runner's separate 64 KiB input limit does not increase that allowance. Start small: all targets share the collector's 400-attempt, 180-second budget.
-
-## Run and verify
-
-1. After approving targets, credentials and storage, set `REPOPULSE_PRIVATE_INSTANCE_ENABLED` to `true` in the private source repository.
-2. Under **Actions → Private instance collection → Run workflow**, select the source default branch and check `confirm_live`. This authorizes collection and a possible storage write, not a dry run. This workflow has no schedule.
-3. Check the redacted operation totals and storage revision privately. `available` (exit 0) means no operations were partial or unavailable. Unchanged history need not create a commit. Set the opt-in back to `false` to prevent further manual collection through this workflow.
-
-The runner restores a validated private history blob from a pinned branch revision and checks its SHA. It rechecks storage identity before saving and uses the restored blob SHA to guard updates. The workflow creates a fresh, empty, writable temporary directory for each run. Never use a checkout, shared directory or backup location for runner-local history.
-
-## Upgrade in place
-
-1. Pause **all** writers and wait for running jobs to finish. Record code and storage revisions privately and verify a private backup of history.
-2. Review the [changelog](../CHANGELOG.md), runtime, workflows and history schema. Test the candidate with synthetic data first. If migration is required, validate it on a protected copy. Stop if compatibility or the migration path is unclear.
-3. Update the source and workflow together. Preserve the existing destination, target pins and authorized credentials. Verify every retained writer passes all three storage variables to the runner. Keep incompatible or competing writers disabled. **Do not initialize history again.**
-4. With separate authorization, perform one controlled run. Check the result and compare storage revisions for retained history and expected changes before resuming. Roll code back only if it understands the current schema. Otherwise keep writers paused and plan an approved recovery that accounts for observations since the backup.
-
-## Troubleshooting
-
-Keep diagnostics private. Never print secrets, raw responses or target lists. Runner failures report a stage and code with exit 1; `incomplete` is a separate result.
-
-| Symptom | What to check |
-| --- | --- |
-| Workflow missing or job skipped | Confirm Actions is enabled, the manual workflow is on the private source's default branch, that branch is selected, the opt-in is `true` and `confirm_live` is checked. |
-| `preflight` | Check all three secrets, distinct token values, target JSON, storage variables and directory access. Storage has not been contacted. |
-| `restore_failed` | Verify storage access, exact identity, private visibility, archive status, default branch and valid private `history.json` (maximum 16 MiB). Investigate missing or corrupt history; do not reset it. |
-| `collection_failed` | Collection stopped before remote save. Check runner-local storage and history compatibility. Preserve the last good revision. |
-| `incomplete` (exit 2) | The save step already succeeded. Inspect the redacted totals and private revision before retrying. Check target IDs, token and actor access, quotas and request budgets. Missing traffic or no visible uploaded assets does not establish zero activity. |
-| `save_failed` | Check storage access, branch rules, identity and competing writers. Inspect the current private revision before retrying with a fresh restore. Never force an overwrite. |
+1. Check your GitHub plan, Pages audience, Actions permissions and environment protections. GitHub Free supports Pages from public repositories. Private source requires an eligible plan and does not guarantee a private site. Leave live runs off if you cannot enforce these safeguards.
+2. Create the installation's default branch `main` from reviewed source only, including the [workflow](../.github/workflows/live-pages.yml), synthetic fixture and [license](../LICENSE). Do not mirror history, copy other branches or create `repopulse-state` by hand. Never add private data or configuration to source.
+3. Protect `main` with reviews and required checks. Restrict state writers, block force pushes and deletion of `repopulse-state`, and allow the workflow to create and advance it. Verify effective rules. Do not run competing writers or publishers.
+4. Under **Settings → Pages → Build and deployment**, select **GitHub Actions**. Under **Settings → Environments**, restrict both `repopulse` and `github-pages` to the `main` branch only, not tags. Required reviewers also gate scheduled jobs.
+5. Leave `REPOPULSE_ENABLED` unset or `false`. Follow [Configuration](CONFIGURATION.md) to set the two `repopulse` secrets: `REPOPULSE_GITHUB_TOKEN` and `REPOPULSE_TARGETS_JSON`. Verify each public target, ID and inclusive approval date. Do not add live secrets to CI or `github-pages`.
 
 ## Operate opt-in live Pages
 
-Merge the public application PR first. That removes automatic synthetic deployment, leaving the current Pages site in place. After the public branch checks pass, merge the private collection workflow PR. The exporter is dormant until separately authorized and enabled. Keep the existing pinned collector, schedule, collection credentials, target configuration, and private history destination.
+1. With owner approval, set the repository variable `REPOPULSE_ENABLED=true`. This enables both manual runs and the daily **02:23 UTC** schedule (`23 2 * * *`) in **RepoPulse**. Runs may start late. The separate **CI —** workflows are not live publishers.
+2. **Fresh installation with no history only:** choose **Actions → RepoPulse → Run workflow**, select `main` and mode `initialize`. Verify the new `repopulse-state` branch contains only `history.json` with an empty repository map. This creates state once without collecting or deploying. If a scheduled run arrives first, it cannot initialize missing history.
+3. Run `collect` manually on `main`. This is a live write, not a preview. Verify the state revision and permitted public records. Approve any pending deployment only if still authorized. A successful save does not guarantee publication.
+4. Check the Pages URL, feed digest, freshness, approved labels and dates, daily counts and coverage. Verify that no private data appears in either history or Pages. Confirm the next unattended collection and deployment. Monitor token expiry and growth of both `history.json` (48 MiB) and `feed.json` (16 MiB). Plan and test annual sharding before reaching capacity; it is not automatic.
 
-### Minimum credentials and controls
+## Offline migration
 
-| Location | Configuration |
-| --- | --- |
-| Private repository | `REPOPULSE_EXPORT_APP_REVISION` variable with the reviewed full public commit SHA reachable from `main`. `REPOPULSE_FEED_DISPATCH_TOKEN` secret with fine-grained Actions write and implicit Metadata read, restricted to the public application repository. |
-| Private repository | `REPOPULSE_PUBLIC_EXPORT_ENABLED` variable, initially unset or false. Enable only after both PRs and a separate production authorization. |
-| Public repository | `REPOPULSE_PUBLISHER_ACTOR_ID` repo variable with the numeric REST user ID of the dedicated identity owning the dispatch token. Set `REPOPULSE_LIVE_ENABLED` to true only after separate production approval. |
-| Public `repopulse-feed` environment | Restrict deployments to `main`. Configure masked `REPOPULSE_FEED_SOURCE` and `REPOPULSE_FEED_SOURCE_ID` secrets with the verified private source slug and numeric repository ID. Set `REPOPULSE_FEED_READ_TOKEN` to a separate fine-grained Actions read token with implicit Metadata read, scoped to the private source. Grant no Contents, Secrets, or write permission. |
-| Public `github-pages` environment | Keep the existing Pages URL, Actions source, review controls and main-only restriction. Configure the same source identifiers and a distinct expiring Actions-read credential under the same three environment secret names as above for post-approval verification. Never use repository-wide secrets for these values. |
+Use the [migration tool](../src/automation/migrate.mjs) on a trusted machine, not CI. Dry run is offline. **`--apply` checks live public metadata and can permanently publish approved traffic to Git.** Neither mode collects fresh traffic or deploys Pages.
 
-Use expiring credentials and dedicated identities where supported. The feed-read token can read Actions metadata, artifacts and logs in the selected private repository. GitHub does not scope it to one artifact. Restrict what the private repository's workflows log and upload, and keep the token only in the main-restricted environment. The dispatch token can administer Actions runs in the selected public repository, so keep it private and scoped to that one repository. Rotate each independently, verify its replacement under separately authorized operation, then revoke the previous token. Collection and storage credentials remain private and are never copied to either publishing credential.
+**The source `identity.private` flag records only the latest observed visibility, not visibility on each traffic date.** Independently verify every period authorized for permanent public disclosure. Set `publishFrom` after the last unapproved or uncertain UTC day. A single cutoff cannot exclude gaps within an approved range. If you cannot establish a safe range, omit that target.
 
-### Preflight and monitoring
+1. During an authorized cutover window, stop previous writers and deployments, cancel pending jobs and wait for active runs to finish. Keep the new workflow disabled. Record identities and revisions privately. Verify a protected backup of the final snapshot and keep the original intact.
+2. Outside the checkout, place an immutable copy of the legacy `schemaVersion: 1`, `datasetKind: "private"` JSON history and a reviewed [targets document](CONFIGURATION.md#target-approval). Use regular UTF-8 files in a private directory under your control. Verify the snapshot against the recorded source revision. Never upload either input to Git, logs, artifacts or Pages.
+3. Review every approved ID and date, including periods before visibility or ownership changes. Only eligible views, clones, daily uniques, states and observation timestamps move to the approved public label and numeric pin. Disabled, omitted and private-source targets, earlier dates and other metrics are not part of this projection. Keep the private source for recovery. Do not proceed if the eligible set differs from what the owner expects.
+4. With Node.js 24.21.0 or 26.14.0 LTS in the reviewed source root, substitute your protected paths and run without credentials:
 
-Before enabling either switch, verify the effective rules for both main branches, who can change the private workflow or exporter pin, and both public environment restrictions. Only trusted workflows on reviewed main may access either read credential. Confirm required checks and reviews; do not weaken protection to get a green run. Treat every eligible target's historical public projection as a disclosure decision, including days before it became public. If that is not intended, leave export off.
+   ```sh
+   node src/automation/migrate.mjs /secure/history.json /secure/targets.json
+   ```
 
-Check the daily producer and consumer separately: dispatch acceptance does not mean deployment succeeded. Investigate a missing run, skipped job, pending approval or unchanged timestamp before the 48-hour freshness limit. After approval the consumer downloads the same artifact again, checks its digest, age and current visibility, and verifies the latest producer immediately before deployment. These checks cannot lock GitHub visibility or prevent changes after verification. Reject obsolete approvals and cancel pending deployments under incident authorization; disabling variables alone may not stop queued runs. For a suspected leak, restrict access, revoke affected tokens, review artifact and log exposure privately, and record only redacted evidence. Never paste history, configuration or signed download URLs into public issues.
+   Require a successful dry run, validation and matching eligible totals. Compare date coverage, gaps, partial observations, explicit zeros and finalized counts privately. A dry run does not establish current visibility or destination access.
+5. **Only after explicit approval to publish**, verify the installation again. Supply temporary environment values securely, never on the command line or in shell history: `GITHUB_REPOSITORY` (installation `owner/repo`), `GITHUB_REPOSITORY_ID` (decimal REST ID) and `GITHUB_TOKEN` (short-lived, Contents read/write limited to the installation, Metadata read including current public target identities). Do not use the target PAT. Apply the same unchanged inputs:
 
-### Verify and recover
+   ```sh
+   node src/automation/migrate.mjs /secure/history.json /secure/targets.json --apply
+   ```
 
-After explicit live authorization, let the next scheduled collection complete or run the private workflow with its existing manual confirmation. Check successful save, export and artifact creation before confirming the public run. Verify the source run and attempt, artifact SHA-256, and published feed freshness and fields. With an authenticated account if needed for workflow evidence, verify every published repository is currently public. Open the public Pages URL in both locales and colors. Confirm daily totals and daily uniques are distinct, and that missing and partial observations remain distinct from zero.
+6. Require verified readback of the approved projection and matching eligible traffic totals. The import creates state, never merges or replaces it. An exact replay may report `already_imported`; later collection can cause a mismatch. Stop and inspect unexpected state. Clear temporary values and revoke the migration credential.
+7. **Cut over only with owner approval.** Verify the saved revision, backups, branch protections and final approvals. Enable and verify manual `collect` as above, skipping initialization. Keep old writers disabled. Verify the next unattended cycle before requesting approval to retire obsolete storage, dispatch and cross-repository feed credentials.
 
-A failed collection, invalid candidate, disallowed caller, superseded producer run, or failed deployment keeps the last successful site. Repair the underlying failure, then use a fresh authorized collection. The most recent successful private run is the only eligible source. Disable both opt-ins to pause updates. For emergency rollback or visibility removal, use a separately approved, reviewed replacement deployment or remove Pages access through authorized settings. Cached or copied public data may survive removal. Never reinitialize or roll back private history to roll back the presentation layer.
+## Upgrades
+
+Pause runs, wait for writers to stop and verify backups. Review the [changelog](../CHANGELOG.md), test with synthetic data and confirm state compatibility before updating source and workflow together. Preserve the state branch and target pins. Stop if the existing format is incompatible. Never initialize over historical data.
+
+## Recovery and rollback
+
+- **Stop changes.** Set `REPOPULSE_ENABLED=false`, cancel pending jobs and wait for active runs. A failure can leave the last site online. For unauthorized disclosure, take Pages offline separately and follow the [security model](SECURITY_MODEL.md). Reverting code does not retract Git history.
+- **Preserve evidence.** Check whether state advanced even on failure. Back up the latest state branch and ancestry with the repository ID and verified revision. Never clear, force-overwrite or initialize missing or corrupt history.
+- **Diagnose before retrying.** Check environment rules, token expiry, IDs, public visibility, date approvals, API limits and storage capacity. Resolve the cause, then start a fresh authorized collection rather than retrying an old deployment.
+- **Roll back code, not observations.** Restore reviewed code only if compatible with the current state. Otherwise pause all writers, validate backups offline and reconcile any newer observations before an explicitly approved restore with a single compatible writer. Do not restart the legacy writer against an outdated snapshot.
