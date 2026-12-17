@@ -37,7 +37,7 @@ The [state store](../src/automation/state.mjs) keeps one canonical UTF-8 `histor
 
 The history limit is 48 MiB. Monitor encoded size, Git growth and the separate feed limit. Before reaching capacity, plan and test a separately reviewed migration to annual shards. Automatic sharding and pruning are not part of this format.
 
-## Legacy input
+## Retained private history and offline migration
 
 The [migration tool](../src/automation/migrate.mjs) reads a protected `schemaVersion: 1`, `datasetKind: "private"` snapshot. This is not the live storage format. It projects only approved public traffic using stable IDs and the inclusive cutoff. Repositories marked private in the snapshot are excluded. The apply step also verifies current public metadata. Never place the private source on the state branch.
 

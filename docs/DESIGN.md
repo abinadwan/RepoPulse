@@ -16,6 +16,8 @@ The mark joins two repository nodes with a stepped activity trace. It uses everg
 
 ## Dashboard
 
+The live dashboard reads the approved traffic feed only: daily views, clones and their daily uniques. It does not display or export the metrics retained in offline legacy history.
+
 The standalone HTML owns the visual tokens. Color roles separate app background, surfaces, controls, chart grids, focus, and error feedback. Theme variables cover light and dark palettes. System appearance tracks the browser preference. The type scale uses Segoe UI and system fallbacks for English and Tahoma and system fallbacks for Arabic. No font or asset requests go to a third party.
 
 Controls have a 44 px minimum height. Field labels remain visible at narrow widths. A skip link moves focus to the dashboard. The chart uses one tab stop with Left and Right to move chronologically, Home and End to jump, and Escape to clear the active reading. An HTML table gives the dated values independently of the visualization. The chart remains chronological left to right in both languages. The application layout follows the document direction, while native date controls follow the browser's date-entry conventions.

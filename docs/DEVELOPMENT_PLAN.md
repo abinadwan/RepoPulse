@@ -2,6 +2,8 @@
 
 Move through the gates in order unless a documented dependency allows an independent task. Use focused branches from `main` and target `main`; verify candidate and owner authorization before any operation affecting integration or release.
 
+For v0.1.1, use the [current acceptance matrix](ACCEPTANCE_CRITERIA.md) to verify the traffic-only workflow and the approved migration subset. Preserve the original collector evidence as history; it does not replace candidate verification or authorize a live migration, cutover or publication.
+
 | Task | Depends on | Scope and checkpoint |
 | --- | --- | --- |
 | P00-01 | Workspace approval | Local clone, verify exact baseline and preserve original history and license. |
@@ -18,4 +20,4 @@ Move through the gates in order unless a documented dependency allows an indepen
 | P09 | P08 | Rehearse candidate packaging, verify hashes and all mandatory release evidence. |
 | P10 | P09 and explicit operation authorization | Integration and public distribution only once all publication gates pass. |
 
-P01 should define the collector/storage/dashboard interfaces and privacy boundary before picking storage layouts. Deliver `ARCHITECTURE.md`, `DATA_MODEL.md`, and `SECURITY_MODEL.md`; cite official GitHub API documentation per metric and resolve unknowns before opening P02. Do not request credentials in chat.
+P01 defines the collector, storage and dashboard interfaces and the privacy boundary before selecting storage layouts. Document the live endpoints separately from the legacy API reference. Keep the [architecture](ARCHITECTURE.md), [data model](DATA_MODEL.md) and [security model](SECURITY_MODEL.md) aligned. Resolve open questions about endpoint behavior before opening P02. Do not request credentials in chat.

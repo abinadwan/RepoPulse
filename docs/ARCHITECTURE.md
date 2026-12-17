@@ -30,3 +30,15 @@ The [live feed schema](../src/history/live-feed-schema.mjs) allows a feed timest
 After any `github-pages` approval, deployment checks the exact feed digest, the installation's `main` and state SHAs, freshness and current public identities via authenticated GitHub metadata. It uses native `contents: read`, `pages: write` and `id-token: write` permissions without the target PAT or configuration. Failure can leave the last site online. Deployment approval cannot prevent or retract a state commit or feed artifact.
 
 The [dashboard](../dashboard/index.html) fetches same-origin `./feed.json` without credentials and filters, compares and exports in the browser. The [local preview](../README.md#quick-start) and synthetic CI use a pinned fixture, not live secrets or state. CI does not deploy. See [analytics rules](ANALYTICS_RULES.md) and the [security model](SECURITY_MODEL.md).
+
+## Workflow inventory
+
+| Workflow | Responsibility |
+| --- | --- |
+| [live-pages.yml](../.github/workflows/live-pages.yml) | The current production Pages consumer on `main`; this unreleased candidate replaces its legacy dispatch contract with the opt-in **RepoPulse** collection and publication workflow. |
+| [pages.yml](../.github/workflows/pages.yml) | Builds and validates synthetic Pages output; does not deploy. |
+| [p05-ci.yml](../.github/workflows/p05-ci.yml) | Runs the Node.js verification matrix. |
+| [p07-browser.yml](../.github/workflows/p07-browser.yml) | Runs synthetic Chromium, Firefox and WebKit smoke checks. |
+| [security-audit.yml](../.github/workflows/security-audit.yml) | Runs repository security checks, separately from live collection. |
+
+The P05 and P07 filenames retain existing workflow URLs and badge compatibility; descriptive display names identify their current purpose. Required job names are unchanged. See the [CI audit](audits/TEST_SUITE_CI_OPTIMIZATION.md).

@@ -14,7 +14,7 @@ One GitHub.com repository holds the reviewed source, public traffic history and 
 
 ## Operate opt-in live Pages
 
-1. With owner approval, set the repository variable `REPOPULSE_ENABLED=true`. This enables both manual runs and the daily **02:23 UTC** schedule. Runs may start late.
+1. With owner approval, set the repository variable `REPOPULSE_ENABLED=true`. This enables both manual runs and the daily **02:23 UTC** schedule (`23 2 * * *`) in **RepoPulse**. Runs may start late. The separate **CI —** workflows are not live publishers.
 2. **Fresh installation with no history only:** choose **Actions → RepoPulse → Run workflow**, select `main` and mode `initialize`. Verify the new `repopulse-state` branch contains only `history.json` with an empty repository map. This creates state once without collecting or deploying. If a scheduled run arrives first, it cannot initialize missing history.
 3. Run `collect` manually on `main`. This is a live write, not a preview. Verify the state revision and permitted public records. Approve any pending deployment only if still authorized. A successful save does not guarantee publication.
 4. Check the Pages URL, feed digest, freshness, approved labels and dates, daily counts and coverage. Verify that no private data appears in either history or Pages. Confirm the next unattended collection and deployment. Monitor token expiry and growth of both `history.json` (48 MiB) and `feed.json` (16 MiB). Plan and test annual sharding before reaching capacity; it is not automatic.

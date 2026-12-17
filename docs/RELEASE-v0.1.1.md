@@ -6,7 +6,7 @@ Draft only. The README badge tracks the latest published stable release.
 
 ## What changes
 
-One workflow on `main` initializes the installation, collects daily or on demand, writes approved traffic to `repopulse-state/history.json`, and publishes a separately verified Pages feed. The bilingual dashboard and its exports remain unchanged. No external storage or history key is required.
+The candidate's **RepoPulse** workflow on `main` initializes the installation on demand, collects on demand or daily at 02:23 UTC (`23 2 * * *`), writes approved traffic to `repopulse-state/history.json`, and publishes a separately verified Pages feed. The bilingual dashboard and its exports remain unchanged. No external storage or history key is required. The workflows prefixed **CI —** validate source or synthetic output and do not publish live traffic.
 
 Configure `REPOPULSE_GITHUB_TOKEN` and `REPOPULSE_TARGETS_JSON` in the protected collection environment. Set `REPOPULSE_ENABLED` only after approval. Native job permissions handle state writes and Pages deployment.
 
@@ -24,3 +24,15 @@ In a public repository, Git history is permanent public disclosure; even a priva
 **Description:** Retain GitHub views and clones beyond 14 days with approved public JSON history, GitHub Actions and a bilingual GitHub Pages dashboard in one repository.
 
 **Topics:** `github-traffic`, `github-actions`, `github-pages`, `repository-analytics`, `dashboard`, `javascript`, `nodejs`, `data-visualization`, `self-hosted`
+
+**Website:** [https://abinadwan.github.io/RepoPulse/](https://abinadwan.github.io/RepoPulse/). The Pages API reports this URL, and it returned HTTP 200 during the candidate review. This verifies the existing site, not deployment of this candidate.
+
+**Social preview:** Reuse [the existing 1280 × 640 PNG](images/social-preview.png). It shows the RepoPulse brand and an illustrative chart without repository labels or traffic counts. Review GitHub's preview before saving.
+
+## Owner checklist
+
+- [ ] Review the exact candidate revision and its independent review and CI evidence before separately approving any integration into `main`.
+- [ ] Review the proposed description, topics, website and social preview. Approve repository settings changes separately from the code and release.
+- [ ] Approve each public target, numeric ID, historical date range and the exact records eligible for permanent Git disclosure. Verify environment restrictions, state protections, backups and the dry run before approving migration apply and live enablement.
+- [ ] Verify both a manual live run and an unattended collection and deployment from the new workflow before approving retirement of legacy credentials. Keep recovery material protected.
+- [ ] Approve the exact release revision and notes before separately authorizing tagging and publication. Integration, metadata changes and cutover do not authorize either release operation.

@@ -45,7 +45,10 @@ test('the first README badge links to the latest official stable release, not a 
   }
   assert.equal(lines[5], '[![MIT license](https://img.shields.io/badge/License-MIT-2EA44F?style=flat-square)](LICENSE)');
   assert.ok(!lines.filter((_, i) => i < 2 || i > 4).join('\n').includes(upstream));
-  assert.ok(!readme.includes(`${owner}.github.io/${repo}`));
+  const live = `https://${owner}.github.io/${repo}/`;
+  assert.ok(readme.includes(`[Live Dashboard](${live})`));
+  assert.ok(readme.includes(`<a href="${live}">`));
+  assert.match(readme, /current production deployment, not the unreleased v0\.1\.1/);
 });
 
 test('installation and release guidance disclose public Git history and the two-secret setup', async () => {
