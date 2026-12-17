@@ -1,8 +1,8 @@
-name: P05 synthetic verification
+name: CI — Node.js verification
 
 on:
   push:
-    branches: [main, 'feature/**', 'fix/**', 'release/**']
+    branches: [main]
   pull_request:
     branches: [main]
 

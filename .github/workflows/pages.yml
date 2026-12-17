@@ -1,4 +1,4 @@
-name: Synthetic Pages validation
+name: CI — Synthetic Pages validation
 
 on:
   push:
