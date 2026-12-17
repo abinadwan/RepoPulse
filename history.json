@@ -1,5 +1,1404 @@
 {
   "datasetKind": "public-traffic",
-  "repositories": {},
+  "repositories": {
+    "1232220984": {
+      "label": "abinadwan/report-system",
+      "series": {
+        "clones": {
+          "2026-12-03": {
+            "observedAt": "2026-12-17T15:53:53.703Z",
+            "state": "available",
+            "value": {
+              "count": 1,
+              "uniques": 1
+            }
+          },
+          "2026-12-04": {
+            "observedAt": "2026-12-17T15:53:53.703Z",
+            "state": "available",
+            "value": {
+              "count": 1,
+              "uniques": 1
+            }
+          },
+          "2026-12-05": {
+            "observedAt": "2026-12-17T15:53:53.703Z",
+            "state": "available",
+            "value": {
+              "count": 2,
+              "uniques": 2
+            }
+          },
+          "2026-12-06": {
+            "observedAt": "2026-12-17T15:53:53.703Z",
+            "state": "available",
+            "value": {
+              "count": 1,
+              "uniques": 1
+            }
+          },
+          "2026-12-07": {
+            "observedAt": "2026-12-17T15:53:53.703Z",
+            "state": "available",
+            "value": {
+              "count": 0,
+              "uniques": 0
+            }
+          },
+          "2026-12-08": {
+            "observedAt": "2026-12-17T15:53:53.703Z",
+            "state": "available",
+            "value": {
+              "count": 0,
+              "uniques": 0
+            }
+          },
+          "2026-12-09": {
+            "observedAt": "2026-12-17T15:53:53.703Z",
+            "state": "available",
+            "value": {
+              "count": 0,
+              "uniques": 0
+            }
+          },
+          "2026-12-10": {
+            "observedAt": "2026-12-17T15:53:53.703Z",
+            "state": "available",
+            "value": {
+              "count": 1,
+              "uniques": 1
+            }
+          },
+          "2026-12-11": {
+            "observedAt": "2026-12-17T15:53:53.703Z",
+            "state": "available",
+            "value": {
+              "count": 4,
+              "uniques": 4
+            }
+          },
+          "2026-12-12": {
+            "observedAt": "2026-12-17T15:53:53.703Z",
+            "state": "available",
+            "value": {
+              "count": 1,
+              "uniques": 1
+            }
+          },
+          "2026-12-13": {
+            "observedAt": "2026-12-17T15:53:53.703Z",
+            "state": "available",
+            "value": {
+              "count": 0,
+              "uniques": 0
+            }
+          },
+          "2026-12-14": {
+            "observedAt": "2026-12-17T15:53:53.703Z",
+            "state": "available",
+            "value": {
+              "count": 0,
+              "uniques": 0
+            }
+          },
+          "2026-12-15": {
+            "observedAt": "2026-12-17T15:53:53.703Z",
+            "state": "available",
+            "value": {
+              "count": 1,
+              "uniques": 1
+            }
+          },
+          "2026-12-16": {
+            "observedAt": "2026-12-17T15:53:53.703Z",
+            "state": "available",
+            "value": {
+              "count": 1,
+              "uniques": 1
+            }
+          }
+        },
+        "views": {
+          "2026-12-03": {
+            "observedAt": "2026-12-17T15:53:53.182Z",
+            "state": "available",
+            "value": {
+              "count": 0,
+              "uniques": 0
+            }
+          },
+          "2026-12-04": {
+            "observedAt": "2026-12-17T15:53:53.182Z",
+            "state": "available",
+            "value": {
+              "count": 0,
+              "uniques": 0
+            }
+          },
+          "2026-12-05": {
+            "observedAt": "2026-12-17T15:53:53.182Z",
+            "state": "available",
+            "value": {
+              "count": 6,
+              "uniques": 1
+            }
+          },
+          "2026-12-06": {
+            "observedAt": "2026-12-17T15:53:53.182Z",
+            "state": "available",
+            "value": {
+              "count": 0,
+              "uniques": 0
+            }
+          },
+          "2026-12-07": {
+            "observedAt": "2026-12-17T15:53:53.182Z",
+            "state": "available",
+            "value": {
+              "count": 0,
+              "uniques": 0
+            }
+          },
+          "2026-12-08": {
+            "observedAt": "2026-12-17T15:53:53.182Z",
+            "state": "available",
+            "value": {
+              "count": 0,
+              "uniques": 0
+            }
+          },
+          "2026-12-09": {
+            "observedAt": "2026-12-17T15:53:53.182Z",
+            "state": "available",
+            "value": {
+              "count": 0,
+              "uniques": 0
+            }
+          },
+          "2026-12-10": {
+            "observedAt": "2026-12-17T15:53:53.182Z",
+            "state": "available",
+            "value": {
+              "count": 0,
+              "uniques": 0
+            }
+          },
+          "2026-12-11": {
+            "observedAt": "2026-12-17T15:53:53.182Z",
+            "state": "available",
+            "value": {
+              "count": 0,
+              "uniques": 0
+            }
+          },
+          "2026-12-12": {
+            "observedAt": "2026-12-17T15:53:53.182Z",
+            "state": "available",
+            "value": {
+              "count": 0,
+              "uniques": 0
+            }
+          },
+          "2026-12-13": {
+            "observedAt": "2026-12-17T15:53:53.182Z",
+            "state": "available",
+            "value": {
+              "count": 0,
+              "uniques": 0
+            }
+          },
+          "2026-12-14": {
+            "observedAt": "2026-12-17T15:53:53.182Z",
+            "state": "available",
+            "value": {
+              "count": 0,
+              "uniques": 0
+            }
+          },
+          "2026-12-15": {
+            "observedAt": "2026-12-17T15:53:53.182Z",
+            "state": "available",
+            "value": {
+              "count": 0,
+              "uniques": 0
+            }
+          },
+          "2026-12-16": {
+            "observedAt": "2026-12-17T15:53:53.182Z",
+            "state": "available",
+            "value": {
+              "count": 0,
+              "uniques": 0
+            }
+          }
+        }
+      }
+    },
+    "1411397789": {
+      "label": "abinadwan/NajdiLab",
+      "series": {
+        "clones": {
+          "2026-12-03": {
+            "observedAt": "2026-12-17T15:53:55.015Z",
+            "state": "available",
+            "value": {
+              "count": 0,
+              "uniques": 0
+            }
+          },
+          "2026-12-04": {
+            "observedAt": "2026-12-17T15:53:55.015Z",
+            "state": "available",
+            "value": {
+              "count": 7,
+              "uniques": 7
+            }
+          },
+          "2026-12-05": {
+            "observedAt": "2026-12-17T15:53:55.015Z",
+            "state": "available",
+            "value": {
+              "count": 3,
+              "uniques": 3
+            }
+          },
+          "2026-12-06": {
+            "observedAt": "2026-12-17T15:53:55.015Z",
+            "state": "available",
+            "value": {
+              "count": 1,
+              "uniques": 1
+            }
+          },
+          "2026-12-07": {
+            "observedAt": "2026-12-17T15:53:55.015Z",
+            "state": "available",
+            "value": {
+              "count": 0,
+              "uniques": 0
+            }
+          },
+          "2026-12-08": {
+            "observedAt": "2026-12-17T15:53:55.015Z",
+            "state": "available",
+            "value": {
+              "count": 5,
+              "uniques": 5
+            }
+          },
+          "2026-12-09": {
+            "observedAt": "2026-12-17T15:53:55.015Z",
+            "state": "available",
+            "value": {
+              "count": 3,
+              "uniques": 3
+            }
+          },
+          "2026-12-10": {
+            "observedAt": "2026-12-17T15:53:55.015Z",
+            "state": "available",
+            "value": {
+              "count": 1,
+              "uniques": 1
+            }
+          },
+          "2026-12-11": {
+            "observedAt": "2026-12-17T15:53:55.015Z",
+            "state": "available",
+            "value": {
+              "count": 21,
+              "uniques": 21
+            }
+          },
+          "2026-12-12": {
+            "observedAt": "2026-12-17T15:53:55.015Z",
+            "state": "available",
+            "value": {
+              "count": 0,
+              "uniques": 0
+            }
+          },
+          "2026-12-13": {
+            "observedAt": "2026-12-17T15:53:55.015Z",
+            "state": "available",
+            "value": {
+              "count": 1,
+              "uniques": 1
+            }
+          },
+          "2026-12-14": {
+            "observedAt": "2026-12-17T15:53:55.015Z",
+            "state": "available",
+            "value": {
+              "count": 0,
+              "uniques": 0
+            }
+          },
+          "2026-12-15": {
+            "observedAt": "2026-12-17T15:53:55.015Z",
+            "state": "available",
+            "value": {
+              "count": 4,
+              "uniques": 3
+            }
+          },
+          "2026-12-16": {
+            "observedAt": "2026-12-17T15:53:55.015Z",
+            "state": "available",
+            "value": {
+              "count": 1,
+              "uniques": 1
+            }
+          }
+        },
+        "views": {
+          "2026-12-03": {
+            "observedAt": "2026-12-17T15:53:54.550Z",
+            "state": "available",
+            "value": {
+              "count": 0,
+              "uniques": 0
+            }
+          },
+          "2026-12-04": {
+            "observedAt": "2026-12-17T15:53:54.550Z",
+            "state": "available",
+            "value": {
+              "count": 0,
+              "uniques": 0
+            }
+          },
+          "2026-12-05": {
+            "observedAt": "2026-12-17T15:53:54.550Z",
+            "state": "available",
+            "value": {
+              "count": 4,
+              "uniques": 1
+            }
+          },
+          "2026-12-06": {
+            "observedAt": "2026-12-17T15:53:54.550Z",
+            "state": "available",
+            "value": {
+              "count": 3,
+              "uniques": 1
+            }
+          },
+          "2026-12-07": {
+            "observedAt": "2026-12-17T15:53:54.550Z",
+            "state": "available",
+            "value": {
+              "count": 0,
+              "uniques": 0
+            }
+          },
+          "2026-12-08": {
+            "observedAt": "2026-12-17T15:53:54.550Z",
+            "state": "available",
+            "value": {
+              "count": 0,
+              "uniques": 0
+            }
+          },
+          "2026-12-09": {
+            "observedAt": "2026-12-17T15:53:54.550Z",
+            "state": "available",
+            "value": {
+              "count": 0,
+              "uniques": 0
+            }
+          },
+          "2026-12-10": {
+            "observedAt": "2026-12-17T15:53:54.550Z",
+            "state": "available",
+            "value": {
+              "count": 0,
+              "uniques": 0
+            }
+          },
+          "2026-12-11": {
+            "observedAt": "2026-12-17T15:53:54.550Z",
+            "state": "available",
+            "value": {
+              "count": 5,
+              "uniques": 1
+            }
+          },
+          "2026-12-12": {
+            "observedAt": "2026-12-17T15:53:54.550Z",
+            "state": "available",
+            "value": {
+              "count": 7,
+              "uniques": 2
+            }
+          },
+          "2026-12-13": {
+            "observedAt": "2026-12-17T15:53:54.550Z",
+            "state": "available",
+            "value": {
+              "count": 0,
+              "uniques": 0
+            }
+          },
+          "2026-12-14": {
+            "observedAt": "2026-12-17T15:53:54.550Z",
+            "state": "available",
+            "value": {
+              "count": 0,
+              "uniques": 0
+            }
+          },
+          "2026-12-15": {
+            "observedAt": "2026-12-17T15:53:54.550Z",
+            "state": "available",
+            "value": {
+              "count": 0,
+              "uniques": 0
+            }
+          },
+          "2026-12-16": {
+            "observedAt": "2026-12-17T15:53:54.550Z",
+            "state": "available",
+            "value": {
+              "count": 1,
+              "uniques": 1
+            }
+          }
+        }
+      }
+    },
+    "1450609195": {
+      "label": "abinadwan/kids-paint",
+      "series": {
+        "clones": {
+          "2026-12-03": {
+            "observedAt": "2026-12-17T15:53:56.327Z",
+            "state": "available",
+            "value": {
+              "count": 0,
+              "uniques": 0
+            }
+          },
+          "2026-12-04": {
+            "observedAt": "2026-12-17T15:53:56.327Z",
+            "state": "available",
+            "value": {
+              "count": 1,
+              "uniques": 1
+            }
+          },
+          "2026-12-05": {
+            "observedAt": "2026-12-17T15:53:56.327Z",
+            "state": "available",
+            "value": {
+              "count": 1,
+              "uniques": 1
+            }
+          },
+          "2026-12-06": {
+            "observedAt": "2026-12-17T15:53:56.327Z",
+            "state": "available",
+            "value": {
+              "count": 0,
+              "uniques": 0
+            }
+          },
+          "2026-12-07": {
+            "observedAt": "2026-12-17T15:53:56.327Z",
+            "state": "available",
+            "value": {
+              "count": 1,
+              "uniques": 1
+            }
+          },
+          "2026-12-08": {
+            "observedAt": "2026-12-17T15:53:56.327Z",
+            "state": "available",
+            "value": {
+              "count": 0,
+              "uniques": 0
+            }
+          },
+          "2026-12-09": {
+            "observedAt": "2026-12-17T15:53:56.327Z",
+            "state": "available",
+            "value": {
+              "count": 0,
+              "uniques": 0
+            }
+          },
+          "2026-12-10": {
+            "observedAt": "2026-12-17T15:53:56.327Z",
+            "state": "available",
+            "value": {
+              "count": 1,
+              "uniques": 1
+            }
+          },
+          "2026-12-11": {
+            "observedAt": "2026-12-17T15:53:56.327Z",
+            "state": "available",
+            "value": {
+              "count": 1,
+              "uniques": 1
+            }
+          },
+          "2026-12-12": {
+            "observedAt": "2026-12-17T15:53:56.327Z",
+            "state": "available",
+            "value": {
+              "count": 0,
+              "uniques": 0
+            }
+          },
+          "2026-12-13": {
+            "observedAt": "2026-12-17T15:53:56.327Z",
+            "state": "available",
+            "value": {
+              "count": 0,
+              "uniques": 0
+            }
+          },
+          "2026-12-14": {
+            "observedAt": "2026-12-17T15:53:56.327Z",
+            "state": "available",
+            "value": {
+              "count": 0,
+              "uniques": 0
+            }
+          },
+          "2026-12-15": {
+            "observedAt": "2026-12-17T15:53:56.327Z",
+            "state": "available",
+            "value": {
+              "count": 0,
+              "uniques": 0
+            }
+          },
+          "2026-12-16": {
+            "observedAt": "2026-12-17T15:53:56.327Z",
+            "state": "available",
+            "value": {
+              "count": 0,
+              "uniques": 0
+            }
+          }
+        },
+        "views": {
+          "2026-12-03": {
+            "observedAt": "2026-12-17T15:53:55.851Z",
+            "state": "available",
+            "value": {
+              "count": 0,
+              "uniques": 0
+            }
+          },
+          "2026-12-04": {
+            "observedAt": "2026-12-17T15:53:55.851Z",
+            "state": "available",
+            "value": {
+              "count": 0,
+              "uniques": 0
+            }
+          },
+          "2026-12-05": {
+            "observedAt": "2026-12-17T15:53:55.851Z",
+            "state": "available",
+            "value": {
+              "count": 0,
+              "uniques": 0
+            }
+          },
+          "2026-12-06": {
+            "observedAt": "2026-12-17T15:53:55.851Z",
+            "state": "available",
+            "value": {
+              "count": 0,
+              "uniques": 0
+            }
+          },
+          "2026-12-07": {
+            "observedAt": "2026-12-17T15:53:55.851Z",
+            "state": "available",
+            "value": {
+              "count": 0,
+              "uniques": 0
+            }
+          },
+          "2026-12-08": {
+            "observedAt": "2026-12-17T15:53:55.851Z",
+            "state": "available",
+            "value": {
+              "count": 0,
+              "uniques": 0
+            }
+          },
+          "2026-12-09": {
+            "observedAt": "2026-12-17T15:53:55.851Z",
+            "state": "available",
+            "value": {
+              "count": 0,
+              "uniques": 0
+            }
+          },
+          "2026-12-10": {
+            "observedAt": "2026-12-17T15:53:55.851Z",
+            "state": "available",
+            "value": {
+              "count": 0,
+              "uniques": 0
+            }
+          },
+          "2026-12-11": {
+            "observedAt": "2026-12-17T15:53:55.851Z",
+            "state": "available",
+            "value": {
+              "count": 0,
+              "uniques": 0
+            }
+          },
+          "2026-12-12": {
+            "observedAt": "2026-12-17T15:53:55.851Z",
+            "state": "available",
+            "value": {
+              "count": 0,
+              "uniques": 0
+            }
+          },
+          "2026-12-13": {
+            "observedAt": "2026-12-17T15:53:55.851Z",
+            "state": "available",
+            "value": {
+              "count": 0,
+              "uniques": 0
+            }
+          },
+          "2026-12-14": {
+            "observedAt": "2026-12-17T15:53:55.851Z",
+            "state": "available",
+            "value": {
+              "count": 0,
+              "uniques": 0
+            }
+          },
+          "2026-12-15": {
+            "observedAt": "2026-12-17T15:53:55.851Z",
+            "state": "available",
+            "value": {
+              "count": 0,
+              "uniques": 0
+            }
+          },
+          "2026-12-16": {
+            "observedAt": "2026-12-17T15:53:55.851Z",
+            "state": "available",
+            "value": {
+              "count": 0,
+              "uniques": 0
+            }
+          }
+        }
+      }
+    },
+    "1459144404": {
+      "label": "abinadwan/DSH-ABINADWAN-Plugins-Suite",
+      "series": {
+        "clones": {
+          "2026-12-03": {
+            "observedAt": "2026-12-17T15:53:57.671Z",
+            "state": "available",
+            "value": {
+              "count": 90,
+              "uniques": 2
+            }
+          },
+          "2026-12-04": {
+            "observedAt": "2026-12-17T15:53:57.671Z",
+            "state": "available",
+            "value": {
+              "count": 9,
+              "uniques": 6
+            }
+          },
+          "2026-12-05": {
+            "observedAt": "2026-12-17T15:53:57.671Z",
+            "state": "available",
+            "value": {
+              "count": 11,
+              "uniques": 4
+            }
+          },
+          "2026-12-06": {
+            "observedAt": "2026-12-17T15:53:57.671Z",
+            "state": "available",
+            "value": {
+              "count": 3,
+              "uniques": 2
+            }
+          },
+          "2026-12-07": {
+            "observedAt": "2026-12-17T15:53:57.671Z",
+            "state": "available",
+            "value": {
+              "count": 1,
+              "uniques": 1
+            }
+          },
+          "2026-12-08": {
+            "observedAt": "2026-12-17T15:53:57.671Z",
+            "state": "available",
+            "value": {
+              "count": 2,
+              "uniques": 2
+            }
+          },
+          "2026-12-09": {
+            "observedAt": "2026-12-17T15:53:57.671Z",
+            "state": "available",
+            "value": {
+              "count": 17,
+              "uniques": 5
+            }
+          },
+          "2026-12-10": {
+            "observedAt": "2026-12-17T15:53:57.671Z",
+            "state": "available",
+            "value": {
+              "count": 26,
+              "uniques": 8
+            }
+          },
+          "2026-12-11": {
+            "observedAt": "2026-12-17T15:53:57.671Z",
+            "state": "available",
+            "value": {
+              "count": 151,
+              "uniques": 16
+            }
+          },
+          "2026-12-12": {
+            "observedAt": "2026-12-17T15:53:57.671Z",
+            "state": "available",
+            "value": {
+              "count": 5,
+              "uniques": 5
+            }
+          },
+          "2026-12-13": {
+            "observedAt": "2026-12-17T15:53:57.671Z",
+            "state": "available",
+            "value": {
+              "count": 8,
+              "uniques": 4
+            }
+          },
+          "2026-12-14": {
+            "observedAt": "2026-12-17T15:53:57.671Z",
+            "state": "available",
+            "value": {
+              "count": 0,
+              "uniques": 0
+            }
+          },
+          "2026-12-15": {
+            "observedAt": "2026-12-17T15:53:57.671Z",
+            "state": "available",
+            "value": {
+              "count": 1,
+              "uniques": 1
+            }
+          },
+          "2026-12-16": {
+            "observedAt": "2026-12-17T15:53:57.671Z",
+            "state": "available",
+            "value": {
+              "count": 0,
+              "uniques": 0
+            }
+          }
+        },
+        "views": {
+          "2026-12-03": {
+            "observedAt": "2026-12-17T15:53:57.112Z",
+            "state": "available",
+            "value": {
+              "count": 3,
+              "uniques": 3
+            }
+          },
+          "2026-12-04": {
+            "observedAt": "2026-12-17T15:53:57.112Z",
+            "state": "available",
+            "value": {
+              "count": 0,
+              "uniques": 0
+            }
+          },
+          "2026-12-05": {
+            "observedAt": "2026-12-17T15:53:57.112Z",
+            "state": "available",
+            "value": {
+              "count": 3,
+              "uniques": 1
+            }
+          },
+          "2026-12-06": {
+            "observedAt": "2026-12-17T15:53:57.112Z",
+            "state": "available",
+            "value": {
+              "count": 8,
+              "uniques": 1
+            }
+          },
+          "2026-12-07": {
+            "observedAt": "2026-12-17T15:53:57.112Z",
+            "state": "available",
+            "value": {
+              "count": 2,
+              "uniques": 1
+            }
+          },
+          "2026-12-08": {
+            "observedAt": "2026-12-17T15:53:57.112Z",
+            "state": "available",
+            "value": {
+              "count": 6,
+              "uniques": 2
+            }
+          },
+          "2026-12-09": {
+            "observedAt": "2026-12-17T15:53:57.112Z",
+            "state": "available",
+            "value": {
+              "count": 0,
+              "uniques": 0
+            }
+          },
+          "2026-12-10": {
+            "observedAt": "2026-12-17T15:53:57.112Z",
+            "state": "available",
+            "value": {
+              "count": 4,
+              "uniques": 2
+            }
+          },
+          "2026-12-11": {
+            "observedAt": "2026-12-17T15:53:57.112Z",
+            "state": "available",
+            "value": {
+              "count": 1,
+              "uniques": 1
+            }
+          },
+          "2026-12-12": {
+            "observedAt": "2026-12-17T15:53:57.112Z",
+            "state": "available",
+            "value": {
+              "count": 2,
+              "uniques": 1
+            }
+          },
+          "2026-12-13": {
+            "observedAt": "2026-12-17T15:53:57.112Z",
+            "state": "available",
+            "value": {
+              "count": 0,
+              "uniques": 0
+            }
+          },
+          "2026-12-14": {
+            "observedAt": "2026-12-17T15:53:57.112Z",
+            "state": "available",
+            "value": {
+              "count": 0,
+              "uniques": 0
+            }
+          },
+          "2026-12-15": {
+            "observedAt": "2026-12-17T15:53:57.112Z",
+            "state": "available",
+            "value": {
+              "count": 0,
+              "uniques": 0
+            }
+          },
+          "2026-12-16": {
+            "observedAt": "2026-12-17T15:53:57.112Z",
+            "state": "available",
+            "value": {
+              "count": 0,
+              "uniques": 0
+            }
+          }
+        }
+      }
+    },
+    "1470744057": {
+      "label": "abinadwan/Foxi-pet",
+      "series": {
+        "clones": {
+          "2026-12-03": {
+            "observedAt": "2026-12-17T15:53:59.082Z",
+            "state": "available",
+            "value": {
+              "count": 0,
+              "uniques": 0
+            }
+          },
+          "2026-12-04": {
+            "observedAt": "2026-12-17T15:53:59.082Z",
+            "state": "available",
+            "value": {
+              "count": 7,
+              "uniques": 5
+            }
+          },
+          "2026-12-05": {
+            "observedAt": "2026-12-17T15:53:59.082Z",
+            "state": "available",
+            "value": {
+              "count": 2,
+              "uniques": 2
+            }
+          },
+          "2026-12-06": {
+            "observedAt": "2026-12-17T15:53:59.082Z",
+            "state": "available",
+            "value": {
+              "count": 4,
+              "uniques": 2
+            }
+          },
+          "2026-12-07": {
+            "observedAt": "2026-12-17T15:53:59.082Z",
+            "state": "available",
+            "value": {
+              "count": 2,
+              "uniques": 2
+            }
+          },
+          "2026-12-08": {
+            "observedAt": "2026-12-17T15:53:59.082Z",
+            "state": "available",
+            "value": {
+              "count": 4,
+              "uniques": 2
+            }
+          },
+          "2026-12-09": {
+            "observedAt": "2026-12-17T15:53:59.082Z",
+            "state": "available",
+            "value": {
+              "count": 5,
+              "uniques": 2
+            }
+          },
+          "2026-12-10": {
+            "observedAt": "2026-12-17T15:53:59.082Z",
+            "state": "available",
+            "value": {
+              "count": 7,
+              "uniques": 3
+            }
+          },
+          "2026-12-11": {
+            "observedAt": "2026-12-17T15:53:59.082Z",
+            "state": "available",
+            "value": {
+              "count": 3,
+              "uniques": 2
+            }
+          },
+          "2026-12-12": {
+            "observedAt": "2026-12-17T15:53:59.082Z",
+            "state": "available",
+            "value": {
+              "count": 3,
+              "uniques": 2
+            }
+          },
+          "2026-12-13": {
+            "observedAt": "2026-12-17T15:53:59.082Z",
+            "state": "available",
+            "value": {
+              "count": 3,
+              "uniques": 3
+            }
+          },
+          "2026-12-14": {
+            "observedAt": "2026-12-17T15:53:59.082Z",
+            "state": "available",
+            "value": {
+              "count": 1,
+              "uniques": 1
+            }
+          },
+          "2026-12-15": {
+            "observedAt": "2026-12-17T15:53:59.082Z",
+            "state": "available",
+            "value": {
+              "count": 0,
+              "uniques": 0
+            }
+          },
+          "2026-12-16": {
+            "observedAt": "2026-12-17T15:53:59.082Z",
+            "state": "available",
+            "value": {
+              "count": 0,
+              "uniques": 0
+            }
+          }
+        },
+        "views": {
+          "2026-12-03": {
+            "observedAt": "2026-12-17T15:53:58.594Z",
+            "state": "available",
+            "value": {
+              "count": 3,
+              "uniques": 1
+            }
+          },
+          "2026-12-04": {
+            "observedAt": "2026-12-17T15:53:58.594Z",
+            "state": "available",
+            "value": {
+              "count": 2,
+              "uniques": 1
+            }
+          },
+          "2026-12-05": {
+            "observedAt": "2026-12-17T15:53:58.594Z",
+            "state": "available",
+            "value": {
+              "count": 3,
+              "uniques": 2
+            }
+          },
+          "2026-12-06": {
+            "observedAt": "2026-12-17T15:53:58.594Z",
+            "state": "available",
+            "value": {
+              "count": 4,
+              "uniques": 1
+            }
+          },
+          "2026-12-07": {
+            "observedAt": "2026-12-17T15:53:58.594Z",
+            "state": "available",
+            "value": {
+              "count": 0,
+              "uniques": 0
+            }
+          },
+          "2026-12-08": {
+            "observedAt": "2026-12-17T15:53:58.594Z",
+            "state": "available",
+            "value": {
+              "count": 0,
+              "uniques": 0
+            }
+          },
+          "2026-12-09": {
+            "observedAt": "2026-12-17T15:53:58.594Z",
+            "state": "available",
+            "value": {
+              "count": 0,
+              "uniques": 0
+            }
+          },
+          "2026-12-10": {
+            "observedAt": "2026-12-17T15:53:58.594Z",
+            "state": "available",
+            "value": {
+              "count": 0,
+              "uniques": 0
+            }
+          },
+          "2026-12-11": {
+            "observedAt": "2026-12-17T15:53:58.594Z",
+            "state": "available",
+            "value": {
+              "count": 1,
+              "uniques": 1
+            }
+          },
+          "2026-12-12": {
+            "observedAt": "2026-12-17T15:53:58.594Z",
+            "state": "available",
+            "value": {
+              "count": 0,
+              "uniques": 0
+            }
+          },
+          "2026-12-13": {
+            "observedAt": "2026-12-17T15:53:58.594Z",
+            "state": "available",
+            "value": {
+              "count": 0,
+              "uniques": 0
+            }
+          },
+          "2026-12-14": {
+            "observedAt": "2026-12-17T15:53:58.594Z",
+            "state": "available",
+            "value": {
+              "count": 0,
+              "uniques": 0
+            }
+          },
+          "2026-12-15": {
+            "observedAt": "2026-12-17T15:53:58.594Z",
+            "state": "available",
+            "value": {
+              "count": 0,
+              "uniques": 0
+            }
+          },
+          "2026-12-16": {
+            "observedAt": "2026-12-17T15:53:58.594Z",
+            "state": "available",
+            "value": {
+              "count": 0,
+              "uniques": 0
+            }
+          }
+        }
+      }
+    },
+    "1481226388": {
+      "label": "abinadwan/DevOrch",
+      "series": {
+        "clones": {
+          "2026-12-03": {
+            "observedAt": "2026-12-17T15:54:00.460Z",
+            "state": "available",
+            "value": {
+              "count": 102,
+              "uniques": 36
+            }
+          },
+          "2026-12-04": {
+            "observedAt": "2026-12-17T15:54:00.460Z",
+            "state": "available",
+            "value": {
+              "count": 62,
+              "uniques": 23
+            }
+          },
+          "2026-12-05": {
+            "observedAt": "2026-12-17T15:54:00.460Z",
+            "state": "available",
+            "value": {
+              "count": 257,
+              "uniques": 81
+            }
+          },
+          "2026-12-06": {
+            "observedAt": "2026-12-17T15:54:00.460Z",
+            "state": "available",
+            "value": {
+              "count": 128,
+              "uniques": 62
+            }
+          },
+          "2026-12-07": {
+            "observedAt": "2026-12-17T15:54:00.460Z",
+            "state": "available",
+            "value": {
+              "count": 33,
+              "uniques": 17
+            }
+          },
+          "2026-12-08": {
+            "observedAt": "2026-12-17T15:54:00.460Z",
+            "state": "available",
+            "value": {
+              "count": 63,
+              "uniques": 27
+            }
+          },
+          "2026-12-09": {
+            "observedAt": "2026-12-17T15:54:00.460Z",
+            "state": "available",
+            "value": {
+              "count": 8,
+              "uniques": 4
+            }
+          },
+          "2026-12-10": {
+            "observedAt": "2026-12-17T15:54:00.460Z",
+            "state": "available",
+            "value": {
+              "count": 3,
+              "uniques": 2
+            }
+          },
+          "2026-12-11": {
+            "observedAt": "2026-12-17T15:54:00.460Z",
+            "state": "available",
+            "value": {
+              "count": 0,
+              "uniques": 0
+            }
+          },
+          "2026-12-12": {
+            "observedAt": "2026-12-17T15:54:00.460Z",
+            "state": "available",
+            "value": {
+              "count": 2,
+              "uniques": 2
+            }
+          },
+          "2026-12-13": {
+            "observedAt": "2026-12-17T15:54:00.460Z",
+            "state": "available",
+            "value": {
+              "count": 1,
+              "uniques": 1
+            }
+          },
+          "2026-12-14": {
+            "observedAt": "2026-12-17T15:54:00.460Z",
+            "state": "available",
+            "value": {
+              "count": 3,
+              "uniques": 1
+            }
+          },
+          "2026-12-15": {
+            "observedAt": "2026-12-17T15:54:00.460Z",
+            "state": "available",
+            "value": {
+              "count": 1,
+              "uniques": 1
+            }
+          },
+          "2026-12-16": {
+            "observedAt": "2026-12-17T15:54:00.460Z",
+            "state": "available",
+            "value": {
+              "count": 0,
+              "uniques": 0
+            }
+          }
+        },
+        "views": {
+          "2026-12-03": {
+            "observedAt": "2026-12-17T15:53:59.919Z",
+            "state": "available",
+            "value": {
+              "count": 66,
+              "uniques": 7
+            }
+          },
+          "2026-12-04": {
+            "observedAt": "2026-12-17T15:53:59.919Z",
+            "state": "available",
+            "value": {
+              "count": 8,
+              "uniques": 1
+            }
+          },
+          "2026-12-05": {
+            "observedAt": "2026-12-17T15:53:59.919Z",
+            "state": "available",
+            "value": {
+              "count": 93,
+              "uniques": 4
+            }
+          },
+          "2026-12-06": {
+            "observedAt": "2026-12-17T15:53:59.919Z",
+            "state": "available",
+            "value": {
+              "count": 91,
+              "uniques": 1
+            }
+          },
+          "2026-12-07": {
+            "observedAt": "2026-12-17T15:53:59.919Z",
+            "state": "available",
+            "value": {
+              "count": 43,
+              "uniques": 1
+            }
+          },
+          "2026-12-08": {
+            "observedAt": "2026-12-17T15:53:59.919Z",
+            "state": "available",
+            "value": {
+              "count": 14,
+              "uniques": 1
+            }
+          },
+          "2026-12-09": {
+            "observedAt": "2026-12-17T15:53:59.919Z",
+            "state": "available",
+            "value": {
+              "count": 2,
+              "uniques": 1
+            }
+          },
+          "2026-12-10": {
+            "observedAt": "2026-12-17T15:53:59.919Z",
+            "state": "available",
+            "value": {
+              "count": 3,
+              "uniques": 1
+            }
+          },
+          "2026-12-11": {
+            "observedAt": "2026-12-17T15:53:59.919Z",
+            "state": "available",
+            "value": {
+              "count": 8,
+              "uniques": 1
+            }
+          },
+          "2026-12-12": {
+            "observedAt": "2026-12-17T15:53:59.919Z",
+            "state": "available",
+            "value": {
+              "count": 3,
+              "uniques": 1
+            }
+          },
+          "2026-12-13": {
+            "observedAt": "2026-12-17T15:53:59.919Z",
+            "state": "available",
+            "value": {
+              "count": 5,
+              "uniques": 1
+            }
+          },
+          "2026-12-14": {
+            "observedAt": "2026-12-17T15:53:59.919Z",
+            "state": "available",
+            "value": {
+              "count": 3,
+              "uniques": 1
+            }
+          },
+          "2026-12-15": {
+            "observedAt": "2026-12-17T15:53:59.919Z",
+            "state": "available",
+            "value": {
+              "count": 1,
+              "uniques": 1
+            }
+          },
+          "2026-12-16": {
+            "observedAt": "2026-12-17T15:53:59.919Z",
+            "state": "available",
+            "value": {
+              "count": 0,
+              "uniques": 0
+            }
+          }
+        }
+      }
+    }
+  },
   "schemaVersion": 1
 }
