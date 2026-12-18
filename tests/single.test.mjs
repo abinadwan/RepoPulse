@@ -75,6 +75,109 @@ test('refuse monitoring the writable installation, and suppress release on super
   await assert.rejects(db.run('collect'),/superseded/);
 });
 
+test('own-target enrollment is explicit, exact, and reversible without erasing history', async () => {
+  const {run}=await import('../src/automation/run.mjs');
+  const db=fixture();
+  const installer={repository:'Example/App',repositoryId:'42'};
+  const own={...config,selfMonitoring:true};
+  await assert.rejects(run({mode:'initialize',config,store:db.store,token:'synthetic-read',...installer}));
+  for(const invalid of [false,null,'true',{},1]) {
+    await assert.rejects(run({mode:'initialize',config:{...config,selfMonitoring:invalid},store:db.store,token:'synthetic-read',...installer}));
+  }
+  for(const identity of [{repository:'Example/App',repositoryId:'43'}, {repository:'Example/Other',repositoryId:'42'},
+    {repository:'Example/App',repositoryId:undefined}]) {
+    await assert.rejects(run({mode:'initialize',config:own,store:db.store,token:'synthetic-read',...identity}));
+  }
+  await assert.rejects(run({mode:'initialize',config:{...config,selfMonitoring:true},store:db.store,
+    repository:'installer/site',repositoryId:'77',token:'synthetic-read'}));
+  assert.equal(db.saves,0);
+  await run({mode:'initialize',config:own,store:db.store,token:'synthetic-read',...installer});
+  const result=await run({mode:'collect',config:own,store:db.store,token:'synthetic-read',transport:db.transport,now,...installer});
+  assert.equal(JSON.parse(result.json).repositories[0].label,'Example/App');
+  assert.equal(db.record.history.repositories['42'].series.views['2026-01-02'].value.count,2);
+  const retained=structuredClone(db.record);
+  await assert.rejects(run({mode:'collect',config:{...config,selfMonitoring:false},store:db.store,token:'synthetic-read',...installer}));
+  assert.deepEqual(db.record,retained);
+  assert.deepEqual([...db.paths],['/repos/example/app','/repos/example/app/traffic/views','/repos/example/app/traffic/clones']);
+});
+
+test('own-target authorization rejects duplicates, private identity and cutoff violations',async()=>{
+  const {run}=await import('../src/automation/run.mjs');
+  const db=fixture();const installer={repository:'example/app',repositoryId:'42'};
+  const own={...config,selfMonitoring:true};
+  for(const extra of [target,{...target,owner:'Other'}, {...target,expectedId:'43'}]) {
+    await assert.rejects(run({mode:'initialize',config:{...own,repositories:[target,extra]},store:db.store,token:'synthetic-read',...installer}));
+  }
+  await run({mode:'initialize',config:own,store:db.store,token:'synthetic-read',...installer});
+  db.meta={...metadata,private:true,visibility:'private'};
+  const privateResult=await run({mode:'collect',config:own,store:db.store,token:'synthetic-read',transport:db.transport,now,...installer});
+  assert.deepEqual(JSON.parse(privateResult.json).repositories,[]);
+  assert.deepEqual(db.record.history.repositories,{});
+  db.meta={...metadata,id:43};
+  await assert.rejects(run({mode:'collect',config:own,store:db.store,token:'synthetic-read',transport:db.transport,now,...installer}));
+  db.meta={...metadata,full_name:'Example/Renamed'};
+  await assert.rejects(run({mode:'collect',config:own,store:db.store,token:'synthetic-read',transport:db.transport,now,...installer}));
+  db.meta=metadata;
+  const cutoff={...own,repositories:[{...target,publishFrom:'2026-01-03'}]};
+  const result=await run({mode:'collect',config:cutoff,store:db.store,token:'synthetic-read',transport:db.transport,now,...installer});
+  assert.deepEqual(JSON.parse(result.json).repositories[0].daily,[]);
+  assert.deepEqual(db.record.history.repositories['42'].series.views,{});
+});
+
+test('own-target collection keeps read credential and state writer on separate routes',async()=>{
+  const {run}=await import('../src/automation/run.mjs');
+  const {fixture:gitFixture}=await import('./helpers/git-fixture.mjs');
+  const db=fixture(), git=gitFixture();
+  const store=git.store();
+  const installer={repository:'example/dashboard',repositoryId:'345'};
+  const own={schemaVersion:1,selfMonitoring:true,repositories:[{
+    owner:'example',repo:'dashboard',expectedId:'345',enabled:true,publishFrom:'2026-01-02'}]};
+  const transport=async(url,options)=>{
+    assert.equal(options.method,'GET');
+    assert.equal(options.headers.Authorization,'Bearer synthetic-read');
+    assert.ok(url.pathname==='/repos/example/dashboard'||url.pathname.startsWith('/repos/example/dashboard/traffic/'));
+    return Response.json(url.pathname.endsWith('/views')?{count:2,uniques:1,views:[{timestamp:'2026-01-02T00:00:00Z',count:2,uniques:1}]}:
+      url.pathname.endsWith('/clones')?{count:0,uniques:0,clones:[{timestamp:'2026-01-02T00:00:00Z',count:0,uniques:0}]}:
+      {id:345,full_name:'example/dashboard',private:false,visibility:'public'});
+  };
+  await run({mode:'initialize',config:own,store,token:'synthetic-read',...installer});
+  const result=await run({mode:'collect',config:own,store,token:'synthetic-read',transport,now,...installer});
+  assert.equal(JSON.parse(result.json).repositories[0].daily[0].views,2);
+  assert.ok(git.calls.some(({route})=>route==='PATCH /git/refs/heads/repopulse-state'));
+  assert.ok(git.calls.every(({route})=>!route.includes('traffic/') && !route.includes('/git/ref/heads/main')));
+  assert.doesNotMatch(JSON.stringify(git.calls),/synthetic-read/);
+  assert.doesNotMatch(JSON.stringify(await store.load()),/synthetic-read|fixture.token/);
+});
+
+test('own-target deployment rechecks public identity and current state revision',async t=>{
+  const db=fixture();
+  const own={...config,selfMonitoring:true};
+  const installer={repository:'example/app',repositoryId:'42'};
+  const {run,recheck}=await import('../src/automation/run.mjs');
+  await run({mode:'initialize',config:own,store:db.store,token:'synthetic-read',...installer});
+  const result=await run({mode:'collect',config:own,store:db.store,token:'synthetic-read',transport:db.transport,now,...installer});
+  const {mkdtemp,writeFile,rm,mkdir}=await import('node:fs/promises');
+  const {tmpdir}=await import('node:os');const {join}=await import('node:path');
+  const dir=await mkdtemp(join(tmpdir(),'self-deploy-'));t.after(()=>rm(dir,{recursive:true,force:true}));
+  const input=join(dir,'input');await mkdir(input);await writeFile(join(input,'feed.json'),result.json);
+  const refs={main:head,'repopulse-state':result.revision};
+  const request={...result,input,repository:installer.repository,head,token:'native.token',now,
+    transport:async(url,options)=>{
+      assert.equal(options.headers.Authorization,'Bearer native.token');
+      if(url.pathname==='/repos/example/app')return Response.json(db.meta);
+      const ref=url.pathname.split('/').at(-1);
+      assert.equal(url.pathname,'/repos/example/app/git/ref/heads/'+ref);
+      return Response.json({ref:'refs/heads/'+ref,object:{type:'commit',sha:refs[ref]}});
+    }};
+  refs['repopulse-state']='d'.repeat(40);
+  await assert.rejects(recheck({...request,output:join(dir,'stale')}));
+  refs['repopulse-state']=result.revision;
+  db.meta={...metadata,visibility:'private',private:true};
+  await assert.rejects(recheck({...request,output:join(dir,'private')}));
+  db.meta=metadata;
+  await recheck({...request,output:join(dir,'verified')});
+});
+
 test('fresh installation, approved dates, zero and repeat collection; initialize cannot reset', async () => {
   const db=fixture();
   await assert.rejects(db.run('collect'),/missing/);

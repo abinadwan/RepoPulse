@@ -46,8 +46,8 @@ async function sample(targets, client, now) {
 export async function run({ mode, config, token, store, repository, repositoryId, transport = fetch, now = Date.now }) {
   const targets = parseTargets(config).filter(target => target.enabled);
   requireValid(targets.length && validToken(token));
-  checkDestination(targets, repository, repositoryId);
   await store.checkMain();
+  checkDestination(targets, repository, repositoryId, config.selfMonitoring === true);
   if (mode === 'initialize') {
     requireValid(await store.load({ allowMissing: true }) === null);
     const revision = await store.save(emptyPublic(), null);
