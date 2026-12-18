@@ -12,6 +12,12 @@ One GitHub.com repository holds the reviewed source, public traffic history and 
 4. Under **Settings → Pages → Build and deployment**, select **GitHub Actions**. Under **Settings → Environments**, restrict both `repopulse` and `github-pages` to the `main` branch only, not tags. Required reviewers also gate scheduled jobs.
 5. Leave `REPOPULSE_ENABLED` unset or `false`. Follow [Configuration](CONFIGURATION.md) to set the two `repopulse` secrets: `REPOPULSE_GITHUB_TOKEN` and `REPOPULSE_TARGETS_JSON`. Verify each public target, ID and inclusive approval date. Do not add live secrets to CI or `github-pages`.
 
+### Optional installation-repository traffic
+
+Self-monitoring is disabled by default. Before approving the [explicit configuration](CONFIGURATION.md#target-approval), independently verify the installation's current public identity and numeric ID, its disclosure cutoff, the read-only collector PAT's Metadata/Administration reads without Contents access, and effective branch/ruleset protections. Protect `main` from unreviewed workflow changes; restrict the `repopulse` and `github-pages` environments to `main`, and restrict writers, force pushes and deletion for `repopulse-state`. The native `contents: write` token cannot be limited to one branch by its grant: source-level destination checks and reviewed rules are complementary, not proof against a compromised workflow. Do not activate with missing identity, authorization or protection evidence.
+
+An Actions checkout and other automated Git fetches might contribute to GitHub's clone counters; the effect is unverified. Pages visits are not necessarily repository visits, while repository links might influence views. Treat reported counts and daily uniques as observed GitHub traffic, without estimating or subtracting automation.
+
 ## Operate opt-in live Pages
 
 1. With owner approval, set the repository variable `REPOPULSE_ENABLED=true`. This enables both manual runs and the daily **02:23 UTC** schedule (`23 2 * * *`) in **RepoPulse**. Runs may start late. The separate **CI —** workflows are not live publishers.
@@ -54,3 +60,4 @@ Pause runs, wait for writers to stop and verify backups. Review the [changelog](
 - **Preserve evidence.** Check whether state advanced even on failure. Back up the latest state branch and ancestry with the repository ID and verified revision. Never clear, force-overwrite or initialize missing or corrupt history.
 - **Diagnose before retrying.** Check environment rules, token expiry, IDs, public visibility, date approvals, API limits and storage capacity. Resolve the cause, then start a fresh authorized collection rather than retrying an old deployment.
 - **Roll back code, not observations.** Restore reviewed code only if compatible with the current state. Otherwise pause all writers, validate backups offline and reconcile any newer observations before an explicitly approved restore with a single compatible writer. Do not restart the legacy writer against an outdated snapshot.
+- **Withdraw self-monitoring without resetting history.** Pause runs and wait for active writers before setting `selfMonitoring` to `false` or removing it and disabling the own target in the private approval configuration. Review any other enabled targets before resuming; if none remain, keep runs disabled. Existing own-target state, Git revisions, artifacts, exports and cached Pages output may persist. Changing the cutoff or reverting code cannot recall public disclosure; take Pages offline separately if required.
