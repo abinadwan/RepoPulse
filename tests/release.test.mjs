@@ -6,14 +6,14 @@ const read = path => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 
 test('package, Unreleased entry and draft agree on the planned stable tag', async () => {
   const { version } = JSON.parse(await read('package.json'));
-  assert.equal(version, '0.1.1');
+  assert.equal(version, '0.1.2');
   const tag = `v${version}`;
   const path = `docs/RELEASE-${tag}.md`;
   const changelog = await read('CHANGELOG.md');
   assert.equal(changelog.match(/^## (.+)$/m)?.[1], `Unreleased — ${tag}`);
   assert.ok(changelog.includes(`](${path})`));
   const notes = await read(path);
-  assert.equal(notes.split(/\r?\n/, 1)[0], `# RepoPulse ${tag} — Single Repository Architecture`);
+  assert.equal(notes.split(/\r?\n/, 1)[0], `# RepoPulse ${tag} — Self-Monitoring & Collection Reliability`);
   assert.ok(notes.includes('Status: **Unreleased**'));
   assert.ok(notes.includes(`Planned Git tag: \`${tag}\``));
   assert.ok(notes.includes(`Package version: \`${version}\``));
@@ -48,11 +48,11 @@ test('the first README badge links to the latest official stable release, not a 
   const live = `https://${owner}.github.io/${repo}/`;
   assert.ok(readme.includes(`[Live Dashboard](${live})`));
   assert.ok(readme.includes(`<a href="${live}">`));
-  assert.match(readme, /current production deployment, not the unreleased v0\.1\.1/);
+  assert.match(readme, /current production deployment; the v0\.1\.2 self-monitoring\/reliability candidate is not yet published or activated/);
 });
 
 test('installation and release guidance disclose public Git history and the two-secret setup', async () => {
-  for (const file of ['README.md', 'docs/RELEASE-v0.1.1.md']) {
+  for (const file of ['README.md', 'docs/RELEASE-v0.1.2.md']) {
     const text = await read(file);
     assert.deepEqual([...new Set(text.match(/REPOPULSE_[A-Z_]+/g))].sort(),
       ['REPOPULSE_ENABLED', 'REPOPULSE_GITHUB_TOKEN', 'REPOPULSE_TARGETS_JSON']);
