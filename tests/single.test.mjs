@@ -214,6 +214,70 @@ test('failed reads preserve last good traffic, incomplete run never publishes; r
   assert.deepEqual([...db.paths],['/repos/example/app']);
 });
 
+test('UTC rollover during a slow traffic read keeps the new-day observation', async () => {
+  const db=fixture(); await db.run('initialize');
+  const before=Date.parse('2026-01-03T23:59:59Z');
+  let clock=before;
+  const transport=db.transport;
+  db.transport=async (url,options)=>{
+    if(url.pathname.endsWith('/views')) {
+      clock=Date.parse('2026-01-04T00:00:01Z');
+      return Response.json({count:3,uniques:1,views:[{timestamp:'2026-01-04T00:00:00Z',count:3,uniques:1}]});
+    }
+    if(url.pathname.endsWith('/clones')) return Response.json({count:0,uniques:0,clones:[]});
+    return transport(url,options);
+  };
+  await db.run('collect',()=>clock);
+  assert.deepEqual(db.record.history.repositories['42'].series.views['2026-01-04'].value,{count:3,uniques:1});
+});
+
+test('a later target metadata outage retains earlier valid observations but withholds publication', async () => {
+  const db=fixture(); await db.run('initialize'); await db.run('collect');
+  const old=structuredClone(db.record.history.repositories['42'].series.views);
+  const multiple={schemaVersion:1,repositories:[target,{owner:'Example',repo:'Other',expectedId:'43',enabled:true,publishFrom:'2026-01-02'}]};
+  const expectedOther={label:'Example/Other',series:{views:{'2026-01-02':old['2026-01-02']},clones:{}}};
+  db.record.history.repositories['43']=expectedOther;
+  const transport=async (url,options)=>{
+    if(url.pathname==='/repos/example/other') return new Response(null,{status:404});
+    return db.transport(url,options);
+  };
+  const {run}=await import('../src/automation/run.mjs');
+  const partial=()=>run({mode:'collect',config:multiple,store:db.store,repository:'installer/site',repositoryId:'77',
+    token:'synthetic-read',transport,now:()=>now()+3600000});
+  await assert.rejects(partial(),/incomplete; state saved; publication withheld/);
+  assert.equal(db.saves,3);
+  assert.equal(db.record.history.repositories['42'].series.views['2026-01-02'].value.count,2);
+  assert.deepEqual(db.record.history.repositories['43'],expectedOther);
+  const snapshot=structuredClone(db.record.history);
+  await assert.rejects(partial(),/incomplete; state saved; publication withheld/);
+  assert.deepEqual(db.record.history,snapshot);
+});
+
+test('bounded metadata throttle preserves state and rejects ambiguous identity',async()=>{
+  const db=fixture(); await db.run('initialize'); await db.run('collect');
+  const snapshot=structuredClone(db.record.history);
+  const multiple={schemaVersion:1,repositories:[target,{owner:'Example',repo:'Other',expectedId:'43',enabled:true,publishFrom:'2026-01-02'}]};
+  const {run}=await import('../src/automation/run.mjs');
+  const collect=transport=>run({mode:'collect',config:multiple,store:db.store,repository:'installer/site',repositoryId:'77',
+    token:'synthetic-read',transport,now});
+  let attempts=0;
+  const saved=db.saves;
+  await assert.rejects(collect(async(url,options)=>{
+    if(url.pathname==='/repos/example/other'){
+      attempts++;
+      return new Response(null,{status:429,headers:{'retry-after':'120'}});
+    }
+    return db.transport(url,options);
+  }),/throttled/);
+  assert.equal(attempts,1);
+  assert.deepEqual(db.record.history,snapshot);
+  assert.equal(db.saves,saved);
+  await assert.rejects(collect(async(url,options)=>url.pathname==='/repos/example/other'
+    ? Response.json({id:44,full_name:'Example/Other',private:false,visibility:'public'})
+    : db.transport(url,options)),/identity could not be verified/);
+  assert.equal(db.saves,saved);
+});
+
 test('deployment rejects stale code, later state, private or replaced identities and corrupt feed; retry is read only',async t=>{
   const db=fixture(); await db.run('initialize');
   const result=await db.run('collect');
