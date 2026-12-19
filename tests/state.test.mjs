@@ -209,3 +209,92 @@ test('storage bounds reads, verifies identity and refuses redirects, error bodie
   }
   assert.ok(db.calls.every(({ route }) => route === 'GET '));
 });
+
+test('invalid outbound state is rejected before any public Git request',async()=>{
+  const db=fixture();
+  const history=sample();
+  history.repositories[42].series.views['2026-01-02'].value.count=Number.MAX_SAFE_INTEGER+1;
+  await assert.rejects(db.store().save(history,null));
+  assert.deepEqual(db.calls,[]);
+});
+
+test('oversized but valid public history is rejected before any Git object is created',async()=>{
+  const db=fixture(), history={...blank,repositories:{}};
+  const value={count:1,uniques:1};
+  const start=Date.parse('2020-01-01T00:00:00.000Z');
+  const days=Array.from({length:3600},(_,i)=>new Date(start+i*86400000).toISOString().slice(0,10));
+  const rows=Object.fromEntries(days.map(date=>[date,{observedAt:'2030-01-01T00:00:00.000Z',state:'available',value}]));
+  for(let i=1;i<=160;i++)history.repositories[String(i)]={label:`example/repo-${i}`,series:{views:rows,clones:rows}};
+  await assert.rejects(db.store().save(history,null),/Invalid or changed RepoPulse state/);
+  assert.deepEqual(db.calls,[]);
+});
+
+test('simultaneous state writers cannot silently replace the winner',async()=>{
+  const db=fixture();
+  const initial=await db.store().save(blank,null);
+  const left=db.store(), right=db.store();
+  let arrived=0, release;
+  const gate=new Promise(resolve=>{release=resolve;});
+  db.override=async(route)=>{
+    if(route!=='GET /git/ref/heads/repopulse-state')return null;
+    if(++arrived===2)release();
+    if(arrived<=2)await gate;
+    return null;
+  };
+  const outcomes=await Promise.allSettled([left.save(sample('10',2),initial),right.save(sample('11',3),initial)]);
+  assert.equal(outcomes.filter(x=>x.status==='fulfilled').length,1);
+  assert.equal(outcomes.filter(x=>x.status==='rejected').length,1);
+  const winner=outcomes.find(x=>x.status==='fulfilled').value;
+  assert.equal(db.head,winner);
+  const current=await db.store().load();
+  assert.equal(current.revision,winner);
+  assert.ok([2,3].includes(current.history.repositories['42'].series.views['2026-01-02'].value.count));
+});
+
+test('lost update response is reconciled only against the exact verified committed state',async()=>{
+  const db=fixture(), store=db.store();
+  const first=await store.save(sample('10',2),null);
+  const next=sample('11',3);
+  let interrupted=false;
+  db.override=(route,data)=>{
+    if(route==='PATCH /git/refs/heads/repopulse-state'&&!interrupted){
+      interrupted=true;
+      const commit=db.commits.get(data.sha);
+      assert.deepEqual(commit.parents,[{sha:db.head}]);
+      db.head=data.sha;
+      throw new Error('synthetic lost response');
+    }
+  };
+  await assert.rejects(store.save(next,first));
+  const recovered=await db.store().load();
+  assert.deepEqual(recovered.history,next);
+  assert.notEqual(recovered.revision,first);
+  assert.equal(await db.store().save(next,recovered.revision),recovered.revision);
+  assert.equal(db.calls.filter(c=>c.route.startsWith('PATCH ')).length,1);
+  await assert.rejects(db.store().save(sample('10',2),first));
+  assert.equal(db.head,recovered.revision);
+});
+
+test('recovery refuses a backup that would discard newer observations',async()=>{
+  const db=fixture(), store=db.store();
+  const backup=sample('10',2);
+  const first=await store.save(backup,null);
+  const newer=sample('11',3);
+  const latest=await store.save(newer,first);
+  await assert.rejects(store.save(backup,latest));
+  assert.deepEqual(await store.load(),{history:newer,revision:latest});
+  assert.equal(db.calls.filter(c=>c.route.startsWith('PATCH ')).length,1);
+});
+
+test('orphan Git objects from an interrupted update never reinitialize or reset the live ref',async()=>{
+  const db=fixture(), store=db.store();
+  const first=await store.save(sample('10',2),null);
+  db.override=route=>route==='POST /git/commits'&&new Response(null,{status:503});
+  await assert.rejects(store.save(sample('11',3),first));
+  assert.equal(db.head,first);
+  assert.equal(db.calls.filter(c=>c.route.startsWith('PATCH ')).length,0);
+  await assert.rejects(db.store().save(blank,null));
+  assert.equal(db.head,first);
+  db.override=undefined;
+  assert.equal((await db.store().load()).revision,first);
+});

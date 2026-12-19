@@ -28,19 +28,26 @@ export function parseJson(text) {
 }
 
 export function collectorConfig(config) {
-  return { ...config, repositories: config.repositories.map(({publishFrom, ...target}) => target) };
+  const { selfMonitoring, ...collector } = config;
+  return { ...collector, repositories: config.repositories.map(({publishFrom, ...target}) => target) };
 }
 
 export function parseTargets(config) {
+  if (Object.hasOwn(config, 'selfMonitoring') && typeof config.selfMonitoring !== 'boolean') {
+    throw new Error('Invalid self-monitoring approval');
+  }
   return validateConfiguration(collectorConfig(config)).map((target, i) => ({
     ...target, publishFrom: day(config.repositories[i].publishFrom)
   }));
 }
 
-export function checkDestination(targets, repository, repositoryId) {
+export function checkDestination(targets, repository, repositoryId, selfMonitoring = false) {
   const slug = repositorySlug(repository);
+  const own = targets.filter(t => t.enabled && t.pin === repositoryId && t.slug === slug);
   if (typeof repositoryId !== 'string' || !/^[1-9]\d*$/.test(repositoryId) ||
-      targets.some(t => t.enabled && (t.pin === repositoryId || t.slug === slug))) {
+      (selfMonitoring === true && own.length !== 1) ||
+      targets.some(t => t.enabled && (t.pin === repositoryId || t.slug === slug) &&
+        !(selfMonitoring === true && t.pin === repositoryId && t.slug === slug))) {
     throw new Error('Invalid storage destination');
   }
 }

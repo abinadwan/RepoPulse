@@ -1,0 +1,26 @@
+# RepoPulse v0.1.2 — Self-Monitoring & Collection Reliability
+
+Planned Git tag: `v0.1.2` · Package version: `0.1.2` · Status: **Unreleased**
+
+Draft GitHub Release notes. The latest published release is v0.1.1; the README badge continues to point at the latest stable release. These notes do not approve production integration, live self-monitoring, tagging or asset publication.
+
+## Changes since v0.1.1
+
+- **Secure opt-in self-monitoring:** optionally collect the installation repository's own views, unique visitors, clones and unique cloners after independently confirming public visibility, its pinned numeric identity and approved `publishFrom` date. Omission or false retains the original own-target exclusion. The collector PAT must be effectively read-only and separate from native state-writing authority. Automated dashboard/check traffic may affect measured counts.
+- **Reliable collection:** preserve prior observations when an individual target fails; distinguish partial collection from complete success. Handle UTC day boundaries, repeated runs and idempotent replay without duplicating or silently discarding history. Recheck repository identity and public visibility before persistence and deployment.
+- **State protection and recovery:** retain strict canonical public history schema v1, 48 MiB prewrite bound, non-force compare-and-swap revision updates and verified readback. New synthetic cases exercise simultaneous writers, invalid/oversized state, interrupted object creation, lost ref-update responses and stale backup refusal. The recovery runbook calls for paused writers, a verified branch/ancestry backup and reconciliation of newer observations; never reset or force-push state.
+- **Verification:** expanded synthetic regression coverage and development-branch CI triggers; the scheduled/manual live workflow was not changed for this candidate.
+
+## Compatibility, upgrade and rollback
+
+The public `history.json` format remains `schemaVersion: 1`, `datasetKind: public-traffic` and the same numerical repository identity contract. The separate approved public feed remains bounded at 16 MiB; a dashboard filter does not remove permanent disclosure from Git history or published copies. No state migration or automatic reinitialization is part of this release. Existing installations without `selfMonitoring` retain their own-target exclusion and existing target setup; a configuration with `selfMonitoring: false` behaves likewise. The existing `REPOPULSE_GITHUB_TOKEN` and `REPOPULSE_TARGETS_JSON` secrets and `REPOPULSE_ENABLED` variable remain the setup. New self-monitoring requires additional owner-approved effective PAT grants, exact installation identity and disclosure dates; do not change production configuration as part of distribution. The standalone browser-test package version is not the product version.
+
+At an authorized upgrade, pause collection/deployment writers, preserve the exact current `repopulse-state` commit and validated public `history.json` with ancestry under controlled custody, then review the [installation and recovery guide](INSTALLATION.md#recovery-and-rollback). If the candidate fails, pause runs, revert compatible code only and verify the live state; never replay an old deployment or restore an outdated snapshot over newer observations. An explicitly approved single writer must reconcile and verify any restoration. Removing the self-monitoring opt-in stops new own-target collection but cannot retract prior public Git history, artifacts or Pages copies. Follow separate Pages withdrawal if necessary.
+
+## Release-readiness and authorization
+
+Development P01/P02 work is integrated; full candidate tests, Node 24/26 on Windows/Linux, Chromium/Firefox/WebKit smoke tests, synthetic Pages build, security audit and independent code/security review must pass for the **exact release PR head**. Synthetic checks do not prove live PAT grants, native writer branch confinement, environment restrictions, backup custody or a real migration. Verify those operational controls and exact public disclosure approval before any live activation. The PR targets `main` but must remain a draft until separately approved; main integration, post-merge checks, tag/release publication and self-monitoring activation are distinct gates. The existing `RepoPulse` workflow on `main` runs scheduled at 02:23 UTC (`23 2 * * *`) or manually only when `REPOPULSE_ENABLED` is `true`; assess pre-existing enablement before merging. The **CI —** workflows do not publish live traffic.
+
+## Distribution assets (not created in this preparation PR)
+
+After separate authorization and verification of the exact approved production commit, create tag `v0.1.2`, generate `RepoPulse-v0.1.2.zip` **from that tagged Git tree** (not an unverified working directory), and generate `SHA256SUMS.txt` with its SHA-256. Inventory the archive for reusable source, documentation and the preserved synthetic demonstration dataset; exclude credentials, real metrics, private approval configuration, logs and temporary files. Verify extraction, checksum and uploaded/downloaded asset digests against the approved tag. A synthetic Pages CI artifact and a GitHub-generated source archive do not substitute for these two verified release assets. Record publication evidence as required by [RELEASE_PROCESS.md](RELEASE_PROCESS.md).

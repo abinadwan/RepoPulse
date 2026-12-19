@@ -2,7 +2,7 @@
 
 ## Configuration and history
 
-The private [configuration](CONFIGURATION.md) is `{schemaVersion:1,repositories:[{owner,repo,expectedId,enabled,publishFrom}]}`. Pin each repository by its positive safe integer REST ID, supplied as a decimal string without leading zeros. IDs and case-insensitive names must be distinct across at most 100 entries. Enable at least one public target. Every target needs an inclusive UTC `publishFrom` date. The installation cannot monitor itself.
+The private [configuration](CONFIGURATION.md) is `{schemaVersion:1,repositories:[{owner,repo,expectedId,enabled,publishFrom}],selfMonitoring?:boolean}`. Pin each repository by its positive safe integer REST ID, supplied as a decimal string without leading zeros. IDs and case-insensitive names must be distinct across at most 100 entries. Enable at least one public target. Every target needs an inclusive UTC `publishFrom` date. The installation cannot monitor itself by default; `selfMonitoring: true` requires a separately approved exact installation slug and numeric ID, effective read-only target credential, visibility and disclosure cutoff. This optional private configuration field is not part of public history schema v1 and publishing support does not authorize activation.
 
 ## Public traffic history
 
@@ -54,3 +54,7 @@ Rows contain `date`, `views`, `uniqueViews`, `viewsState`, `clones`, `uniqueClon
 ### Synthetic demo and manual v1 projection
 
 The separate v1 feed is `{schemaVersion:1,datasetKind,repositories:[{label,daily:[{date,views,clones}]}]}`. Its kind is `synthetic` or `approved-public`. The [projection](../src/history/public-feed.mjs) selects UTC dates in `[start,end)` and includes only available counts. A missing, partial or unavailable metric is `null`; a date with neither count available is omitted. An explicit zero stays zero. This feed is not a backup of workflow state.
+
+## vNext evolution proposal (not implemented)
+
+P01 should extend enrollment to the installation repository only after reviewing destination exclusion and write authority; existing v1 IDs, dates, approval cutoffs and records must survive unchanged. No destructive initialization or automatic migration. Keep a validated prior copy and test old histories and feeds before any schema change. Version subsequent schemas explicitly; reject unknown future versions safely. Additional metric snapshots need source and observation timestamp, metric-specific coverage and permission state, with missing distinct from observed zero. Daily traffic rows are per UTC day; referrers and popular paths are *rolling-window aggregates* and must never be stored or summed as independent daily traffic. Cumulative asset downloads need stable asset IDs, reset/discontinuity evidence and interval coverage; a difference between observations is not a guaranteed daily total. Define storage limits, non-destructive migration and rollback against synthetic history before enabling new public fields. Every proposed public field requires separate disclosure approval because state Git history and artifacts cannot be recalled.

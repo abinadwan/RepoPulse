@@ -24,14 +24,20 @@ async function sample(targets, client, now) {
     const { slug, pin, publishFrom } = target;
     if (publishFrom > new Date(now()).toISOString().slice(0, 10)) continue;
     const verify = async () => matchRepository(target, await client.get(slug, 'metadata'));
-    const label = await verify();
+    let label;
+    try { label = await verify(); }
+    catch (error) {
+      if (!(error instanceof ApiError) || ['identity_mismatch', 'invalid_response'].includes(error.kind)) throw error;
+      incomplete = true;
+      continue;
+    }
     if (!label) continue;
     const series = { views: {}, clones: {} };
     for (const metric of Object.keys(series)) {
-      const today = new Date(now()).toISOString().slice(0, 10);
       try {
-        const rows = traffic(metric, await client.get(slug, metric), today);
+        const response = await client.get(slug, metric);
         const observedAt = new Date(now()).toISOString();
+        const rows = traffic(metric, response, observedAt.slice(0, 10));
         for (const { date, state, value } of rows) {
           if (date >= publishFrom) series[metric][date] = { state, value, observedAt };
         }
@@ -46,8 +52,8 @@ async function sample(targets, client, now) {
 export async function run({ mode, config, token, store, repository, repositoryId, transport = fetch, now = Date.now }) {
   const targets = parseTargets(config).filter(target => target.enabled);
   requireValid(targets.length && validToken(token));
-  checkDestination(targets, repository, repositoryId);
   await store.checkMain();
+  checkDestination(targets, repository, repositoryId, config.selfMonitoring === true);
   if (mode === 'initialize') {
     requireValid(await store.load({ allowMissing: true }) === null);
     const revision = await store.save(emptyPublic(), null);
