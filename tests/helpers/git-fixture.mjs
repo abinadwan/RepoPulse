@@ -39,7 +39,7 @@ export function fixture() {
     const route = `${method} ${url.slice(base.length)}`;
     const data = body && JSON.parse(body);
     calls.push({ route, data });
-    const response = db.override?.(route, data);
+    const response = await db.override?.(route, data);
     if (response) return response;
     const created = value => Response.json(value, { status: 201 });
     if (route === 'GET ') return Response.json(db.metadata);
