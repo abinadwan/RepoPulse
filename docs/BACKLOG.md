@@ -70,34 +70,50 @@ Every task has **Task ID**, **Priority**, **Target version**, **Scope**, **Depen
 
 ## P03 — system health
 
-### Batch P03-A (2 tasks)
+### Batch P03-A (1 task; contract review gate)
 
-**P03-01 — Define health signals**
-- **Task ID:** P03-01; **Priority:** P1; **Target version:** v0.1.2; **Completion status:** TODO.
-- **Scope:** Specify collection/deployment success rates, last successful runs, delay, freshness, coverage, completeness, partial failures and failure diagnostics without conflating workflow success with data completeness.
+**P03-01 — Define health and coverage contracts**
+- **Task ID:** P03-01; **Priority:** P1; **Target version:** v0.1.3; **Completion status:** TODO.
+- **Scope:** Specify collection/deployment success rates, last successful runs, delay, freshness, coverage, completeness, partial failures and failure diagnostics without conflating workflow success with data completeness. Reconcile selected UTC date-window denominators, per-metric observed-day counts, partial observations and measured zeros with [analytics rules](ANALYTICS_RULES.md) and the existing data contract before selecting a formula. Identify trustworthy signal provenance and publication boundaries.
 - **Dependencies:** P02-02.
-- **Expected deliverables:** Health semantics and privacy-safe diagnostic schema.
+- **Expected deliverables:** Health and per-metric coverage semantics, provenance and privacy-safe diagnostic schema; deterministic synthetic cases and any unresolved owner decisions.
 - **Acceptance criteria:** Each signal has source, timestamp, stale/unknown behavior and operator action; no arbitrary uptime or freshness threshold is presented as a fact without owner decision.
-- **Testing requirements:** Synthetic state matrix for stale, absent, partial and healthy cases.
+- **Testing requirements:** Synthetic state matrix for available, missing, partial, measured zero, stale, absent, failed and unknown signals, including collection success followed by deployment failure; single/multi-day ranges, repository/date filters and empty data.
 - **Security considerations:** Health output excludes credentials and private repository details.
 - **Rollback considerations:** Disable health presentation without changing collection/history.
 
+### Batch P03-B (1 task; after P03-01 contract review)
+
+**P03-03 — Correct chart coverage accuracy**
+- **Task ID:** P03-03; **Priority:** P1; **Target version:** v0.1.3; **Completion status:** TODO.
+- **Scope:** Reproduce the chart note's dated-row count defect, add failing tests, then align chart coverage with the approved per-metric date-window semantics and KPI indicators. Preserve genuine zero, distinguish both-null and partial rows, and use accurate English/Arabic wording without changing exports or historical state.
+- **Dependencies:** P03-01 approved semantics; P02-02 and the scheduled production acceptance gate (or explicit owner exception).
+- **Expected deliverables:** Focused coverage regression, minimal dashboard correction, bilingual labels and documented chart/KPI/export consistency.
+- **Acceptance criteria:** Both-null rows never claim a measured day; zero counts as measured; missing metrics stay missing; partial rows report only measured metrics; denominators follow approved UTC window rules. No contradictory chart/KPI claims, state edits or CSV/JSON contract changes.
+- **Testing requirements:** Demonstrate the regression failing before the correction and passing afterward; synthetic complete/missing/zero/partial/empty/single- and multi-day data, repository/date filters, EN/AR, desktop/mobile and CSV/JSON compatibility; run applicable full CI checks and independent review.
+- **Security considerations:** No new public metadata or unapproved fields; synthetic fixtures only.
+- **Rollback considerations:** Revert presentation independently; never rewrite retained observations.
+
+### Batch P03-C (1 task; after P03-03 review)
+
 **P03-02 — Surface operational health**
-- **Task ID:** P03-02; **Priority:** P1; **Target version:** v0.1.2; **Completion status:** TODO.
-- **Scope:** Add privacy-safe operator and dashboard health indicators where approved.
-- **Dependencies:** P03-01.
+- **Task ID:** P03-02; **Priority:** P1; **Target version:** v0.1.3; **Completion status:** TODO.
+- **Scope:** Add privacy-safe operator and dashboard collection/deployment/pipeline health indicators where approved; surface freshness, coverage, failed and unknown states without implying that workflow success proves data completeness.
+- **Dependencies:** P03-01 and P03-03 coverage correction; approved public-health disclosure decision before exposing additional metadata.
 - **Expected deliverables:** Indicators, troubleshooting links and automated state tests.
 - **Acceptance criteria:** Failed or stale runs are visible; gaps are not reported as measured zero; public UI reveals only approved metadata.
-- **Testing requirements:** Synthetic browser and workflow-output checks, accessible status announcements.
+- **Testing requirements:** Synthetic browser and workflow-output checks, accessible status announcements, EN/AR rendering, desktop/mobile layouts, stale and unknown signals and separate collection/deployment failures.
 - **Security considerations:** Explicit review before exposing operational metadata through Pages.
 - **Rollback considerations:** Revert UI/diagnostics independently of saved traffic.
+
+P03-02 remains the existing health presentation task. Sequence P03-01 contract review, P03-03 correction, then P03-02 health implementation; finish with a separate quality/release-readiness review checkpoint. The scheduled production acceptance gate precedes *all* P03 feature implementation; planning does not satisfy it.
 
 ## P04 — installation
 
 ### Batch P04-A (2 tasks)
 
 **P04-01 — Fresh install rehearsal**
-- **Task ID:** P04-01; **Priority:** P1; **Target version:** v0.1.2; **Completion status:** TODO.
+- **Task ID:** P04-01; **Priority:** P1; **Target version:** v0.1.4; **Completion status:** TODO.
 - **Scope:** Produce full English and Arabic guides for GitHub Pages/Actions, fine-grained PAT permissions, secrets, variables, environments, REPOPULSE_TARGETS_JSON numeric expectedId, safe examples, initialization, collection, recovery and troubleshooting.
 - **Dependencies:** P03-02.
 - **Expected deliverables:** Complete bilingual installation guides, verified screenshots and synthetic rehearsal evidence.
@@ -107,7 +123,7 @@ Every task has **Task ID**, **Priority**, **Target version**, **Scope**, **Depen
 - **Rollback considerations:** Disable workflow safely without deleting state.
 
 **P04-02 — Migration and upgrade rehearsal**
-- **Task ID:** P04-02; **Priority:** P1; **Target version:** v0.1.2; **Completion status:** TODO.
+- **Task ID:** P04-02; **Priority:** P1; **Target version:** v0.1.4; **Completion status:** TODO.
 - **Scope:** Document bilingual migration/upgrade, backups, eligible subset import, compatibility, exact replay, recovery and troubleshooting; verify screenshots against the actual interface.
 - **Dependencies:** P04-01.
 - **Expected deliverables:** Migration/upgrade guide and synthetic evidence.
@@ -121,7 +137,7 @@ Every task has **Task ID**, **Priority**, **Target version**, **Scope**, **Depen
 ### Batch P05-A (2 tasks)
 
 **P05-01 — Audit expanded trust boundary**
-- **Task ID:** P05-01; **Priority:** P0; **Target version:** v0.1.2; **Completion status:** TODO.
+- **Task ID:** P05-01; **Priority:** P0; **Target version:** v0.1.5; **Completion status:** TODO.
 - **Scope:** Review security, regression, backward compatibility, migration rollback, self-monitoring, state publication, token paths, identity/visibility, XSS, CSV formulas, path safety and action provenance.
 - **Dependencies:** P01-02, P02-02, P04-02.
 - **Expected deliverables:** Threat model, findings and mitigations.
@@ -131,7 +147,7 @@ Every task has **Task ID**, **Priority**, **Target version**, **Scope**, **Depen
 - **Rollback considerations:** Disable affected collection or publication before repair; published Git history cannot be recalled.
 
 **P05-02 — Verify security gates**
-- **Task ID:** P05-02; **Priority:** P0; **Target version:** v0.1.2; **Completion status:** TODO.
+- **Task ID:** P05-02; **Priority:** P0; **Target version:** v0.1.5; **Completion status:** TODO.
 - **Scope:** Recheck security fixes, regression, backward compatibility, migration rollback, distribution inventory and release readiness without authorizing a release.
 - **Dependencies:** P05-01.
 - **Expected deliverables:** Evidence-linked security sign-off or explicit blockers.
