@@ -286,7 +286,12 @@ test(engine + ': live Pages uses verified links, daily uniques, UTC freshness an
     servedFeed = JSON.stringify(approvedFeed);
     await page.reload();
     await page.getByRole('link', { name: 'example/project' }).waitFor();
-    assert.match(await page.locator('#rows').textContent(), /12.*Partial.*7.*Partial/);
+    // Browser form restoration can retain Arabic across reload; establish English before English assertions.
+    await page.locator('#language').selectOption('en');
+    await page.waitForFunction(() => document.documentElement.lang === 'en' &&
+      document.getElementById('coverageNote').textContent.startsWith('Measured Views:'));
+    assert.deepEqual(await page.locator('#rows tr td:not(:first-child)').allTextContents(),
+      ['12', 'Partial', '7', 'Partial']);
     assert.match(await downloadText(page, 'csv'), /,12,,7,,available,partial$/);
     assert.equal(await page.locator('#coverageNote').textContent(),
       `Measured Views: 1 of ${eligibleDays} eligible UTC days · measured Clones: 0 of ${eligibleDays}.`);
@@ -294,6 +299,10 @@ test(engine + ': live Pages uses verified links, daily uniques, UTC freshness an
       `Measured days / eligible UTC days: 1 / ${eligibleDays}`, `Measured days / eligible UTC days: 0 / ${eligibleDays}`
     ]);
     await page.locator('#language').selectOption('ar');
+    await page.waitForFunction(() => document.documentElement.lang === 'ar' &&
+      document.getElementById('coverageNote').textContent.startsWith('أيام المشاهدات المقاسة:'));
+    assert.deepEqual(await page.locator('#rows tr td:not(:first-child)').allTextContents(),
+      ['١٢', 'جزئي', '٧', 'جزئي']);
     const arabicDays = new Intl.NumberFormat('ar', { numberingSystem: 'arab' }).format(eligibleDays);
     assert.equal(await page.locator('#coverageNote').textContent(),
       `أيام المشاهدات المقاسة: ١ من أصل ${arabicDays} يومًا مؤهلًا بتوقيت UTC · أيام عمليات الاستنساخ المقاسة: ٠ من أصل ${arabicDays}.`);
