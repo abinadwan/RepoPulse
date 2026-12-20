@@ -274,67 +274,46 @@ test(engine + ': live Pages uses verified links, daily uniques, UTC freshness an
     const data = await downloadText(page, 'csv');
     assert.match(data, /uniqueViews,uniqueClones,viewsState,clonesState/);
     assert.match(data, /,12,,7,,available,partial$/);
-    await page.evaluate(() => {
-      window.__smokeLocaleEvents = [];
-      document.getElementById('language').addEventListener('change', () =>
-        window.__smokeLocaleEvents.push(document.getElementById('language').value));
-    });
-    const localeState = async (stage) => ({ stage, ...(await page.evaluate(() => {
-      const language = document.getElementById('language');
-      const note = document.getElementById('coverageNote').textContent;
-      return {
-        selectedLanguage: language.value,
-        storedLanguage: localStorage.getItem('language'),
-        documentLanguage: document.documentElement.lang,
-        direction: document.documentElement.dir,
-        coverageNote: note,
-        englishReady: document.documentElement.lang === 'en' && note.startsWith('Measured Views:'),
-        rowCells: [...document.querySelectorAll('#rows tr td:not(:first-child)')].map(cell => cell.textContent),
-        events: window.__smokeLocaleEvents ?? [],
-      };
-    })) });
     await page.locator('#language').selectOption('ar');
     await page.setViewportSize({ width: 375, height: 900 });
     assert.equal(await page.locator('html').getAttribute('dir'), 'rtl');
     assert.match(await page.locator('#feedFreshness').textContent(), /آخر تحديث ناجح/);
     assert.equal(await page.locator('#coverageNote').textContent(), unknownAr);
     assert.match(await page.locator('#cards').textContent(), /تغطية البيانات غير معروفة/);
-    t.diagnostic(JSON.stringify(await localeState('before reload')));
     // A valid, synthetic eligible boundary changes only coverage, not rows or exports.
     const approvedFeed = JSON.parse(feed);
     approvedFeed.repositories[0].eligibleStart = eligibleStart;
     servedFeed = JSON.stringify(approvedFeed);
     await page.reload();
-    t.diagnostic(JSON.stringify(await localeState('after reload')));
     await page.getByRole('link', { name: 'example/project' }).waitFor();
-    t.diagnostic(JSON.stringify(await localeState('after initialization, before selecting English')));
+    const restoredLanguage = await page.locator('#language').inputValue();
+    assert.ok(['en', 'ar'].includes(restoredLanguage), 'Reload restored a supported language');
+    await page.waitForFunction(language => document.documentElement.lang === language &&
+      document.documentElement.dir === (language === 'ar' ? 'rtl' : 'ltr') &&
+      document.getElementById('coverageNote').textContent.startsWith(
+        language === 'ar' ? 'أيام الزوّار الفريدون المقاسة:' : 'Measured Unique visitors:'), restoredLanguage);
     // Browser form restoration can retain Arabic across reload; establish English before English assertions.
     await page.locator('#language').selectOption('en');
-    t.diagnostic(JSON.stringify(await localeState('after selecting English')));
-    try {
-      await page.waitForFunction(() => document.documentElement.lang === 'en' &&
-        document.getElementById('coverageNote').textContent.startsWith('Measured Views:'), null, { timeout: 3000 });
-    } catch (error) {
-      t.diagnostic(JSON.stringify(await localeState('readiness failure')));
-      t.diagnostic(JSON.stringify({ pageErrors }));
-      throw error;
-    }
+    await page.waitForFunction(() => document.documentElement.lang === 'en' &&
+      document.documentElement.dir === 'ltr' &&
+      document.getElementById('coverageNote').textContent.startsWith('Measured Unique visitors:'));
     assert.deepEqual(await page.locator('#rows tr td:not(:first-child)').allTextContents(),
       ['12', 'Partial', '7', 'Partial']);
     assert.match(await downloadText(page, 'csv'), /,12,,7,,available,partial$/);
     assert.equal(await page.locator('#coverageNote').textContent(),
-      `Measured Views: 1 of ${eligibleDays} eligible UTC days · measured Clones: 0 of ${eligibleDays}.`);
+      `Measured Unique visitors: 1 of ${eligibleDays} eligible UTC days · measured Unique cloners: 0 of ${eligibleDays}.`);
     assert.deepEqual(await page.locator('#cards small').allTextContents(), [
       `Measured days / eligible UTC days: 1 / ${eligibleDays}`, `Measured days / eligible UTC days: 0 / ${eligibleDays}`
     ]);
     await page.locator('#language').selectOption('ar');
     await page.waitForFunction(() => document.documentElement.lang === 'ar' &&
-      document.getElementById('coverageNote').textContent.startsWith('أيام المشاهدات المقاسة:'));
+      document.documentElement.dir === 'rtl' &&
+      document.getElementById('coverageNote').textContent.startsWith('أيام الزوّار الفريدون المقاسة:'));
     assert.deepEqual(await page.locator('#rows tr td:not(:first-child)').allTextContents(),
       ['١٢', 'جزئي', '٧', 'جزئي']);
     const arabicDays = new Intl.NumberFormat('ar', { numberingSystem: 'arab' }).format(eligibleDays);
     assert.equal(await page.locator('#coverageNote').textContent(),
-      `أيام المشاهدات المقاسة: ١ من أصل ${arabicDays} يومًا مؤهلًا بتوقيت UTC · أيام عمليات الاستنساخ المقاسة: ٠ من أصل ${arabicDays}.`);
+      `أيام الزوّار الفريدون المقاسة: ١ من أصل ${arabicDays} يومًا مؤهلًا بتوقيت UTC · أيام المستنسخون الفريدون المقاسة: ٠ من أصل ${arabicDays}.`);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true);
     assert.deepEqual(pageErrors, []);
     assert.deepEqual(outside, []);
