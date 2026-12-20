@@ -73,10 +73,10 @@ Every task has **Task ID**, **Priority**, **Target version**, **Scope**, **Depen
 ### Batch P03-A (1 task; contract review gate)
 
 **P03-01 — Define health and coverage contracts**
-- **Task ID:** P03-01; **Priority:** P1; **Target version:** v0.1.3; **Completion status:** TODO.
+- **Task ID:** P03-01; **Priority:** P1; **Target version:** v0.1.3; **Completion status:** DONE (owner-approved design; independently verified; implementation remains P03-03/P03-02).
 - **Scope:** Specify collection/deployment success rates, last successful runs, delay, freshness, coverage, completeness, partial failures and failure diagnostics without conflating workflow success with data completeness. Reconcile selected UTC date-window denominators, per-metric observed-day counts, partial observations and measured zeros with [analytics rules](ANALYTICS_RULES.md) and the existing data contract before selecting a formula. Identify trustworthy signal provenance and publication boundaries.
 - **Dependencies:** P02-02.
-- **Expected deliverables:** Health and per-metric coverage semantics, provenance and privacy-safe diagnostic schema; deterministic synthetic cases and any unresolved owner decisions.
+- **Expected deliverables:** [Approved health/coverage contract](P03-HEALTH-COVERAGE-CONTRACT.md), provenance, limited public disclosure allowlist, 30/48-hour freshness thresholds, rolling 30-day rate eligibility, deterministic synthetic cases and review evidence.
 - **Acceptance criteria:** Each signal has source, timestamp, stale/unknown behavior and operator action; no arbitrary uptime or freshness threshold is presented as a fact without owner decision.
 - **Testing requirements:** Synthetic state matrix for available, missing, partial, measured zero, stale, absent, failed and unknown signals, including collection success followed by deployment failure; single/multi-day ranges, repository/date filters and empty data.
 - **Security considerations:** Health output excludes credentials and private repository details.
@@ -87,11 +87,11 @@ Every task has **Task ID**, **Priority**, **Target version**, **Scope**, **Depen
 **P03-03 — Correct chart coverage accuracy**
 - **Task ID:** P03-03; **Priority:** P1; **Target version:** v0.1.3; **Completion status:** TODO.
 - **Scope:** Reproduce the chart note's dated-row count defect, add failing tests, then align chart coverage with the approved per-metric date-window semantics and KPI indicators. Preserve genuine zero, distinguish both-null and partial rows, and use accurate English/Arabic wording without changing exports or historical state.
-- **Dependencies:** P03-01 approved semantics; P02-02 and the scheduled production acceptance gate (or explicit owner exception).
+- **Dependencies:** P03-01 approved semantics and final review; P02-02 and the passed scheduled production acceptance gate. The approved minimal public eligible-start date requires schema/privacy compatibility review.
 - **Expected deliverables:** Focused coverage regression, minimal dashboard correction, bilingual labels and documented chart/KPI/export consistency.
 - **Acceptance criteria:** Both-null rows never claim a measured day; zero counts as measured; missing metrics stay missing; partial rows report only measured metrics; denominators follow approved UTC window rules. No contradictory chart/KPI claims, state edits or CSV/JSON contract changes.
 - **Testing requirements:** Demonstrate the regression failing before the correction and passing afterward; synthetic complete/missing/zero/partial/empty/single- and multi-day data, repository/date filters, EN/AR, desktop/mobile and CSV/JSON compatibility; run applicable full CI checks and independent review.
-- **Security considerations:** No new public metadata or unapproved fields; synthetic fixtures only.
+- **Security considerations:** No public metadata beyond the approved minimal `eligibleStart`; schema/privacy review required; synthetic fixtures only.
 - **Rollback considerations:** Revert presentation independently; never rewrite retained observations.
 
 ### Batch P03-C (1 task; after P03-03 review)
