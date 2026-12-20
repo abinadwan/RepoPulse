@@ -120,7 +120,13 @@ test(`${engine}: synthetic Pages boots, switches locale, resizes and exports`, {
     assert.equal(await page.locator('#rows tr').count(), 5);
     assert.deepEqual(await page.locator('#cards strong').allTextContents(), ['289', '42']);
     await assertLocale(page, 'en');
-    assert.equal(await page.locator('#coverageNote').textContent(), '5 of 6 days with an observation in the chart window.');
+    const unknownEn = 'Coverage unknown: approved publication start is unavailable.';
+    const unknownAr = 'تغطية البيانات غير معروفة: نطاق النشر المؤهل غير متاح.';
+    // The legacy v1 feed has no approved publication boundary: row counts are not eligible-range coverage.
+    assert.equal(await page.locator('#coverageNote').textContent(), unknownEn);
+    assert.deepEqual(await page.locator('#cards small').allTextContents(), [
+      `Measured days / eligible UTC days: ${unknownEn}`, `Measured days / eligible UTC days: ${unknownEn}`
+    ]);
     const chart = page.locator('#chart');
     assert.equal(await chart.locator('.point[tabindex="0"]').count(), 1);
     await chart.locator('.point[tabindex="0"]').focus();
@@ -144,10 +150,12 @@ test(`${engine}: synthetic Pages boots, switches locale, resizes and exports`, {
     assert.deepEqual(await page.locator('#rows time').allTextContents(), ['Jan 3, 2026', 'Jan 5, 2026']);
     assert.deepEqual(await page.locator('#rows td:not(:first-child)').allTextContents(), ['61', '12', '58', '—']);
     assert.deepEqual(await page.locator('#comparison .views .compare-entry p').allTextContents(), [
-      '119 · Days with data: 2', '49 · Days with data: 1'
+      `119 · Measured days / eligible UTC days: ${unknownEn}`,
+      `49 · Measured days / eligible UTC days: ${unknownEn}`
     ]);
     assert.deepEqual(await page.locator('#comparison .clones .compare-entry p').allTextContents(), [
-      '12 · Days with data: 1', '11 · Days with data: 1'
+      `12 · Measured days / eligible UTC days: ${unknownEn}`,
+      `11 · Measured days / eligible UTC days: ${unknownEn}`
     ]);
 
     // Keep a per-document sentinel so a reload cannot satisfy the language assertions.
@@ -155,6 +163,10 @@ test(`${engine}: synthetic Pages boots, switches locale, resizes and exports`, {
     for (const language of ['en', 'ar']) {
       await page.locator('#language').selectOption(language);
       await assertLocale(page, language);
+      assert.equal(await page.locator('#coverageNote').textContent(), language === 'en' ? unknownEn : unknownAr);
+      assert.equal(await page.locator('#cards small').first().textContent(), language === 'en'
+        ? `Measured days / eligible UTC days: ${unknownEn}`
+        : `أيام القياس / الأيام المؤهلة بتوقيت UTC: ${unknownAr}`);
       for (const theme of ['light', 'dark']) {
         await page.locator('#theme').selectOption(theme);
         assert.equal(await page.locator('html').getAttribute('data-theme'), theme);
@@ -210,12 +222,16 @@ test(engine + ': live Pages uses verified links, daily uniques, UTC freshness an
   const input = join(root, 'input'), site = join(root, 'site');
   const now = new Date();
   const updatedAt = now.toISOString(), date = new Date(+now - 86_400_000).toISOString().slice(0, 10);
+  const eligibleStart = new Date(Date.parse(date + 'T00:00:00Z') - 86_400_000).toISOString().slice(0, 10);
+  const eligibleDays = Math.round((Date.parse(updatedAt.slice(0, 10) + 'T00:00:00Z') -
+    Date.parse(eligibleStart + 'T00:00:00Z')) / 86_400_000) + 1;
   const feed = JSON.stringify({ schemaVersion: 2, datasetKind: 'approved-public', updatedAt, repositories: [{
     label: 'example/project', daily: [{
       date, views: 12, uniqueViews: 7, viewsState: 'available',
       clones: null, uniqueClones: null, clonesState: 'partial'
     }]
   }] });
+  let servedFeed = feed;
   let server, browser;
   try {
     await mkdir(input);
@@ -224,7 +240,7 @@ test(engine + ': live Pages uses verified links, daily uniques, UTC freshness an
     const html = await readFile(join(site, 'index.html'));
     server = createServer((request, response) => {
       if (request.url === '/RepoPulse/') response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }).end(html);
-      else if (request.url === '/RepoPulse/feed.json') response.writeHead(200, { 'Content-Type': 'application/json' }).end(feed);
+      else if (request.url === '/RepoPulse/feed.json') response.writeHead(200, { 'Content-Type': 'application/json' }).end(servedFeed);
       else response.writeHead(404).end();
     });
     server.listen(0, '127.0.0.1');
@@ -246,6 +262,10 @@ test(engine + ': live Pages uses verified links, daily uniques, UTC freshness an
     assert.equal(await page.getByRole('link', { name: 'example/project' }).getAttribute('href'), 'https://github.com/example/project');
     assert.match(await page.locator('#feedFreshness').textContent(), /Last successful update.*UTC.*48 hours/);
     assert.match(await page.locator('#rows').textContent(), /12.*Partial.*7.*Partial/);
+    const unknownEn = 'Coverage unknown: approved publication start is unavailable.';
+    const unknownAr = 'تغطية البيانات غير معروفة: نطاق النشر المؤهل غير متاح.';
+    assert.equal(await page.locator('#coverageNote').textContent(), unknownEn);
+    assert.match(await page.locator('#cards').textContent(), /Coverage unknown: approved publication start is unavailable/);
     await page.getByLabel('Measure').selectOption('uniques');
     assert.match(await page.locator('#cards').textContent(), /Unique visitors.*Sum of daily uniques.*7/);
     await page.keyboard.press('Tab');
@@ -258,6 +278,25 @@ test(engine + ': live Pages uses verified links, daily uniques, UTC freshness an
     await page.setViewportSize({ width: 375, height: 900 });
     assert.equal(await page.locator('html').getAttribute('dir'), 'rtl');
     assert.match(await page.locator('#feedFreshness').textContent(), /آخر تحديث ناجح/);
+    assert.equal(await page.locator('#coverageNote').textContent(), unknownAr);
+    assert.match(await page.locator('#cards').textContent(), /تغطية البيانات غير معروفة/);
+    // A valid, synthetic eligible boundary changes only coverage, not rows or exports.
+    const approvedFeed = JSON.parse(feed);
+    approvedFeed.repositories[0].eligibleStart = eligibleStart;
+    servedFeed = JSON.stringify(approvedFeed);
+    await page.reload();
+    await page.getByRole('link', { name: 'example/project' }).waitFor();
+    assert.match(await page.locator('#rows').textContent(), /12.*Partial.*7.*Partial/);
+    assert.match(await downloadText(page, 'csv'), /,12,,7,,available,partial$/);
+    assert.equal(await page.locator('#coverageNote').textContent(),
+      `Measured Views: 1 of ${eligibleDays} eligible UTC days · measured Clones: 0 of ${eligibleDays}.`);
+    assert.deepEqual(await page.locator('#cards small').allTextContents(), [
+      `Measured days / eligible UTC days: 1 / ${eligibleDays}`, `Measured days / eligible UTC days: 0 / ${eligibleDays}`
+    ]);
+    await page.locator('#language').selectOption('ar');
+    const arabicDays = new Intl.NumberFormat('ar', { numberingSystem: 'arab' }).format(eligibleDays);
+    assert.equal(await page.locator('#coverageNote').textContent(),
+      `أيام المشاهدات المقاسة: ١ من أصل ${arabicDays} يومًا مؤهلًا بتوقيت UTC · أيام عمليات الاستنساخ المقاسة: ٠ من أصل ${arabicDays}.`);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), true);
     assert.deepEqual(pageErrors, []);
     assert.deepEqual(outside, []);
