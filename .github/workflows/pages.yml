@@ -2,9 +2,10 @@ name: CI — Synthetic Pages validation
 
 on:
   push:
-    branches: [main]
+    branches: [main, develop/roadmap-vNext]
   pull_request:
     branches: [main, develop/roadmap-vNext]
+  workflow_dispatch:
 
 permissions:
   contents: read
