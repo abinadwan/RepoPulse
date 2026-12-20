@@ -41,11 +41,11 @@ test('current metadata, configuration and pinned identities govern publication a
   assert.equal(visits.includes('example/disabled'), false);
   assert.doesNotMatch(json, /marker|disabled|inaccessible|internal|referrers|example\/private/);
   assert.deepEqual(JSON.parse(json).repositories, [
-    { label: 'example/old-name', daily: [
+    { label: 'example/old-name', eligibleStart: day1, daily: [
       { date: day1, views: 12, uniqueViews: 7, viewsState: 'available', clones: 0, uniqueClones: 0, clonesState: 'available' },
       { date: day2, views: null, uniqueViews: null, viewsState: 'partial', clones: null, uniqueClones: null, clonesState: 'missing' }
     ] },
-    { label: 'example/new', daily: [] }
+    { label: 'example/new', eligibleStart: day1, daily: [] }
   ]);
   const revoked = await exportLiveFeed(history, configuration(target('old-name', 1)), {
     updatedAt, resolve: async () => meta('old-name', 1, 'private')

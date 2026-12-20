@@ -43,7 +43,7 @@ export async function exportLiveFeed(history, configuration, { resolve, updatedA
       if (viewsState === 'missing' && clonesState === 'missing') continue;
       daily.push({ date, views: v, uniqueViews: uv, viewsState, clones: c, uniqueClones: uc, clonesState });
     }
-    output.repositories.push({ label, daily });
+    output.repositories.push({ label, eligibleStart: target.publishFrom > first ? target.publishFrom : first, daily });
   }
   const json = JSON.stringify(validateLiveFeed(output)) + '\n';
   if (Buffer.byteLength(json) > liveFeedBytes) throw new RangeError('Live feed exceeds the size limit');

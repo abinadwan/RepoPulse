@@ -49,7 +49,7 @@ No node IDs, private labels, operation health, errors, stars, forks, subscribers
 
 The [live feed](../src/history/live-feed-schema.mjs) is `{schemaVersion:2,datasetKind:"approved-public",updatedAt,repositories:[{label,daily}]}`. It contains at most 100 currently approved public labels and the most recent 3,660 UTC dates through the update date, subject to each current cutoff. Its size limit is 16 MiB. `updatedAt` is the feed time, not a guarantee of complete observations.
 
-Rows contain `date`, `views`, `uniqueViews`, `viewsState`, `clones`, `uniqueClones` and `clonesState`. Each group has counts only when `available`. `partial` and `missing` have null counts. The current UTC day cannot be `available`. Dates missing both groups are omitted. The feed does not contain repository IDs or per-observation timestamps. Its narrower projection is not a confidentiality boundary.
+Rows contain `date`, `views`, `uniqueViews`, `viewsState`, `clones`, `uniqueClones` and `clonesState`. Each group has counts only when `available`. `partial` and `missing` have null counts. The current UTC day cannot be `available`. Dates missing both groups are omitted. A v0.1.3-compatible producer may add per-repository `eligibleStart`, the later of the approved publication date and rolling retention start, solely to bound full-range coverage. Legacy v2 feeds lacking it remain readable, but coverage is unknown rather than guessed. No private configuration, repository IDs or per-observation timestamps belong in the feed. Its narrower projection is not a confidentiality boundary.
 
 ### Synthetic demo and manual v1 projection
 

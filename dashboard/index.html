@@ -251,7 +251,7 @@ const copy = {
     compareLabel: 'Compare with', none: 'No comparison', startLabel: 'From (UTC)', endLabel: 'To (UTC)',
     resetDates: 'Reset dates', exports: 'Dates and exports', exportReady: format => format + ' download started.',
     chartTitle: 'Daily traffic', axisNote: 'Events per day · UTC', caption: 'Daily observations (UTC)',
-    dateHead: 'Date', viewsHead: 'Views', clonesHead: 'Clones', coverage: 'Days with data',
+    dateHead: 'Date', viewsHead: 'Views', clonesHead: 'Clones', coverage: 'Measured days / eligible UTC days',
     uniqueViewsHead: 'Unique visitors', uniqueClonesHead: 'Unique cloners', partialObservation: 'Partial',
     metricLabel: 'Measure', totalMetrics: 'Total counts', uniqueMetrics: 'Daily uniques', uniqueAxis: 'Daily uniques · UTC',
     uniqueTotals: 'Sum of daily uniques', updated: 'Last successful update', stale: 'Update is overdue', fresh: 'Updated within 48 hours',
@@ -262,7 +262,8 @@ const copy = {
     comparisonTitle: 'Repository comparison', comparisonNote: 'Totals use the selected date range. Check the days with data for each repository before comparing totals.',
     gapNote: 'A gap or dash means an observation is missing. Zero is a recorded value.',
     chartHint: 'Hover, tap or use the arrow keys to inspect a date.',
-    coverageNote: (observed, span) => observed + ' of ' + span + ' days with an observation in the chart window.',
+    coverageNote: (viewsLabel, views, clonesLabel, clones, span) => 'Measured ' + viewsLabel + ': ' + views + ' of ' + span + ' eligible UTC days · measured ' + clonesLabel + ': ' + clones + ' of ' + span + '.',
+    coverageUnknown: 'Coverage unknown: approved publication start is unavailable.',
     excluded: 'RepoPulse · Daily views and clones from a limited traffic feed. Dates use UTC.'
   },
   ar: {
@@ -271,7 +272,7 @@ const copy = {
     compareLabel: 'المقارنة مع', none: 'بدون مقارنة', startLabel: 'من (UTC)', endLabel: 'إلى (UTC)',
     resetDates: 'مسح التواريخ', exports: 'التواريخ والتصدير', exportReady: format => 'بدأ تنزيل ملف ' + format + '.',
     chartTitle: 'الحركة اليومية', axisNote: 'العمليات لكل يوم · UTC', caption: 'القياسات اليومية (UTC)',
-    dateHead: 'التاريخ', viewsHead: 'المشاهدات', clonesHead: 'عمليات الاستنساخ', coverage: 'الأيام ذات البيانات',
+    dateHead: 'التاريخ', viewsHead: 'المشاهدات', clonesHead: 'عمليات الاستنساخ', coverage: 'أيام القياس / الأيام المؤهلة بتوقيت UTC',
     uniqueViewsHead: 'الزوّار الفريدون', uniqueClonesHead: 'المستنسخون الفريدون', partialObservation: 'جزئي',
     metricLabel: 'المقياس', totalMetrics: 'إجمالي العمليات', uniqueMetrics: 'القيم الفريدة يوميًا', uniqueAxis: 'القيم الفريدة يوميًا · UTC',
     uniqueTotals: 'مجموع القيم الفريدة يوميًا', updated: 'آخر تحديث ناجح', stale: 'تأخّر تحديث البيانات', fresh: 'حُدّثت خلال ٤٨ ساعة',
@@ -282,7 +283,8 @@ const copy = {
     comparisonTitle: 'مقارنة المستودعات', comparisonNote: 'تخصّ الإجماليات الفترة المحدّدة. قبل مقارنة الإجماليات، راجع عدد الأيام ذات البيانات لكل مستودع.',
     gapNote: 'تشير الفجوة أو الشرطة إلى غياب القياس. الصفر قيمة مسجّلة.',
     chartHint: 'أشِر إلى تاريخ أو اضغط عليه أو استخدم مفاتيح الأسهم لاستعراضه.',
-    coverageNote: (observed, span) => 'تتوفّر قياسات في ' + observed + ' من أصل ' + span + ' يومًا في نطاق الرسم.',
+    coverageNote: (viewsLabel, views, clonesLabel, clones, span) => 'أيام ' + viewsLabel + ' المقاسة: ' + views + ' من أصل ' + span + ' يومًا مؤهلًا بتوقيت UTC · أيام ' + clonesLabel + ' المقاسة: ' + clones + ' من أصل ' + span + '.',
+    coverageUnknown: 'تغطية البيانات غير معروفة: نطاق النشر المؤهل غير متاح.',
     excluded: 'RepoPulse · المشاهدات وعمليات الاستنساخ اليومية من موجز حركة محدود. جميع التواريخ بتوقيت UTC.'
   }
 };
@@ -531,6 +533,19 @@ function summarize(rows, key) {
   return { total, days };
 }
 
+function coverageForRange(rows, start, end, eligibleStart, eligibleEnd) {
+  if (!eligibleStart || !eligibleEnd) return null;
+  const first = start && start > eligibleStart ? start : eligibleStart;
+  const last = end && end < eligibleEnd ? end : eligibleEnd;
+  if (first > last) return null;
+  const days = 1 + Math.round((Date.parse(last) - Date.parse(first)) / 86_400_000);
+  const selected = rows.filter(row => row.date >= first && row.date <= last);
+  return { days, views: selected.filter(row => row.views !== null).length,
+    clones: selected.filter(row => row.clones !== null).length,
+    uniqueViews: selected.filter(row => row.uniqueViews !== null).length,
+    uniqueClones: selected.filter(row => row.uniqueClones !== null).length };
+}
+
 function selectRange(rows, start, end) {
   return rows.filter(row => (!start || row.date >= start) && (!end || row.date <= end));
 }
@@ -561,9 +576,12 @@ function renderComparison(selected, comparison, compared, formats) {
     const largest = primary.total > secondary.total ? primary.total : secondary.total;
     for (const [index, entry] of [primary, secondary].entries()) {
       const repository = index === 0 ? selected : comparison;
+      const coverage = coverageForRange(index === 0 ? current : compared, $('start').value, $('end').value,
+        repository?.eligibleStart ?? null, feed?.schemaVersion === 2 ? feed.updatedAt.slice(0, 10) : null);
       const item = textElement('div', '', 'compare-entry');
       item.append(textElement('bdi', repository.label),
-        textElement('p', (entry.days ? number.format(entry.total) : '—') + ' · ' + t.coverage + ': ' + number.format(entry.days)));
+        textElement('p', (entry.days ? number.format(entry.total) : '—') + ' · ' + t.coverage + ': ' +
+          (coverage ? number.format(coverage[key]) + ' / ' + number.format(coverage.days) : t.coverageUnknown)));
       if (largest) {
         const track = textElement('div', '', index ? 'track secondary' : 'track');
         const bar = document.createElement('span');
@@ -650,13 +668,16 @@ function render() {
   const comparison = valid && $('compare').value !== '' ? feed.repositories[Number($('compare').value)] : null;
   renderComparison(selected, comparison, comparison ? selectRange(comparison.daily, start, end) : [], formats);
 
+  const eligibleStart = selected?.eligibleStart ?? null;
+  const eligibleEnd = feed?.schemaVersion === 2 ? feed.updatedAt.slice(0, 10) : null;
+  const coverage = selected && valid ? coverageForRange(current, start, end, eligibleStart, eligibleEnd) : null;
   const cards = [];
   if (selected && valid) {
     for (const key of trafficMetrics()) {
       const { total, days } = summarize(current, key);
       const card = textElement('article', '', 'metric ' + seriesStyle(key));
       card.append(textElement('h2', t[key + 'Head'] + (uniques.includes(key) ? ' · ' + t.uniqueTotals : '')), textElement('strong', days ? number.format(total) : '—'),
-        textElement('small', t.coverage + ': ' + number.format(days)));
+        textElement('small', t.coverage + ': ' + (coverage ? number.format(coverage[key]) + ' / ' + number.format(coverage.days) : t.coverageUnknown)));
       cards.push(card);
     }
   }
@@ -671,10 +692,10 @@ function render() {
     records.append(tr);
   }
   $('rows').replaceChildren(records);
-  if (current.length) {
-    const chartDays = 1 + Math.round((Date.parse(current.at(-1).date) - Date.parse(current[0].date)) / day);
-    $('coverageNote').textContent = t.coverageNote(number.format(current.length), number.format(chartDays));
-  }
+  $('coverageNote').textContent = selected && valid ? coverage && coverage.days
+    ? t.coverageNote(t[metrics[0] + 'Head'], number.format(coverage[metrics[0]]),
+      t[metrics[1] + 'Head'], number.format(coverage[metrics[1]]), number.format(coverage.days))
+    : t.coverageUnknown : '';
   draw(current, formats);
 }
 
