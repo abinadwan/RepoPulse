@@ -85,7 +85,7 @@ Every task has **Task ID**, **Priority**, **Target version**, **Scope**, **Depen
 ### Batch P03-B (1 task; after P03-01 contract review)
 
 **P03-03 — Correct chart coverage accuracy**
-- **Task ID:** P03-03; **Priority:** P1; **Target version:** v0.1.3; **Completion status:** TODO.
+- **Task ID:** P03-03; **Priority:** P1; **Target version:** v0.1.3; **Completion status:** DONE (owner-approved development-task closure; PR #32 integrated at `5fb60c033862fdf08f44e67ceca1beb193ce5661`, with subsequent exact-tree automatic CI at `c728b809fd8ad020d33d4dfb765407e3b5500a99`).
 - **Scope:** Reproduce the chart note's dated-row count defect, add failing tests, then align chart coverage with the approved per-metric date-window semantics and KPI indicators. Preserve genuine zero, distinguish both-null and partial rows, and use accurate English/Arabic wording without changing exports or historical state.
 - **Dependencies:** P03-01 approved semantics and final review; P02-02 and the passed scheduled production acceptance gate. The approved minimal public eligible-start date requires schema/privacy compatibility review.
 - **Expected deliverables:** Focused coverage regression, minimal dashboard correction, bilingual labels and documented chart/KPI/export consistency.
@@ -93,6 +93,8 @@ Every task has **Task ID**, **Priority**, **Target version**, **Scope**, **Depen
 - **Testing requirements:** Demonstrate the regression failing before the correction and passing afterward; synthetic complete/missing/zero/partial/empty/single- and multi-day data, repository/date filters, EN/AR, desktop/mobile and CSV/JSON compatibility; run applicable full CI checks and independent review.
 - **Security considerations:** No public metadata beyond the approved minimal `eligibleStart`; schema/privacy review required; synthetic fixtures only.
 - **Rollback considerations:** Revert presentation independently; never rewrite retained observations.
+
+**CI Development Branch Hardening completion (not a new P03 task):** Owner-merged PR #33 at `c728b809fd8ad020d33d4dfb765407e3b5500a99` enables automatic development-branch push verification. The exact merge SHA passed 12/12 hosted jobs: [Node.js run 50647239434](https://github.com/abinadwan/RepoPulse/actions/runs/50647239434), [browser run 50647239471](https://github.com/abinadwan/RepoPulse/actions/runs/50647239471), [Synthetic Pages run 50647239475](https://github.com/abinadwan/RepoPulse/actions/runs/50647239475) and [security audit run 50647239447](https://github.com/abinadwan/RepoPulse/actions/runs/50647239447). This is not retrospective hosted verification of the original PR #32 merge; its immediate post-merge result remains PARTIAL. Manual dispatch of the three newly configured workflows is unverified.
 
 ### Batch P03-C (1 task; after P03-03 review)
 
