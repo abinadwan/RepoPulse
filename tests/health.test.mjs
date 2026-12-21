@@ -84,6 +84,10 @@ test('rolling interval is half-open and filters workflow, event, mode and ref', 
 
 test('incomplete pagination or job inventory and empty denominator fail closed', () => {
   assert.equal(health(evidence([], { inventoryComplete: false })).rates.pipeline, null);
+  const truncated = health(evidence([run('visible-success')], { inventoryComplete: false }));
+  assert.equal(truncated.latest.collection, 'unknown');
+  assert.equal(truncated.latest.deployment, 'unknown');
+  assert.equal(truncated.latest.pipeline, 'unknown');
   assert.equal(health(evidence([])).rates.pipeline, null);
   const missingDeploy = attempt(1, { deployment: null });
   const r = health(evidence([run('run-a', [missingDeploy])]));
@@ -190,7 +194,7 @@ test('active rerun with unverified predecessor terminal poisons rates', () => {
     attempt(2, { status: 'in_progress', startedAt: ago(1), completedAt: null, collection: null, deployment: null })]);
   const r = health(evidence([valid, pending]));
   assert.equal(r.rates.pipeline, null);
-  assert.equal(r.latest.pipeline, 'success'); // separately verified latest run remains observable; aggregate rates fail closed
+  assert.equal(r.latest.pipeline, 'unknown'); // contradictory inventory cannot establish a latest operation
 });
 
 test('stage completion after attempt terminal cannot prove success', () => {

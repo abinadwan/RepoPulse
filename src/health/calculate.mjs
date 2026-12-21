@@ -80,7 +80,7 @@ export function calculateHealth(evidence, evaluationAt) {
   }
   const mostRecent = eligible.toSorted((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))[0];
   const latestCompleted = completed.find(x => x.run.id === mostRecent?.id)?.result;
-  const latest = current ? latestCompleted ?? classify(null, at, snapshotInstant) : classify(null, at, snapshotInstant);
+  const latest = current && !inconsistent ? latestCompleted ?? classify(null, at, snapshotInstant) : classify(null, at, snapshotInstant);
   const lastCollection = completed.filter(x => x.result.collection === 'success').map(x => x.result.completedAt).filter(x => x !== null).sort((a, b) => b - a)[0] ?? null;
   const historical = stamp(evidence.lastVerifiedCollectionAt);
   const recorded = [historical, lastCollection].filter(value => value !== null && snapshotInstant !== null && value <= snapshotInstant).sort((a, b) => b - a)[0] ?? null;
