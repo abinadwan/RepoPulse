@@ -15,26 +15,24 @@ const metric = value => {
   if (['missing', 'partial', 'unavailable'].includes(value.state) && value.value === null) return { state: value.state, value: null };
   return { state: 'unknown', value: null };
 };
-const stage = (value, at) => object(value) && stamp(value.completedAt) !== null && stamp(value.completedAt) <= at
-  ? status(value.conclusion) : object(value) && value.conclusion !== 'success' ? status(value.conclusion) : 'unknown';
+const stage = (value, start, end) => object(value) && stamp(value.completedAt) !== null &&
+  stamp(value.completedAt) >= start && stamp(value.completedAt) <= end ? status(value.conclusion) : 'unknown';
 
 function classify(attempt, at, snapshotAt) {
   if (!object(attempt) || attempt.status !== 'completed') return { collection: 'unknown', deployment: 'unknown', pipeline: 'unknown', completeness: 'unknown', metrics: { views: metric(null), clones: metric(null) }, completedAt: null };
-  const collection = stage(attempt.collection, Math.min(at, snapshotAt));
+  const collection = stage(attempt.collection, stamp(attempt.startedAt), Math.min(at, snapshotAt, stamp(attempt.completedAt)));
   const completeness = ['complete', 'partial', 'unknown'].includes(attempt.collection?.completeness) ? attempt.collection.completeness : 'unknown';
   const persistence = attempt.collection?.persistence;
   const collectionVerified = collection === 'success' && persistence?.revisionMatches === true && persistence.readback === true;
   const c = collection === 'success' && !collectionVerified ? 'unknown' : collection;
-  const deploymentStage = stage(attempt.deployment, Math.min(at, snapshotAt));
-  const ordered = [attempt.collection, attempt.deployment].every(part => !object(part) || stamp(part.completedAt) === null ||
-    stamp(part.completedAt) >= stamp(attempt.startedAt) && stamp(part.completedAt) <= stamp(attempt.completedAt));
+  const deploymentStage = stage(attempt.deployment, stamp(attempt.startedAt), Math.min(at, snapshotAt, stamp(attempt.completedAt)));
   const p = attempt.deployment?.publication;
   const generated = typeof p?.generated === 'string' && p.generated.length > 0;
   const matched = generated && p.uploaded === p.generated && p.deployed === p.generated && p.served === p.generated &&
     p.deploymentSucceeded === true && p.revisionMatches === true && p.deploymentIdMatches === true && p.servedVerified === true;
   const contradiction = generated && p.deployed && p.deployed !== p.generated;
-  const d = deploymentStage === 'success' ? matched && ordered ? 'success' : 'unknown' : deploymentStage;
-  const verifiedCollection = ordered ? c : 'unknown';
+  const d = deploymentStage === 'success' ? matched ? 'success' : 'unknown' : deploymentStage;
+  const verifiedCollection = c;
   const pipeline = verifiedCollection === 'success' && d === 'success' ? 'success' :
     verifiedCollection === 'failed' || d === 'failed' ? 'failed' :
     verifiedCollection === 'unknown' || d === 'unknown' ? 'unknown' :
@@ -42,7 +40,7 @@ function classify(attempt, at, snapshotAt) {
     verifiedCollection === 'timed_out' || d === 'timed_out' ? 'timed_out' : 'skipped';
   return { collection: verifiedCollection, deployment: d, pipeline, completeness,
     metrics: { views: metric(attempt.collection?.metrics?.views), clones: metric(attempt.collection?.metrics?.clones) },
-    completedAt: collectionVerified && ordered ? stamp(attempt.collection.completedAt) : null,
+    completedAt: collectionVerified ? stamp(attempt.collection.completedAt) : null,
     unreliableDeployment: contradiction };
 }
 

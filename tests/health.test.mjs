@@ -29,7 +29,7 @@ test('zero, missing, partial and persisted failure are independent facts', () =>
   const result = health(evidence([run('run-a', [attempt()])]));
   assert.deepEqual(result.latest.metrics.views, { state: 'available', value: 0 });
   assert.deepEqual(result.latest.metrics.clones, { state: 'missing', value: null });
-  const partial = attempt(1, { collection: { ...attempt().collection, conclusion: 'failure', completeness: 'partial', metrics: { views: { state: 'partial', value: null }, clones: { state: 'available', value: 0 } } }, deployment: { conclusion: 'skipped' } });
+  const partial = attempt(1, { collection: { ...attempt().collection, conclusion: 'failure', completeness: 'partial', metrics: { views: { state: 'partial', value: null }, clones: { state: 'available', value: 0 } } }, deployment: { conclusion: 'skipped', completedAt: ago(1) } });
   const actual = health(evidence([run('run-a', [partial])]));
   assert.equal(actual.latest.collection, 'failed');
   assert.equal(actual.latest.completeness, 'partial');
@@ -53,13 +53,13 @@ test('deployment needs historically matched proof, not generated, uploaded or jo
     assert.equal(r.latest.deployment, expected);
     assert.equal(r.latest.pipeline, expected);
   }
-  const failed = attempt(1, { deployment: { conclusion: 'failure', publication: { generated: 'feed-a', uploaded: 'feed-a' } } });
+  const failed = attempt(1, { deployment: { conclusion: 'failure', completedAt: ago(1), publication: { generated: 'feed-a', uploaded: 'feed-a' } } });
   assert.deepEqual([health(evidence([run('run-a', [failed])])).latest.collection, health(evidence([run('run-a', [failed])])).latest.deployment], ['success', 'failed']);
 });
 
 test('cancelled, timed out, skipped and incomplete stages never count as successful', () => {
   const outcomes = ['cancelled', 'timed_out', 'skipped', 'failure'];
-  const runs = outcomes.map((conclusion, i) => run(`run-${i}`, [attempt(1, { collection: { ...attempt().collection, conclusion }, deployment: { conclusion: 'skipped' } })]));
+  const runs = outcomes.map((conclusion, i) => run(`run-${i}`, [attempt(1, { collection: { ...attempt().collection, conclusion }, deployment: { conclusion: 'skipped', completedAt: ago(1) } })]));
   const r = health(evidence(runs));
   assert.deepEqual(r.rates.collection, { successful: 0, eligible: 4 });
   assert.deepEqual(r.rates.deployment, { successful: 0, eligible: 4 });
@@ -198,4 +198,14 @@ test('stage completion after attempt terminal cannot prove success', () => {
   const r = health(evidence([candidate]));
   assert.equal(r.latest.pipeline, 'unknown');
   assert.equal(r.rates.deployment, null);
+});
+
+test('failed and skipped stages also require bounded terminal evidence', () => {
+  for (const completedAt of [undefined, ago(4), new Date(Date.parse(T) + 1).toISOString()]) {
+    const a = attempt(1, { deployment: { conclusion: 'failure', completedAt } });
+    const r = health(evidence([run('bad-stage', [a])]));
+    assert.equal(r.latest.deployment, 'unknown');
+    assert.equal(r.rates.deployment, null);
+    assert.equal(r.rates.pipeline, null);
+  }
 });
