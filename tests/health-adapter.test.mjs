@@ -1,0 +1,122 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { acquirePages } from '../src/health/acquire.mjs';
+import { validateProofEnvelope } from '../src/health/provenance.mjs';
+import { normalizeEvidence } from '../src/health/normalize.mjs';
+import { calculateHealth } from '../src/health/calculate.mjs';
+
+const T = '2026-01-31T12:00:00.000Z';
+const ago = hours => new Date(Date.parse(T) - hours * 3600000).toISOString();
+const run = (id, more = {}) => ({ id, workflow: 'RepoPulse', ref: 'refs/heads/main', event: 'schedule', mode: 'collect', createdAt: ago(24),
+  attempts: [{ number: 1, status: 'completed', startedAt: ago(3), completedAt: ago(0.5),
+    collection: { conclusion: 'success', completedAt: ago(2), persistence: { revision: 'state-a', readbackRevision: 'state-a', revisionMatches: true, readback: true } },
+    deployment: { conclusion: 'success', completedAt: ago(1), publication: { generated: 'feed', uploaded: 'feed', deployed: 'feed', served: 'feed', deploymentSucceeded: true, revisionMatches: true, deploymentIdMatches: true, servedVerified: true } } }], ...more });
+
+test('mock traversal follows two approved pages, deduplicates identical records and never touches global fetch', async () => {
+  const original = globalThis.fetch;
+  globalThis.fetch = () => { throw Error('forbidden network'); };
+  try {
+    const seen = [];
+    const transport = async route => { seen.push(route); return route === '/runs?page=1' ?
+      { status: 200, data: { records: [{ id: 'r1' }], next: '/runs?page=2' } } :
+      { status: 200, data: { records: [{ id: 'r1' }, { id: 'r2' }], next: null } }; };
+    const result = await acquirePages({ transport, initial: '/runs?page=1', allowPrefixes: ['/runs?'], clock: () => 0, schedule: async () => {} });
+    assert.deepEqual(result.records.map(x => x.id), ['r1', 'r2']);
+    assert.deepEqual(seen, ['/runs?page=1', '/runs?page=2']);
+  } finally { globalThis.fetch = original; }
+});
+
+test('mock acquisition rejects cycle, external continuation, contradictory duplicate and budget exhaustion', async () => {
+  for (const [body, code] of [
+    [{ records: [], next: '/runs?page=1' }, 'pagination_cycle'],
+    [{ records: [], next: 'https://api.github.com/private' }, 'unapproved_route'],
+    [{ records: [{ id: 'same', value: 1 }, { id: 'same', value: 2 }], next: null }, 'contradictory_duplicate']
+  ]) {
+    await assert.rejects(acquirePages({ transport: async () => ({ status: 200, data: body }), initial: '/runs?page=1', allowPrefixes: ['/runs?'], clock: () => 0, schedule: async () => {} }),
+      error => error.code === code);
+  }
+  await assert.rejects(acquirePages({ transport: async () => ({ status: 200, data: { records: [], next: '/runs?page=2' } }), initial: '/runs?page=1', allowPrefixes: ['/runs?'], clock: () => 0, schedule: async () => {}, budgets: { maxRequests: 1 } }),
+    error => error.code === 'request_budget');
+});
+
+test('mock retry is bounded and deterministic, invalid JSON and 401 are terminal', async () => {
+  let attempts = 0; const delays = [];
+  const recovered = await acquirePages({ transport: async () => ++attempts < 3 ? { status: 503, data: {} } : { status: 200, data: { records: [], next: null } },
+    initial: '/runs?page=1', allowPrefixes: ['/runs?'], clock: () => 0, schedule: ms => { delays.push(ms); } });
+  assert.equal(recovered.records.length, 0);
+  assert.equal(attempts, 3);
+  assert.equal(delays.length, 2);
+  for (const response of [{ status: 401, data: {} }, { status: 200, body: '{bad' }]) {
+    await assert.rejects(acquirePages({ transport: async () => response, initial: '/runs?page=1', allowPrefixes: ['/runs?'], clock: () => 0 }));
+  }
+});
+
+test('self-declared proof flags cannot confer collection or historical publication success', () => {
+  const raw = run('r1');
+  const verified = validateProofEnvelope({ version: 1, runs: [raw] }, { attest: () => false });
+  const normalized = normalizeEvidence({ runs: [raw], evaluationAt: T, observationStartedAt: ago(1), observationEndedAt: T }, verified);
+  const result = calculateHealth(normalized, T);
+  assert.equal(result.rates.collection, null);
+  assert.equal(result.rates.deployment, null);
+  assert.equal(result.latest.pipeline, 'unknown');
+});
+
+test('repeated successful pages alone cannot create as-of proof', () => {
+  const raw = run('r1');
+  const proof = validateProofEnvelope({ version: 1, runs: [raw] }, { attest: () => false });
+  const result = calculateHealth(normalizeEvidence({ runs: [raw], evaluationAt: T, observationStartedAt: ago(1), observationEndedAt: T,
+    inventoryComplete: true, asOfVerified: true }, proof), T);
+  assert.equal(result.rates.pipeline, null);
+  assert.equal(result.latest.pipeline, 'unknown');
+});
+
+test('trusted synthetic witness establishes complete collection but not deployment publication', () => {
+  const raw = run('r1');
+  const verification = validateProofEnvelope({ version: 1, runs: [raw] }, { attest: kind => ['as-of', 'inventory', 'collection'].includes(kind) });
+  const normalized = normalizeEvidence({ runs: [raw], evaluationAt: T, observationStartedAt: ago(1), observationEndedAt: T }, verification);
+  const result = calculateHealth(normalized, T);
+  assert.deepEqual(result.rates.collection, { eligible: 1, successful: 1 });
+  assert.equal(result.rates.deployment, null);
+});
+
+test('trusted historical served proof must bind exact identities and observation chronology', () => {
+  const raw = run('r1');
+  const verification = validateProofEnvelope({ version: 1, runs: [raw] }, { attest: () => true });
+  const normalized = normalizeEvidence({ runs: [raw], evaluationAt: T, observationStartedAt: ago(1), observationEndedAt: T }, verification);
+  assert.deepEqual(calculateHealth(normalized, T).rates.pipeline, { eligible: 1, successful: 1 });
+  const mismatched = structuredClone(raw);
+  for (const key of ['generated', 'uploaded', 'deployed', 'served']) mismatched.attempts[0].deployment.publication[key] = 'other';
+  const wrong = normalizeEvidence({ runs: [mismatched], evaluationAt: T, observationStartedAt: ago(1), observationEndedAt: T }, verification);
+  assert.equal(calculateHealth(wrong, T).rates.deployment, null);
+});
+
+test('raw publication flags cannot override missing independent deployment witness', () => {
+  const raw = run('r1');
+  const proof = validateProofEnvelope({ version: 1, runs: [raw] }, { attest: kind => kind !== 'deployment' });
+  const normalized = normalizeEvidence({ runs: [raw], evaluationAt: T, observationStartedAt: ago(1), observationEndedAt: T }, proof);
+  assert.equal(calculateHealth(normalized, T).rates.deployment, null);
+});
+
+test('acquisition budgets prevent oversized response and expired observation', async () => {
+  const make = (budgets, clock) => acquirePages({ transport: async () => ({ status: 200, data: { records: [{ id: 'r1' }], next: null } }),
+    initial: '/runs?page=1', allowPrefixes: ['/runs?'], clock, schedule: async () => {}, budgets });
+  await assert.rejects(make({ maxBytes: 5 }, () => 0), e => e.code === 'response_budget');
+  let n = 0;
+  await assert.rejects(make({ maxDurationMs: 1 }, () => ++n * 10), e => e.code === 'deadline');
+});
+
+test('unknown dispatch mode invalidates calculator inventory through normalized input', () => {
+  const raw = run('unknown', { event: 'workflow_dispatch', mode: 'unknown' });
+  const proof = validateProofEnvelope({ version: 1, runs: [raw] }, { attest: () => true });
+  const normalized = normalizeEvidence({ runs: [raw], evaluationAt: T, observationStartedAt: ago(1), observationEndedAt: T }, proof);
+  assert.equal(calculateHealth(normalized, T).rates.collection, null);
+});
+
+test('trusted witness cannot establish success from absent persistence identifiers', () => {
+  const raw = run('no-revision');
+  delete raw.attempts[0].collection.persistence.revision;
+  delete raw.attempts[0].collection.persistence.readbackRevision;
+  const proof = validateProofEnvelope({ version: 1, runs: [raw] }, { attest: () => true });
+  const normalized = normalizeEvidence({ runs: [raw], evaluationAt: T, observationStartedAt: ago(1), observationEndedAt: T }, proof);
+  assert.equal(calculateHealth(normalized, T).rates.collection, null);
+});

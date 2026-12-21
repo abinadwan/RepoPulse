@@ -1,0 +1,35 @@
+// A synthetic witness is not a credential or proof by itself. The independent test verifier
+// receives the complete binding; a raw Boolean or matching hash cannot authenticate itself.
+export function validateProofEnvelope(raw, context = {}, verifyWitness = context.attest) {
+  const unknown = { state: 'unknown', collection: { verified: false }, deployment: { verified: false },
+    historical: { verified: false }, asOfVerified: false, inventoryComplete: false };
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw) || raw.version !== 1 || !Array.isArray(raw.runs) ||
+      raw.runs.length > 5000 || typeof verifyWitness !== 'function') return unknown;
+  const attest = (kind, binding) => {
+    try { return verifyWitness(kind, binding) === true; } catch { return false; }
+  };
+  const bindings = new Map();
+  for (const run of raw.runs) {
+    if (!run || typeof run.id !== 'string' || !Array.isArray(run.attempts)) return unknown;
+    for (const a of run.attempts) {
+      const key = `${run.id}:${a.number}`;
+      if (bindings.has(key)) return unknown;
+      bindings.set(key, {
+        publicationIdentity: a.deployment?.publication?.generated ?? null,
+        stateRevision: a.collection?.persistence?.revision ?? null,
+        collection: typeof a.collection?.persistence?.revision === 'string' && a.collection.persistence.revision.length > 0 &&
+          a.collection.persistence.readbackRevision === a.collection.persistence.revision &&
+          attest('collection', { run: run.id, attempt: a.number, stage: a.collection, expected: context.expected }),
+        deployment: attest('deployment', { run: run.id, attempt: a.number, stage: a.deployment, expected: context.expected }),
+        skippedCollection: attest('skipped-collection', { run: run.id, attempt: a.number, stage: a.collection, expected: context.expected }),
+        skippedDeployment: attest('skipped-deployment', { run: run.id, attempt: a.number, stage: a.deployment, expected: context.expected })
+      });
+    }
+  }
+  const asOfVerified = attest('as-of', { runs: raw.runs, expected: context.expected });
+  const inventoryComplete = attest('inventory', { runs: raw.runs, expected: context.expected });
+  const historical = attest('historical-collection', { timestamp: context.lastVerifiedCollectionAt, expected: context.expected });
+  return { state: 'verified', bindings, asOfVerified, inventoryComplete,
+    historical: { verified: historical, collectedAt: historical ? context.lastVerifiedCollectionAt : null },
+    collection: { verified: false }, deployment: { verified: false } };
+}
