@@ -12,7 +12,8 @@ export async function acquirePages({ transport, initial, allowPrefixes, clock, s
   if (![maxRequests, maxPages, maxRecords, maxBytes, maxDurationMs].every(n => Number.isSafeInteger(n) && n > 0) ||
       !Number.isSafeInteger(maxRetries) || maxRetries < 0 || maxRetries > 3) throw new AcquisitionError('invalid_budget');
   const start = clock(), visited = new Set(), records = [], identities = new Map();
-  let next = initial, pages = 0, requests = 0;
+  let next = initial, pages = 0, requests = 0, bytes = 0;
+  const withinDeadline = () => Number.isFinite(clock()) && clock() >= start && clock() - start <= maxDurationMs;
   const permitted = route => typeof route === 'string' && route.startsWith('/') && !route.startsWith('//') &&
     !/[\\#\s]/.test(route) && !route.includes('..') && allowPrefixes.some(prefix => typeof prefix === 'string' &&
       prefix.startsWith('/') && route.startsWith(prefix));
@@ -23,13 +24,16 @@ export async function acquirePages({ transport, initial, allowPrefixes, clock, s
     visited.add(next);
     let response;
     for (let retry = 0; ; retry++) {
-      if (!Number.isFinite(clock()) || clock() < start || clock() - start > maxDurationMs) throw new AcquisitionError('deadline');
+      if (!withinDeadline()) throw new AcquisitionError('deadline');
       if (++requests > maxRequests) throw new AcquisitionError('request_budget');
       try { response = await transport(next); }
       catch { response = { status: 503 }; }
+      if (!withinDeadline()) throw new AcquisitionError('deadline');
       if (!response || typeof response.status !== 'number') throw new AcquisitionError('invalid_response');
       if ((response.status === 429 || response.status >= 500 && response.status <= 599) && retry < maxRetries) {
-        await schedule((retry + 1) * 100); continue;
+        await schedule((retry + 1) * 100);
+        if (!withinDeadline()) throw new AcquisitionError('deadline');
+        continue;
       }
       break;
     }
@@ -39,7 +43,9 @@ export async function acquirePages({ transport, initial, allowPrefixes, clock, s
     let body;
     try {
       const text = typeof response.body === 'string' ? response.body : JSON.stringify(response.data);
-      if (typeof text !== 'string' || Buffer.byteLength(text) > maxBytes) throw new AcquisitionError('response_budget');
+      if (typeof text !== 'string') throw new AcquisitionError('invalid_json');
+      bytes += Buffer.byteLength(text);
+      if (bytes > maxBytes) throw new AcquisitionError('response_budget');
       body = JSON.parse(text);
     } catch (error) { throw error instanceof AcquisitionError ? error : new AcquisitionError('invalid_json'); }
     if (!body || !Array.isArray(body.records) || !(body.next === null || typeof body.next === 'string')) throw new AcquisitionError('invalid_shape');
@@ -53,5 +59,6 @@ export async function acquirePages({ transport, initial, allowPrefixes, clock, s
     }
     next = body.next;
   }
+  if (!withinDeadline()) throw new AcquisitionError('deadline');
   return { records, pages, requests, diagnostics: [] };
 }

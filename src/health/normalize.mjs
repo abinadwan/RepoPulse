@@ -1,7 +1,9 @@
 // Normalize already-acquired synthetic records. Never trust raw success flags as proof.
 export function normalizeEvidence(input, verification) {
   if (!input || !Array.isArray(input.runs)) throw new TypeError('Invalid synthetic inventory');
-  const bindings = verification?.bindings instanceof Map ? verification.bindings : new Map();
+  const bound = verification?.evidenceIdentity === JSON.stringify(input.runs) &&
+    verification?.observationIdentity === JSON.stringify([input.observationStartedAt, input.observationEndedAt]);
+  const bindings = bound && verification?.bindings instanceof Map ? verification.bindings : new Map();
   const runs = input.runs.map(run => ({
     id: run.id, workflow: run.workflow, ref: run.ref, event: run.event, mode: run.mode, createdAt: run.createdAt,
     attempts: Array.isArray(run.attempts) ? run.attempts.map(a => {
@@ -19,8 +21,8 @@ export function normalizeEvidence(input, verification) {
     }) : null
   }));
   return { runs, snapshotAt: input.observationEndedAt, observationStartedAt: input.observationStartedAt,
-    observationEndedAt: input.observationEndedAt, asOfVerified: verification?.asOfVerified === true,
-    inventoryComplete: verification?.inventoryComplete === true,
-    lastVerifiedCollectionAt: verification?.historical?.verified ? verification.historical.collectedAt : null,
+    observationEndedAt: input.observationEndedAt, asOfVerified: bound && verification?.asOfVerified === true,
+    inventoryComplete: bound && verification?.inventoryComplete === true,
+    lastVerifiedCollectionAt: bound && verification?.historical?.verified ? verification.historical.collectedAt : null,
     servedAt: null };
 }

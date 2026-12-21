@@ -9,6 +9,8 @@ export function validateProofEnvelope(raw, context = {}, verifyWitness = context
     try { return verifyWitness(kind, binding) === true; } catch { return false; }
   };
   const bindings = new Map();
+  const evidenceIdentity = JSON.stringify(raw.runs);
+  const observationIdentity = JSON.stringify([raw.observationStartedAt, raw.observationEndedAt]);
   for (const run of raw.runs) {
     if (!run || typeof run.id !== 'string' || !Array.isArray(run.attempts)) return unknown;
     for (const a of run.attempts) {
@@ -26,10 +28,11 @@ export function validateProofEnvelope(raw, context = {}, verifyWitness = context
       });
     }
   }
-  const asOfVerified = attest('as-of', { runs: raw.runs, expected: context.expected });
-  const inventoryComplete = attest('inventory', { runs: raw.runs, expected: context.expected });
+  const bounded = typeof raw.observationStartedAt === 'string' && typeof raw.observationEndedAt === 'string';
+  const asOfVerified = bounded && attest('as-of', { runs: raw.runs, observationStartedAt: raw.observationStartedAt, observationEndedAt: raw.observationEndedAt, expected: context.expected });
+  const inventoryComplete = bounded && attest('inventory', { runs: raw.runs, observationStartedAt: raw.observationStartedAt, observationEndedAt: raw.observationEndedAt, expected: context.expected });
   const historical = attest('historical-collection', { timestamp: context.lastVerifiedCollectionAt, expected: context.expected });
-  return { state: 'verified', bindings, asOfVerified, inventoryComplete,
+  return { state: 'verified', bindings, evidenceIdentity, observationIdentity, asOfVerified, inventoryComplete,
     historical: { verified: historical, collectedAt: historical ? context.lastVerifiedCollectionAt : null },
     collection: { verified: false }, deployment: { verified: false } };
 }

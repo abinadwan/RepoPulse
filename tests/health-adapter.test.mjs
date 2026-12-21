@@ -53,7 +53,7 @@ test('mock retry is bounded and deterministic, invalid JSON and 401 are terminal
 
 test('self-declared proof flags cannot confer collection or historical publication success', () => {
   const raw = run('r1');
-  const verified = validateProofEnvelope({ version: 1, runs: [raw] }, { attest: () => false });
+  const verified = validateProofEnvelope({ version: 1, runs: [raw], observationStartedAt: ago(1), observationEndedAt: T }, { attest: () => false });
   const normalized = normalizeEvidence({ runs: [raw], evaluationAt: T, observationStartedAt: ago(1), observationEndedAt: T }, verified);
   const result = calculateHealth(normalized, T);
   assert.equal(result.rates.collection, null);
@@ -63,7 +63,7 @@ test('self-declared proof flags cannot confer collection or historical publicati
 
 test('repeated successful pages alone cannot create as-of proof', () => {
   const raw = run('r1');
-  const proof = validateProofEnvelope({ version: 1, runs: [raw] }, { attest: () => false });
+  const proof = validateProofEnvelope({ version: 1, runs: [raw], observationStartedAt: ago(1), observationEndedAt: T }, { attest: () => false });
   const result = calculateHealth(normalizeEvidence({ runs: [raw], evaluationAt: T, observationStartedAt: ago(1), observationEndedAt: T,
     inventoryComplete: true, asOfVerified: true }, proof), T);
   assert.equal(result.rates.pipeline, null);
@@ -72,7 +72,7 @@ test('repeated successful pages alone cannot create as-of proof', () => {
 
 test('trusted synthetic witness establishes complete collection but not deployment publication', () => {
   const raw = run('r1');
-  const verification = validateProofEnvelope({ version: 1, runs: [raw] }, { attest: kind => ['as-of', 'inventory', 'collection'].includes(kind) });
+  const verification = validateProofEnvelope({ version: 1, runs: [raw], observationStartedAt: ago(1), observationEndedAt: T }, { attest: kind => ['as-of', 'inventory', 'collection'].includes(kind) });
   const normalized = normalizeEvidence({ runs: [raw], evaluationAt: T, observationStartedAt: ago(1), observationEndedAt: T }, verification);
   const result = calculateHealth(normalized, T);
   assert.deepEqual(result.rates.collection, { eligible: 1, successful: 1 });
@@ -81,7 +81,7 @@ test('trusted synthetic witness establishes complete collection but not deployme
 
 test('trusted historical served proof must bind exact identities and observation chronology', () => {
   const raw = run('r1');
-  const verification = validateProofEnvelope({ version: 1, runs: [raw] }, { attest: () => true });
+  const verification = validateProofEnvelope({ version: 1, runs: [raw], observationStartedAt: ago(1), observationEndedAt: T }, { attest: () => true });
   const normalized = normalizeEvidence({ runs: [raw], evaluationAt: T, observationStartedAt: ago(1), observationEndedAt: T }, verification);
   assert.deepEqual(calculateHealth(normalized, T).rates.pipeline, { eligible: 1, successful: 1 });
   const mismatched = structuredClone(raw);
@@ -92,7 +92,7 @@ test('trusted historical served proof must bind exact identities and observation
 
 test('raw publication flags cannot override missing independent deployment witness', () => {
   const raw = run('r1');
-  const proof = validateProofEnvelope({ version: 1, runs: [raw] }, { attest: kind => kind !== 'deployment' });
+  const proof = validateProofEnvelope({ version: 1, runs: [raw], observationStartedAt: ago(1), observationEndedAt: T }, { attest: kind => kind !== 'deployment' });
   const normalized = normalizeEvidence({ runs: [raw], evaluationAt: T, observationStartedAt: ago(1), observationEndedAt: T }, proof);
   assert.equal(calculateHealth(normalized, T).rates.deployment, null);
 });
@@ -103,11 +103,18 @@ test('acquisition budgets prevent oversized response and expired observation', a
   await assert.rejects(make({ maxBytes: 5 }, () => 0), e => e.code === 'response_budget');
   let n = 0;
   await assert.rejects(make({ maxDurationMs: 1 }, () => ++n * 10), e => e.code === 'deadline');
+  let time = 0;
+  await assert.rejects(acquirePages({ transport: async () => { time = 100; return { status: 200, data: { records: [], next: null } }; },
+    initial: '/runs?page=1', allowPrefixes: ['/runs?'], clock: () => time, schedule: async () => {}, budgets: { maxDurationMs: 1 } }),
+    e => e.code === 'deadline');
+  await assert.rejects(acquirePages({ transport: async route => ({ status: 200, data: { records: [{ id: route, value: 'x'.repeat(20) }],
+      next: route === '/runs?page=1' ? '/runs?page=2' : null } }), initial: '/runs?page=1', allowPrefixes: ['/runs?'],
+    clock: () => 0, schedule: async () => {}, budgets: { maxBytes: 100 } }), e => e.code === 'response_budget');
 });
 
 test('unknown dispatch mode invalidates calculator inventory through normalized input', () => {
   const raw = run('unknown', { event: 'workflow_dispatch', mode: 'unknown' });
-  const proof = validateProofEnvelope({ version: 1, runs: [raw] }, { attest: () => true });
+  const proof = validateProofEnvelope({ version: 1, runs: [raw], observationStartedAt: ago(1), observationEndedAt: T }, { attest: () => true });
   const normalized = normalizeEvidence({ runs: [raw], evaluationAt: T, observationStartedAt: ago(1), observationEndedAt: T }, proof);
   assert.equal(calculateHealth(normalized, T).rates.collection, null);
 });
@@ -116,7 +123,27 @@ test('trusted witness cannot establish success from absent persistence identifie
   const raw = run('no-revision');
   delete raw.attempts[0].collection.persistence.revision;
   delete raw.attempts[0].collection.persistence.readbackRevision;
-  const proof = validateProofEnvelope({ version: 1, runs: [raw] }, { attest: () => true });
+  const proof = validateProofEnvelope({ version: 1, runs: [raw], observationStartedAt: ago(1), observationEndedAt: T }, { attest: () => true });
   const normalized = normalizeEvidence({ runs: [raw], evaluationAt: T, observationStartedAt: ago(1), observationEndedAt: T }, proof);
   assert.equal(calculateHealth(normalized, T).rates.collection, null);
+});
+
+test('verification cannot be replayed over changed stage outcome or observation cutoff', () => {
+  const original = run('r1');
+  const proof = validateProofEnvelope({ version: 1, runs: [original], observationStartedAt: ago(1), observationEndedAt: T }, { attest: () => true });
+  const changed = structuredClone(original);
+  changed.attempts[0].deployment.conclusion = 'failure';
+  const altered = normalizeEvidence({ runs: [changed], evaluationAt: T, observationStartedAt: ago(1), observationEndedAt: T }, proof);
+  assert.equal(calculateHealth(altered, T).rates.pipeline, null);
+  const moved = normalizeEvidence({ runs: [original], evaluationAt: T, observationStartedAt: ago(2), observationEndedAt: T }, proof);
+  assert.equal(calculateHealth(moved, T).rates.pipeline, null);
+});
+
+test('publication success cannot be asserted solely by raw Boolean claims', () => {
+  const raw = run('r1');
+  const unsafe = structuredClone(raw);
+  unsafe.attempts[0].deployment.publication.servedVerified = false;
+  const proof = validateProofEnvelope({ version: 1, runs: [unsafe], observationStartedAt: ago(1), observationEndedAt: T }, { attest: () => true });
+  const normalized = normalizeEvidence({ runs: [unsafe], observationStartedAt: ago(1), observationEndedAt: T }, proof);
+  assert.equal(calculateHealth(normalized, T).rates.deployment, null);
 });
