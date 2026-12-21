@@ -214,3 +214,11 @@ test('publication identities must bind revision, artifact, deployment and histor
     assert.equal(calculateHealth(normalized, T).rates.deployment, null);
   }
 });
+
+test('served observation outside bounded observation interval cannot prove publication', () => {
+  const raw = run('r1');
+  raw.attempts[0].deployment.publication.servedObservationAt = ago(0.9);
+  const proof = validateProofEnvelope({ version: 1, runs: [raw], observationStartedAt: ago(0.5), observationEndedAt: T }, { attest: () => true });
+  const result = calculateHealth(normalizeEvidence({ runs: [raw], observationStartedAt: ago(0.5), observationEndedAt: T }, proof), T);
+  assert.equal(result.rates.deployment, null);
+});

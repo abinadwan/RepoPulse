@@ -19,7 +19,9 @@ export function validateProofEnvelope(raw, context = {}, verifyWitness = context
     const collected = instant(a.collection?.completedAt), deployed = instant(a.deployment?.completedAt),
       served = instant(p.servedObservationAt), finished = instant(a.completedAt);
     return collected !== null && deployed !== null && served !== null && finished !== null &&
-      instant(a.startedAt) <= collected && collected <= deployed && deployed <= served && served <= instant(raw.observationEndedAt) &&
+      instant(a.startedAt) !== null && instant(raw.observationStartedAt) !== null && instant(raw.observationEndedAt) !== null &&
+      instant(a.startedAt) <= collected && collected <= deployed && deployed <= served &&
+      instant(raw.observationStartedAt) <= served && served <= instant(raw.observationEndedAt) &&
       served <= finished && run.id !== undefined;
   };
   const bindings = new Map();
