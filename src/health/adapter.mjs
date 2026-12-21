@@ -4,11 +4,18 @@ import { normalizeEvidence } from './normalize.mjs';
 // The reference set is configured by the synthetic test operator, never taken from
 // a transport response. This is not authentication of operational GitHub evidence.
 const canonical = value => JSON.stringify(value);
+const configured = new WeakMap();
+export function createSyntheticVerifier(reference) {
+  if (!reference || !Array.isArray(reference.runs)) throw new TypeError('Invalid synthetic reference');
+  const verifier = Object.freeze({});
+  configured.set(verifier, structuredClone(reference));
+  return verifier;
+}
 const withheld = (runs, started, ended) => normalizeEvidence({ runs, observationStartedAt: started,
   observationEndedAt: ended }, null);
 
 export async function acquireSyntheticHealth({ transport, reconcileTransport = transport, clock, schedule, budgets = {},
-  evaluationAt, observationStartedAt, observationEndedAt, expected, references }) {
+  evaluationAt, observationStartedAt, observationEndedAt, expected, verifier }) {
   if (typeof transport !== 'function' || typeof clock !== 'function' || typeof schedule !== 'function' ||
       !expected || !Number.isFinite(Date.parse(evaluationAt)) || !Number.isFinite(Date.parse(observationStartedAt)) ||
       !Number.isFinite(Date.parse(observationEndedAt))) throw new TypeError('Invalid synthetic adapter configuration');
@@ -23,6 +30,7 @@ export async function acquireSyntheticHealth({ transport, reconcileTransport = t
   try { second = await collect(reconcileTransport); }
   catch { return withheld(first.records, observationStartedAt, observationEndedAt); }
   const reconciliation = reconcileInventory(first.records, second.records, expected);
+  const references = configured.get(verifier);
   const exactRunFields = new Set(['id', 'workflow', 'ref', 'event', 'mode', 'createdAt', 'attempts', 'installation', 'repository', 'path']);
   if (first.records.some(run => Object.keys(run).some(key => !exactRunFields.has(key))))
     return withheld(first.records, observationStartedAt, observationEndedAt);

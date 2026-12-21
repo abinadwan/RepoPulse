@@ -4,7 +4,7 @@ import { acquirePages, acquireWindow, reconcileInventory } from '../src/health/a
 import { validateProofEnvelope } from '../src/health/provenance.mjs';
 import { normalizeEvidence } from '../src/health/normalize.mjs';
 import { calculateHealth } from '../src/health/calculate.mjs';
-import { acquireSyntheticHealth } from '../src/health/adapter.mjs';
+import { acquireSyntheticHealth, createSyntheticVerifier } from '../src/health/adapter.mjs';
 
 const T = '2026-01-31T12:00:00.000Z';
 const ago = hours => new Date(Date.parse(T) - hours * 3600000).toISOString();
@@ -22,11 +22,12 @@ test('integrated synthetic pipeline requires independent reference and reconcile
   const expected = { installation: 'install-1', repository: 'repo-1', workflow: 'RepoPulse', path: '.github/workflows/collect.yml', ref: 'refs/heads/main' };
   const transport = async route => ({ status: 200, data: { records: [item], next: null } });
   const options = { transport, clock: () => Date.parse(T), schedule: async () => {}, evaluationAt: T,
-    observationStartedAt: ago(1), observationEndedAt: T, expected, references: { runs: [structuredClone(item)],
-      observationStartedAt: ago(1), observationEndedAt: T, evaluationAt: T, asOf: true } };
+    observationStartedAt: ago(1), observationEndedAt: T, expected, verifier: createSyntheticVerifier({ runs: [structuredClone(item)],
+      observationStartedAt: ago(1), observationEndedAt: T, evaluationAt: T, asOf: true }) };
   const positive = await acquireSyntheticHealth(options);
   assert.deepEqual(calculateHealth(positive, T).rates.pipeline, { successful: 1, eligible: 1 });
-  assert.equal(calculateHealth(await acquireSyntheticHealth({ ...options, references: { ...options.references, asOf: false } }), T).rates.pipeline, null);
+  assert.equal(calculateHealth(await acquireSyntheticHealth({ ...options, verifier: createSyntheticVerifier({ runs: [item],
+    observationStartedAt: ago(1), observationEndedAt: T, evaluationAt: T, asOf: false }) }), T).rates.pipeline, null);
   const shifted = structuredClone(item);
   shifted.attempts[0].jobs[0].id = 'changed';
   assert.equal(calculateHealth(await acquireSyntheticHealth({ ...options, reconcileTransport: async () => ({ status: 200,
@@ -34,28 +35,42 @@ test('integrated synthetic pipeline requires independent reference and reconcile
   assert.equal(calculateHealth(await acquireSyntheticHealth({ ...options, reconcileTransport: null }), T).rates.pipeline, null);
   const raw = structuredClone(item); raw.asOfVerified = true; raw.inventoryComplete = true; raw.references = options.references;
   assert.equal(calculateHealth(await acquireSyntheticHealth({ ...options, transport: async () => ({ status: 200,
-    data: { records: [raw], next: null } }), references: { ...options.references, runs: [raw] } }), T).rates.pipeline, null);
+    data: { records: [raw], next: null } }), verifier: createSyntheticVerifier({ runs: [raw],
+      observationStartedAt: ago(1), observationEndedAt: T, evaluationAt: T, asOf: true }) }), T).rates.pipeline, null);
   assert.equal(calculateHealth(await acquireSyntheticHealth({ ...options, budgets: { maxRequests: 1 } }), T).rates.pipeline, null);
+  assert.equal(calculateHealth(await acquireSyntheticHealth({ ...options, verifier: { ...options.verifier } }), T).rates.pipeline, null);
   const noPersistence = structuredClone(item);
   delete noPersistence.attempts[0].collection.persistence.readbackAt;
   const noPersistenceResult = await acquireSyntheticHealth({ ...options,
     transport: async () => ({ status: 200, data: { records: [noPersistence], next: null } }),
-    references: { ...options.references, runs: [noPersistence] } });
+    verifier: createSyntheticVerifier({ runs: [noPersistence], observationStartedAt: ago(1), observationEndedAt: T, evaluationAt: T, asOf: true }) });
   assert.equal(calculateHealth(noPersistenceResult, T).rates.collection, null);
   const noPublication = structuredClone(item);
   delete noPublication.attempts[0].deployment.publication.servedObservationAt;
   const noPublicationResult = await acquireSyntheticHealth({ ...options,
     transport: async () => ({ status: 200, data: { records: [noPublication], next: null } }),
-    references: { ...options.references, runs: [noPublication] } });
+    verifier: createSyntheticVerifier({ runs: [noPublication], observationStartedAt: ago(1), observationEndedAt: T, evaluationAt: T, asOf: true }) });
   assert.equal(calculateHealth(noPublicationResult, T).rates.deployment, null);
   const noJob = structuredClone(item); noJob.attempts[0].jobs[0].id = '';
   assert.equal(calculateHealth(await acquireSyntheticHealth({ ...options,
     transport: async () => ({ status: 200, data: { records: [noJob], next: null } }),
-    references: { ...options.references, runs: [noJob] } }), T).rates.collection, null);
+    verifier: createSyntheticVerifier({ runs: [noJob], observationStartedAt: ago(1), observationEndedAt: T, evaluationAt: T, asOf: true }) }), T).rates.collection, null);
   const unknownMode = structuredClone(item); unknownMode.event = 'workflow_dispatch'; unknownMode.mode = 'unknown';
   assert.equal(calculateHealth(await acquireSyntheticHealth({ ...options,
     transport: async () => ({ status: 200, data: { records: [unknownMode], next: null } }),
-    references: { ...options.references, runs: [unknownMode] } }), T).rates.collection, null);
+    verifier: createSyntheticVerifier({ runs: [unknownMode], observationStartedAt: ago(1), observationEndedAt: T, evaluationAt: T, asOf: true }) }), T).rates.collection, null);
+});
+
+test('integrated adapter does not treat same-payload reference clone as independent witness', async () => {
+  const item = run('forged', { installation: 'install-1', repository: 'repo-1', path: '.github/workflows/collect.yml' });
+  item.attempts[0].collection.persistence.persistedAt = ago(2.5);
+  item.attempts[0].collection.persistence.readbackAt = ago(2.25);
+  item.attempts[0].jobs = [{ id: 'collect', runId: item.id, attempt: 1, stage: 'collection', conclusion: 'success' }];
+  const result = await acquireSyntheticHealth({ transport: async () => ({ status: 200, data: { records: [item], next: null } }),
+    clock: () => Date.parse(T), schedule: async () => {}, evaluationAt: T, observationStartedAt: ago(1), observationEndedAt: T,
+    expected: { installation: 'install-1', repository: 'repo-1', workflow: 'RepoPulse', path: '.github/workflows/collect.yml', ref: 'refs/heads/main' },
+    references: { runs: [structuredClone(item)], observationStartedAt: ago(1), observationEndedAt: T, evaluationAt: T, asOf: true } });
+  assert.equal(calculateHealth(result, T).rates.collection, null);
 });
 
 test('mock traversal follows two approved pages, deduplicates identical records and never touches global fetch', async () => {
