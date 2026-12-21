@@ -9,7 +9,7 @@ const publication = { generated: 'feed-a', uploaded: 'feed-a', deployed: 'feed-a
   revisionMatches: true, deploymentIdMatches: true, servedVerified: true };
 const attempt = (number = 1, overrides = {}) => ({ number, status: 'completed', startedAt: ago(3), completedAt: ago(0.5), collection: { conclusion: 'success', completedAt: ago(2), persistence: proof, completeness: 'complete', metrics: { views: { state: 'available', value: 0 }, clones: { state: 'missing', value: null } } }, deployment: { conclusion: 'success', completedAt: ago(1), publication }, ...overrides });
 const run = (id, attempts = [attempt()], overrides = {}) => ({ id, workflow: 'RepoPulse', ref: 'refs/heads/main', event: 'schedule', mode: 'collect', createdAt: ago(24), attempts, ...overrides });
-const evidence = (runs = [run('run-a')], overrides = {}) => ({ snapshotAt: T, inventoryComplete: true, runs, ...overrides });
+const evidence = (runs = [run('run-a')], overrides = {}) => ({ snapshotAt: T, observationStartedAt: ago(0.1), observationEndedAt: T, asOfVerified: true, inventoryComplete: true, runs, ...overrides });
 const health = (input, at = T) => calculateHealth(input, at);
 
 test('freshness exact boundaries and missing, invalid and future collection timestamps', () => {
@@ -64,7 +64,7 @@ test('cancelled, timed out, skipped and incomplete stages never count as success
   assert.deepEqual(r.rates.collection, { successful: 0, eligible: 4 });
   assert.deepEqual(r.rates.deployment, { successful: 0, eligible: 4 });
   assert.deepEqual(r.rates.pipeline, { successful: 0, eligible: 4 });
-  assert.equal(r.latest.collection, 'cancelled');
+  assert.equal(r.latest.collection, 'unknown'); // equal attempt starts cannot establish one latest operation
 });
 
 test('latest attempt deduplicates reruns and active rerun excludes earlier terminal attempt', () => {
@@ -221,4 +221,75 @@ test('deployment preceding collection cannot prove same-attempt publication', ()
   assert.equal(r.latest.deployment, 'unknown');
   assert.equal(r.latest.pipeline, 'unknown');
   assert.equal(r.rates.pipeline, null);
+});
+
+test('verified timestamp-less skipped jobs count as nonsuccess, missing jobs do not', () => {
+  const skipped = attempt(1, { deployment: { conclusion: 'skipped', completedAt: null, terminalObserved: true, inventoryComplete: true } });
+  const result = health(evidence([run('skip', [skipped])]));
+  assert.equal(result.latest.deployment, 'skipped');
+  assert.deepEqual(result.rates.deployment, { successful: 0, eligible: 1 });
+  for (const deployment of [null, { conclusion: 'skipped', completedAt: null }, { conclusion: 'skipped', completedAt: null, terminalObserved: true, inventoryComplete: false }]) {
+    assert.equal(health(evidence([run('missing', [attempt(1, { deployment })])])).rates.deployment, null);
+  }
+});
+
+test('terminal evidence never promotes untimed success, failure, cancellation or timeout', () => {
+  for (const conclusion of ['success', 'failure', 'cancelled', 'timed_out']) {
+    const result = health(evidence([run('untimed', [attempt(1, { deployment: { conclusion, completedAt: null, terminalObserved: true, inventoryComplete: true, publication } })])]));
+    assert.equal(result.latest.deployment, 'unknown');
+    assert.equal(result.rates.deployment, null);
+  }
+  assert.equal(health(evidence([run('updated', [attempt(1, { completedAt: null, updated_at: T })])])).rates.collection, null);
+});
+
+test('unknown potentially eligible dispatch invalidates rates without excluding verified initialize', () => {
+  const good = run('good');
+  const unknown = run('unknown-mode', [attempt()], { event: 'workflow_dispatch', mode: 'unknown' });
+  const initialize = run('initialize', [attempt()], { event: 'workflow_dispatch', mode: 'initialize' });
+  assert.equal(health(evidence([good, unknown])).rates.collection, null);
+  assert.deepEqual(health(evidence([good, initialize])).rates.collection, { successful: 1, eligible: 1 });
+  assert.deepEqual(health(evidence([good, run('manual', [attempt()], { event: 'workflow_dispatch', mode: 'collect' })])).rates.collection,
+    { successful: 2, eligible: 2 });
+  assert.equal(health(evidence([good, run('bad-time', [attempt()], { event: 'workflow_dispatch', createdAt: 'not-a-time' })])).rates.collection, null);
+});
+
+test('bounded observation allows verified historical facts but not unsupported current claims', () => {
+  const historicalAttempt = attempt(1, { startedAt: ago(4), completedAt: ago(1.5), collection: { ...attempt().collection, completedAt: ago(3) }, deployment: { ...attempt().deployment, completedAt: ago(2) } });
+  const observed = evidence([run('observed', [historicalAttempt])], { snapshotAt: ago(1), observationStartedAt: ago(2), observationEndedAt: ago(1), asOfVerified: true });
+  const result = health(observed);
+  assert.equal(result.rates.collection, null);
+  assert.equal(result.latest.collection, 'unknown');
+  assert.equal(result.freshness.ageHours, 3);
+  const staleCandidate = health(evidence([run('legacy')], { observationStartedAt: undefined, observationEndedAt: undefined, asOfVerified: undefined }));
+  assert.equal(staleCandidate.rates.collection, null);
+  assert.equal(staleCandidate.latest.collection, 'unknown');
+  const current = health(evidence([run('current')], { observationStartedAt: ago(1), observationEndedAt: T, asOfVerified: true }));
+  assert.deepEqual(current.rates.collection, { successful: 1, eligible: 1 });
+  for (const bad of [
+    { observationStartedAt: T, observationEndedAt: ago(1), asOfVerified: true },
+    { observationStartedAt: ago(1), observationEndedAt: new Date(Date.parse(T) + 1).toISOString(), asOfVerified: true },
+    { observationStartedAt: ago(1), observationEndedAt: T, asOfVerified: false }
+  ]) assert.equal(health(evidence([run('bad')], bad)).rates.collection, null);
+});
+
+test('latest operation follows verified attempt start, not logical run creation', () => {
+  const older = run('older', [attempt(1, { startedAt: ago(20), completedAt: ago(19) }), attempt(2, { startedAt: ago(1), completedAt: ago(0.5), collection: { ...attempt().collection, completedAt: ago(0.8), conclusion: 'failure' }, deployment: { conclusion: 'skipped', completedAt: ago(0.7) } })], { createdAt: ago(25) });
+  const newer = run('newer', [attempt(1, { startedAt: ago(10), completedAt: ago(9), collection: { ...attempt().collection, completedAt: ago(9.5) }, deployment: { ...attempt().deployment, completedAt: ago(9.2) } })], { createdAt: ago(12) });
+  assert.equal(health(evidence([newer, older])).latest.collection, 'failed');
+  assert.equal(health(evidence([older, newer])).latest.collection, 'failed');
+  assert.deepEqual(health(evidence([older, newer])).rates.collection, { successful: 1, eligible: 2 });
+  const shuffled = { ...older, attempts: [...older.attempts].reverse() };
+  assert.equal(health(evidence([newer, shuffled])).latest.collection, 'failed');
+});
+
+test('verified collection completion controls precise freshness, not workflow end or later readback', () => {
+  for (const [ms, expected] of [[30 * 3600000, 'fresh'], [30 * 3600000 + 1, 'stale'], [48 * 3600000, 'stale'], [48 * 3600000 + 1, 'critical']]) {
+    const completed = new Date(Date.parse(T) - ms).toISOString();
+    const a = attempt(1, { startedAt: new Date(Date.parse(completed) - 3600000).toISOString(), completedAt: ago(0.5),
+      collection: { ...attempt().collection, completedAt: completed, persistence: { ...proof, persistedAt: new Date(Date.parse(completed) - 1000).toISOString(), readbackAt: completed, verifiedAt: ago(0.25) } },
+      deployment: { ...attempt().deployment, completedAt: ago(0.75) } });
+    assert.equal(health(evidence([run('boundary', [a], { createdAt: new Date(Date.parse(completed) - 7200000).toISOString() })])).freshness.status, expected);
+  }
+  const bad = attempt(1, { collection: { ...attempt().collection, persistence: { ...proof, persistedAt: ago(1), readbackAt: ago(0.5) } } });
+  assert.equal(health(evidence([run('late-readback', [bad])])).freshness.status, 'unknown');
 });
