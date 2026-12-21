@@ -7,7 +7,7 @@ const ago = hours => new Date(Date.parse(T) - hours * 3600000).toISOString();
 const proof = { revisionMatches: true, readback: true };
 const publication = { generated: 'feed-a', uploaded: 'feed-a', deployed: 'feed-a', served: 'feed-a', deploymentSucceeded: true,
   revisionMatches: true, deploymentIdMatches: true, servedVerified: true };
-const attempt = (number = 1, overrides = {}) => ({ number, status: 'completed', collection: { conclusion: 'success', completedAt: ago(2), persistence: proof, completeness: 'complete', metrics: { views: { state: 'available', value: 0 }, clones: { state: 'missing', value: null } } }, deployment: { conclusion: 'success', completedAt: ago(1), publication }, ...overrides });
+const attempt = (number = 1, overrides = {}) => ({ number, status: 'completed', startedAt: ago(3), completedAt: ago(0.5), collection: { conclusion: 'success', completedAt: ago(2), persistence: proof, completeness: 'complete', metrics: { views: { state: 'available', value: 0 }, clones: { state: 'missing', value: null } } }, deployment: { conclusion: 'success', completedAt: ago(1), publication }, ...overrides });
 const run = (id, attempts = [attempt()], overrides = {}) => ({ id, workflow: 'RepoPulse', ref: 'refs/heads/main', event: 'schedule', mode: 'collect', createdAt: ago(24), attempts, ...overrides });
 const evidence = (runs = [run('run-a')], overrides = {}) => ({ snapshotAt: T, inventoryComplete: true, runs, ...overrides });
 const health = (input, at = T) => calculateHealth(input, at);
@@ -66,8 +66,8 @@ test('cancelled, timed out, skipped and incomplete stages never count as success
 });
 
 test('latest attempt deduplicates reruns and active rerun excludes earlier terminal attempt', () => {
-  const recovered = run('recovered', [attempt(1, { collection: { ...attempt().collection, conclusion: 'failure' } }), attempt(2)]);
-  const pending = run('pending', [attempt(), attempt(2, { status: 'in_progress', collection: null, deployment: null })], { createdAt: ago(12) });
+  const recovered = run('recovered', [attempt(1, { startedAt: ago(22), completedAt: ago(20), collection: { ...attempt().collection, conclusion: 'failure' } }), attempt(2)]);
+  const pending = run('pending', [attempt(1, { startedAt: ago(11), completedAt: ago(10) }), attempt(2, { status: 'in_progress', startedAt: ago(1), completedAt: null, collection: null, deployment: null })], { createdAt: ago(12) });
   const r = health(evidence([recovered, pending]));
   assert.equal(r.rates.active, 1);
   assert.deepEqual(r.rates.pipeline, { successful: 1, eligible: 1 });
@@ -162,4 +162,22 @@ test('most recent verified collection governs freshness regardless of evidence s
   const r = health(evidence([run('newer', [attempt()])], { lastVerifiedCollectionAt: ago(70) }));
   assert.equal(r.freshness.status, 'fresh');
   assert.equal(r.freshness.ageHours, 2);
+});
+
+test('terminal attempt must finish by snapshot for latest success or denominator', () => {
+  for (const terminal of [undefined, new Date(Date.parse(T) + 1).toISOString(), 'invalid']) {
+    const candidate = run('terminal-unknown', [attempt(1, { completedAt: terminal })]);
+    const result = health(evidence([candidate]));
+    assert.equal(result.latest.pipeline, 'unknown');
+    assert.equal(result.rates.collection, null);
+    assert.equal(result.rates.deployment, null);
+    assert.equal(result.rates.pipeline, null);
+  }
+});
+
+test('attempt that begins after snapshot cannot replace earlier terminal attempt', () => {
+  const candidate = run('late-rerun', [attempt(1), attempt(2, { status: 'in_progress', startedAt: new Date(Date.parse(T) + 1).toISOString(), completedAt: null, collection: null, deployment: null })]);
+  const result = health(evidence([candidate]));
+  assert.equal(result.latest.pipeline, 'unknown');
+  assert.equal(result.rates.pipeline, null);
 });

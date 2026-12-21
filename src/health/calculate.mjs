@@ -64,10 +64,16 @@ export function calculateHealth(evidence, evaluationAt) {
     if (typeof r.id !== 'string' || !r.id || ids.has(r.id) || !Array.isArray(r.attempts) || !r.attempts.length) { inconsistent = true; continue; }
     ids.add(r.id);
     const attempts = [...r.attempts].sort((a, b) => a.number - b.number);
-    if (attempts.some((a, i) => !Number.isSafeInteger(a.number) || a.number < 1 || i && a.number === attempts[i - 1].number)) { inconsistent = true; continue; }
+    if (attempts.some((a, i) => !object(a) || !Number.isSafeInteger(a.number) || a.number < 1 ||
+      i && a.number === attempts[i - 1].number || stamp(a.startedAt) === null ||
+      stamp(a.startedAt) < stamp(r.createdAt) || stamp(a.startedAt) > snapshotInstant ||
+      i && stamp(a.startedAt) < stamp(attempts[i - 1].startedAt))) { inconsistent = true; continue; }
     const last = attempts.at(-1);
     if (last.status === 'queued' || last.status === 'in_progress') { active++; continue; }
-    if (last.status !== 'completed') { inconsistent = true; continue; }
+    if (last.status !== 'completed' || stamp(last.completedAt) === null || stamp(last.completedAt) < stamp(last.startedAt) ||
+        stamp(last.completedAt) > snapshotInstant || stamp(last.completedAt) > at ||
+        attempts.some((a, i) => i < attempts.length - 1 && (a.status !== 'completed' || stamp(a.completedAt) === null ||
+          stamp(a.completedAt) > stamp(attempts[i + 1].startedAt)))) { inconsistent = true; continue; }
     completed.push({ run: r, attempt: last, result: classify(last, at, snapshotInstant) });
   }
   const mostRecent = eligible.toSorted((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))[0];
