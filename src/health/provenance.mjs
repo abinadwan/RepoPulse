@@ -8,6 +8,20 @@ export function validateProofEnvelope(raw, context = {}, verifyWitness = context
   const attest = (kind, binding) => {
     try { return verifyWitness(kind, binding) === true; } catch { return false; }
   };
+  const instant = value => typeof value === 'string' && !Number.isNaN(Date.parse(value)) ? Date.parse(value) : null;
+  const publicationValid = (run, a) => {
+    const p = a.deployment?.publication, c = a.collection?.persistence;
+    if (!p || !c || typeof p.revision !== 'string' || !p.revision || p.revision !== c.revision ||
+        typeof p.artifactId !== 'string' || !p.artifactId || p.uploadedArtifactId !== p.artifactId ||
+        typeof p.deploymentId !== 'string' || !p.deploymentId || p.historical !== true ||
+        typeof p.generated !== 'string' || !p.generated || p.generated !== p.uploaded ||
+        p.uploaded !== p.deployed || p.deployed !== p.served) return false;
+    const collected = instant(a.collection?.completedAt), deployed = instant(a.deployment?.completedAt),
+      served = instant(p.servedObservationAt), finished = instant(a.completedAt);
+    return collected !== null && deployed !== null && served !== null && finished !== null &&
+      instant(a.startedAt) <= collected && collected <= deployed && deployed <= served && served <= instant(raw.observationEndedAt) &&
+      served <= finished && run.id !== undefined;
+  };
   const bindings = new Map();
   const evidenceIdentity = JSON.stringify(raw.runs);
   const observationIdentity = JSON.stringify([raw.observationStartedAt, raw.observationEndedAt]);
@@ -22,7 +36,9 @@ export function validateProofEnvelope(raw, context = {}, verifyWitness = context
         collection: typeof a.collection?.persistence?.revision === 'string' && a.collection.persistence.revision.length > 0 &&
           a.collection.persistence.readbackRevision === a.collection.persistence.revision &&
           attest('collection', { run: run.id, attempt: a.number, stage: a.collection, expected: context.expected }),
-        deployment: attest('deployment', { run: run.id, attempt: a.number, stage: a.deployment, expected: context.expected }),
+        deployment: publicationValid(run, a) && attest('deployment', { run: run.id, attempt: a.number,
+          collection: a.collection, stage: a.deployment, observationStartedAt: raw.observationStartedAt,
+          observationEndedAt: raw.observationEndedAt, expected: context.expected }),
         skippedCollection: attest('skipped-collection', { run: run.id, attempt: a.number, stage: a.collection, expected: context.expected }),
         skippedDeployment: attest('skipped-deployment', { run: run.id, attempt: a.number, stage: a.deployment, expected: context.expected })
       });

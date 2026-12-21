@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { acquirePages } from '../src/health/acquire.mjs';
+import { acquirePages, acquireWindow, reconcileInventory } from '../src/health/acquire.mjs';
 import { validateProofEnvelope } from '../src/health/provenance.mjs';
 import { normalizeEvidence } from '../src/health/normalize.mjs';
 import { calculateHealth } from '../src/health/calculate.mjs';
@@ -10,7 +10,7 @@ const ago = hours => new Date(Date.parse(T) - hours * 3600000).toISOString();
 const run = (id, more = {}) => ({ id, workflow: 'RepoPulse', ref: 'refs/heads/main', event: 'schedule', mode: 'collect', createdAt: ago(24),
   attempts: [{ number: 1, status: 'completed', startedAt: ago(3), completedAt: ago(0.5),
     collection: { conclusion: 'success', completedAt: ago(2), persistence: { revision: 'state-a', readbackRevision: 'state-a', revisionMatches: true, readback: true } },
-    deployment: { conclusion: 'success', completedAt: ago(1), publication: { generated: 'feed', uploaded: 'feed', deployed: 'feed', served: 'feed', deploymentSucceeded: true, revisionMatches: true, deploymentIdMatches: true, servedVerified: true } } }], ...more });
+    deployment: { conclusion: 'success', completedAt: ago(1), publication: { generated: 'feed', uploaded: 'feed', deployed: 'feed', served: 'feed', deploymentSucceeded: true, revisionMatches: true, deploymentIdMatches: true, servedVerified: true, revision: 'state-a', artifactId: 'artifact-a', uploadedArtifactId: 'artifact-a', deploymentId: 'deploy-a', servedObservationAt: ago(0.75), historical: true } } }], ...more });
 
 test('mock traversal follows two approved pages, deduplicates identical records and never touches global fetch', async () => {
   const original = globalThis.fetch;
@@ -24,6 +24,47 @@ test('mock traversal follows two approved pages, deduplicates identical records 
     assert.deepEqual(result.records.map(x => x.id), ['r1', 'r2']);
     assert.deepEqual(seen, ['/runs?page=1', '/runs?page=2']);
   } finally { globalThis.fetch = original; }
+});
+
+test('strict route family rejects prefix confusion and ambiguous encoded paths', async () => {
+  for (const route of ['/runs-private?page=1', '/runs?page=1&evil=1', '/runs?page=1&page=2',
+    '/runs/%2e%2e?page=1', '/runs?page=%2f', 'https://api.github.com/runs?page=1']) {
+    let called = false;
+    await assert.rejects(acquirePages({ transport: async () => { called = true; return { status: 200, data: { records: [], next: null } }; },
+      initial: route, allowPrefixes: ['/runs'], clock: () => 0, schedule: async () => {} }), e => e.code === 'unapproved_route');
+    assert.equal(called, false);
+  }
+});
+
+test('capped half-open windows subdivide with shared budgets', async () => {
+  const seen = [];
+  const transport = async route => { seen.push(route); const q = new URL(route, 'https://synthetic.invalid').searchParams;
+    const start = Number(q.get('start')), end = Number(q.get('end'));
+    return { status: 200, data: end - start > 2 ? { records: [], next: null, capped: true } :
+      { records: [{ id: String(start), start }], next: null, capped: false } }; };
+  const result = await acquireWindow({ transport, start: 0, end: 8, clock: () => 0, schedule: async () => {},
+    budgets: { maxDepth: 3, minWindowMs: 1, maxRequests: 8 } });
+  assert.deepEqual(result.records.map(r => r.start), [0, 2, 4, 6]);
+  assert.equal(seen.length, 7);
+  await assert.rejects(acquireWindow({ transport, start: 0, end: 8, clock: () => 0, schedule: async () => {},
+    budgets: { maxDepth: 3, minWindowMs: 1, maxRequests: 3 } }), e => e.code === 'request_budget');
+  await assert.rejects(acquireWindow({ transport, start: 0, end: 8, clock: () => 0, schedule: async () => {},
+    budgets: { maxDepth: 1, minWindowMs: 1 } }), e => e.code === 'subdivision_depth');
+});
+
+test('reconciliation withholds a changed run, attempt or job inventory', () => {
+  const source = run('r1');
+  const expected = { installation: 'fixture-install', repository: 'fixture-repo', workflow: 'RepoPulse', path: '.github/workflows/collect.yml', ref: 'refs/heads/main' };
+  source.installation = expected.installation; source.repository = expected.repository; source.path = expected.path;
+  source.attempts[0].jobs = [{ id: 'job-a', runId: 'r1', attempt: 1, stage: 'collection', conclusion: 'success' }];
+  assert.equal(reconcileInventory([source], [structuredClone(source)], expected).consistent, true);
+  const changed = structuredClone(source);
+  changed.attempts[0].jobs[0].id = 'job-b';
+  assert.equal(reconcileInventory([source], [changed], expected).consistent, false);
+  const rerun = structuredClone(source);
+  rerun.attempts.push({ number: 2, status: 'in_progress', startedAt: ago(0.2), jobs: [] });
+  assert.equal(reconcileInventory([source], [rerun], expected).consistent, false);
+  assert.equal(reconcileInventory([source], [source, run('new')], expected).consistent, false);
 });
 
 test('mock acquisition rejects cycle, external continuation, contradictory duplicate and budget exhaustion', async () => {
@@ -146,4 +187,30 @@ test('publication success cannot be asserted solely by raw Boolean claims', () =
   const proof = validateProofEnvelope({ version: 1, runs: [unsafe], observationStartedAt: ago(1), observationEndedAt: T }, { attest: () => true });
   const normalized = normalizeEvidence({ runs: [unsafe], observationStartedAt: ago(1), observationEndedAt: T }, proof);
   assert.equal(calculateHealth(normalized, T).rates.deployment, null);
+});
+
+test('proof witness cannot be substituted by a raw envelope field', () => {
+  const raw = run('r1');
+  raw.attest = () => true;
+  const verification = validateProofEnvelope({ version: 1, runs: [raw], observationStartedAt: ago(1), observationEndedAt: T,
+    attest: () => true }, { expected: { installation: 'fixture' } });
+  assert.equal(verification.asOfVerified, false);
+});
+
+test('publication identities must bind revision, artifact, deployment and historical observation', () => {
+  const raw = run('r1');
+  const p = raw.attempts[0].deployment.publication;
+  p.revision = 'state-a'; p.generated = 'sha-a'; p.uploaded = 'sha-a'; p.deployed = 'sha-a'; p.served = 'sha-a';
+  p.artifactId = 'artifact-a'; p.uploadedArtifactId = 'artifact-a'; p.deploymentId = 'deploy-a';
+  p.servedObservationAt = ago(0.5); p.historical = true;
+  const prove = candidate => validateProofEnvelope({ version: 1, runs: [candidate], observationStartedAt: ago(1), observationEndedAt: T },
+    { attest: () => true, expected: { installation: 'fixture' } });
+  for (const change of [x => { x.attempts[0].deployment.publication.uploaded = 'other'; },
+    x => { x.attempts[0].deployment.publication.deploymentId = null; },
+    x => { x.attempts[0].deployment.publication.servedObservationAt = T; },
+    x => { x.attempts[0].deployment.publication.historical = false; }]) {
+    const candidate = structuredClone(raw); change(candidate);
+    const normalized = normalizeEvidence({ runs: [candidate], observationStartedAt: ago(1), observationEndedAt: T }, prove(candidate));
+    assert.equal(calculateHealth(normalized, T).rates.deployment, null);
+  }
 });
