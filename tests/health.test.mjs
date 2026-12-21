@@ -213,3 +213,12 @@ test('failed and skipped stages also require bounded terminal evidence', () => {
     assert.equal(r.rates.pipeline, null);
   }
 });
+
+test('deployment preceding collection cannot prove same-attempt publication', () => {
+  const a = attempt(1, { collection: { ...attempt().collection, completedAt: ago(1) },
+    deployment: { ...attempt().deployment, completedAt: ago(2) } });
+  const r = health(evidence([run('reversed', [a])]));
+  assert.equal(r.latest.deployment, 'unknown');
+  assert.equal(r.latest.pipeline, 'unknown');
+  assert.equal(r.rates.pipeline, null);
+});

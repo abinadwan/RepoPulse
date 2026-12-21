@@ -31,7 +31,10 @@ function classify(attempt, at, snapshotAt) {
   const matched = generated && p.uploaded === p.generated && p.deployed === p.generated && p.served === p.generated &&
     p.deploymentSucceeded === true && p.revisionMatches === true && p.deploymentIdMatches === true && p.servedVerified === true;
   const contradiction = generated && p.deployed && p.deployed !== p.generated;
-  const d = deploymentStage === 'success' ? matched ? 'success' : 'unknown' : deploymentStage;
+  const orderedStages = stamp(attempt.collection?.completedAt) !== null &&
+    stamp(attempt.deployment?.completedAt) !== null &&
+    stamp(attempt.deployment.completedAt) >= stamp(attempt.collection.completedAt);
+  const d = deploymentStage === 'success' ? matched && orderedStages ? 'success' : 'unknown' : deploymentStage;
   const verifiedCollection = c;
   const pipeline = verifiedCollection === 'success' && d === 'success' ? 'success' :
     verifiedCollection === 'failed' || d === 'failed' ? 'failed' :
