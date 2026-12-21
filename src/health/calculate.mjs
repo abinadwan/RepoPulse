@@ -26,20 +26,23 @@ function classify(attempt, at, snapshotAt) {
   const collectionVerified = collection === 'success' && persistence?.revisionMatches === true && persistence.readback === true;
   const c = collection === 'success' && !collectionVerified ? 'unknown' : collection;
   const deploymentStage = stage(attempt.deployment, Math.min(at, snapshotAt));
+  const ordered = [attempt.collection, attempt.deployment].every(part => !object(part) || stamp(part.completedAt) === null ||
+    stamp(part.completedAt) >= stamp(attempt.startedAt) && stamp(part.completedAt) <= stamp(attempt.completedAt));
   const p = attempt.deployment?.publication;
   const generated = typeof p?.generated === 'string' && p.generated.length > 0;
   const matched = generated && p.uploaded === p.generated && p.deployed === p.generated && p.served === p.generated &&
     p.deploymentSucceeded === true && p.revisionMatches === true && p.deploymentIdMatches === true && p.servedVerified === true;
   const contradiction = generated && p.deployed && p.deployed !== p.generated;
-  const d = deploymentStage === 'success' ? matched ? 'success' : 'unknown' : deploymentStage;
-  const pipeline = c === 'success' && d === 'success' ? 'success' :
-    c === 'failed' || d === 'failed' ? 'failed' :
-    c === 'unknown' || d === 'unknown' ? 'unknown' :
-    c === 'cancelled' || d === 'cancelled' ? 'cancelled' :
-    c === 'timed_out' || d === 'timed_out' ? 'timed_out' : 'skipped';
-  return { collection: c, deployment: d, pipeline, completeness,
+  const d = deploymentStage === 'success' ? matched && ordered ? 'success' : 'unknown' : deploymentStage;
+  const verifiedCollection = ordered ? c : 'unknown';
+  const pipeline = verifiedCollection === 'success' && d === 'success' ? 'success' :
+    verifiedCollection === 'failed' || d === 'failed' ? 'failed' :
+    verifiedCollection === 'unknown' || d === 'unknown' ? 'unknown' :
+    verifiedCollection === 'cancelled' || d === 'cancelled' ? 'cancelled' :
+    verifiedCollection === 'timed_out' || d === 'timed_out' ? 'timed_out' : 'skipped';
+  return { collection: verifiedCollection, deployment: d, pipeline, completeness,
     metrics: { views: metric(attempt.collection?.metrics?.views), clones: metric(attempt.collection?.metrics?.clones) },
-    completedAt: collectionVerified ? stamp(attempt.collection.completedAt) : null,
+    completedAt: collectionVerified && ordered ? stamp(attempt.collection.completedAt) : null,
     unreliableDeployment: contradiction };
 }
 
@@ -69,11 +72,12 @@ export function calculateHealth(evidence, evaluationAt) {
       stamp(a.startedAt) < stamp(r.createdAt) || stamp(a.startedAt) > snapshotInstant ||
       i && stamp(a.startedAt) < stamp(attempts[i - 1].startedAt))) { inconsistent = true; continue; }
     const last = attempts.at(-1);
+    if (attempts.some((a, i) => i < attempts.length - 1 && (a.status !== 'completed' || stamp(a.completedAt) === null ||
+      stamp(a.completedAt) < stamp(a.startedAt) || stamp(a.completedAt) > snapshotInstant ||
+      stamp(a.completedAt) > stamp(attempts[i + 1].startedAt)))) { inconsistent = true; continue; }
     if (last.status === 'queued' || last.status === 'in_progress') { active++; continue; }
     if (last.status !== 'completed' || stamp(last.completedAt) === null || stamp(last.completedAt) < stamp(last.startedAt) ||
-        stamp(last.completedAt) > snapshotInstant || stamp(last.completedAt) > at ||
-        attempts.some((a, i) => i < attempts.length - 1 && (a.status !== 'completed' || stamp(a.completedAt) === null ||
-          stamp(a.completedAt) > stamp(attempts[i + 1].startedAt)))) { inconsistent = true; continue; }
+        stamp(last.completedAt) > snapshotInstant || stamp(last.completedAt) > at) { inconsistent = true; continue; }
     completed.push({ run: r, attempt: last, result: classify(last, at, snapshotInstant) });
   }
   const mostRecent = eligible.toSorted((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))[0];

@@ -14,8 +14,10 @@ const health = (input, at = T) => calculateHealth(input, at);
 
 test('freshness exact boundaries and missing, invalid and future collection timestamps', () => {
   for (const [h, expected] of [[30, 'fresh'], [30 + 1 / 3600000, 'stale'], [48, 'stale'], [48 + 1 / 3600000, 'critical']]) {
-    const a = attempt(1, { collection: { ...attempt().collection, completedAt: ago(h) } });
-    assert.equal(health(evidence([run('run-a', [a])])).freshness.status, expected);
+    const a = attempt(1, { startedAt: ago(h + 1), completedAt: ago(Math.min(h, 0.5)),
+      deployment: { ...attempt().deployment, completedAt: ago(Math.min(h, 1)) },
+      collection: { ...attempt().collection, completedAt: ago(h) } });
+    assert.equal(health(evidence([run('run-a', [a], { createdAt: ago(h + 2) })])).freshness.status, expected);
   }
   for (const timestamp of [null, 'bad', new Date(Date.parse(T) + 1).toISOString()]) {
     const a = attempt(1, { collection: { ...attempt().collection, completedAt: timestamp } });
@@ -180,4 +182,20 @@ test('attempt that begins after snapshot cannot replace earlier terminal attempt
   const result = health(evidence([candidate]));
   assert.equal(result.latest.pipeline, 'unknown');
   assert.equal(result.rates.pipeline, null);
+});
+
+test('active rerun with unverified predecessor terminal poisons rates', () => {
+  const valid = run('valid');
+  const pending = run('pending', [attempt(1, { startedAt: ago(22), completedAt: undefined }),
+    attempt(2, { status: 'in_progress', startedAt: ago(1), completedAt: null, collection: null, deployment: null })]);
+  const r = health(evidence([valid, pending]));
+  assert.equal(r.rates.pipeline, null);
+  assert.equal(r.latest.pipeline, 'success'); // separately verified latest run remains observable; aggregate rates fail closed
+});
+
+test('stage completion after attempt terminal cannot prove success', () => {
+  const candidate = run('late-stage', [attempt(1, { completedAt: ago(1.5), deployment: { conclusion: 'success', completedAt: ago(1), publication } })]);
+  const r = health(evidence([candidate]));
+  assert.equal(r.latest.pipeline, 'unknown');
+  assert.equal(r.rates.deployment, null);
 });
