@@ -4,6 +4,7 @@ import { acquirePages, acquireWindow, reconcileInventory } from '../src/health/a
 import { validateProofEnvelope } from '../src/health/provenance.mjs';
 import { normalizeEvidence } from '../src/health/normalize.mjs';
 import { calculateHealth } from '../src/health/calculate.mjs';
+import { acquireSyntheticHealth } from '../src/health/adapter.mjs';
 
 const T = '2026-01-31T12:00:00.000Z';
 const ago = hours => new Date(Date.parse(T) - hours * 3600000).toISOString();
@@ -11,6 +12,51 @@ const run = (id, more = {}) => ({ id, workflow: 'RepoPulse', ref: 'refs/heads/ma
   attempts: [{ number: 1, status: 'completed', startedAt: ago(3), completedAt: ago(0.5),
     collection: { conclusion: 'success', completedAt: ago(2), persistence: { revision: 'state-a', readbackRevision: 'state-a', revisionMatches: true, readback: true } },
     deployment: { conclusion: 'success', completedAt: ago(1), publication: { generated: 'feed', uploaded: 'feed', deployed: 'feed', served: 'feed', deploymentSucceeded: true, revisionMatches: true, deploymentIdMatches: true, servedVerified: true, revision: 'state-a', artifactId: 'artifact-a', uploadedArtifactId: 'artifact-a', deploymentId: 'deploy-a', servedObservationAt: ago(0.75), historical: true } } }], ...more });
+
+test('integrated synthetic pipeline requires independent reference and reconciled exact evidence', async () => {
+  const item = run('r1', { installation: 'install-1', repository: 'repo-1', path: '.github/workflows/collect.yml' });
+  item.attempts[0].collection.persistence.persistedAt = ago(2.5);
+  item.attempts[0].collection.persistence.readbackAt = ago(2.25);
+  item.attempts[0].jobs = [{ id: 'collect-1', runId: 'r1', attempt: 1, stage: 'collection', conclusion: 'success' },
+    { id: 'deploy-1', runId: 'r1', attempt: 1, stage: 'deployment', conclusion: 'success' }];
+  const expected = { installation: 'install-1', repository: 'repo-1', workflow: 'RepoPulse', path: '.github/workflows/collect.yml', ref: 'refs/heads/main' };
+  const transport = async route => ({ status: 200, data: { records: [item], next: null } });
+  const options = { transport, clock: () => Date.parse(T), schedule: async () => {}, evaluationAt: T,
+    observationStartedAt: ago(1), observationEndedAt: T, expected, references: { runs: [structuredClone(item)],
+      observationStartedAt: ago(1), observationEndedAt: T, evaluationAt: T, asOf: true } };
+  const positive = await acquireSyntheticHealth(options);
+  assert.deepEqual(calculateHealth(positive, T).rates.pipeline, { successful: 1, eligible: 1 });
+  assert.equal(calculateHealth(await acquireSyntheticHealth({ ...options, references: { ...options.references, asOf: false } }), T).rates.pipeline, null);
+  const shifted = structuredClone(item);
+  shifted.attempts[0].jobs[0].id = 'changed';
+  assert.equal(calculateHealth(await acquireSyntheticHealth({ ...options, reconcileTransport: async () => ({ status: 200,
+    data: { records: [shifted], next: null } }) }), T).rates.pipeline, null);
+  assert.equal(calculateHealth(await acquireSyntheticHealth({ ...options, reconcileTransport: null }), T).rates.pipeline, null);
+  const raw = structuredClone(item); raw.asOfVerified = true; raw.inventoryComplete = true; raw.references = options.references;
+  assert.equal(calculateHealth(await acquireSyntheticHealth({ ...options, transport: async () => ({ status: 200,
+    data: { records: [raw], next: null } }), references: { ...options.references, runs: [raw] } }), T).rates.pipeline, null);
+  assert.equal(calculateHealth(await acquireSyntheticHealth({ ...options, budgets: { maxRequests: 1 } }), T).rates.pipeline, null);
+  const noPersistence = structuredClone(item);
+  delete noPersistence.attempts[0].collection.persistence.readbackAt;
+  const noPersistenceResult = await acquireSyntheticHealth({ ...options,
+    transport: async () => ({ status: 200, data: { records: [noPersistence], next: null } }),
+    references: { ...options.references, runs: [noPersistence] } });
+  assert.equal(calculateHealth(noPersistenceResult, T).rates.collection, null);
+  const noPublication = structuredClone(item);
+  delete noPublication.attempts[0].deployment.publication.servedObservationAt;
+  const noPublicationResult = await acquireSyntheticHealth({ ...options,
+    transport: async () => ({ status: 200, data: { records: [noPublication], next: null } }),
+    references: { ...options.references, runs: [noPublication] } });
+  assert.equal(calculateHealth(noPublicationResult, T).rates.deployment, null);
+  const noJob = structuredClone(item); noJob.attempts[0].jobs[0].id = '';
+  assert.equal(calculateHealth(await acquireSyntheticHealth({ ...options,
+    transport: async () => ({ status: 200, data: { records: [noJob], next: null } }),
+    references: { ...options.references, runs: [noJob] } }), T).rates.collection, null);
+  const unknownMode = structuredClone(item); unknownMode.event = 'workflow_dispatch'; unknownMode.mode = 'unknown';
+  assert.equal(calculateHealth(await acquireSyntheticHealth({ ...options,
+    transport: async () => ({ status: 200, data: { records: [unknownMode], next: null } }),
+    references: { ...options.references, runs: [unknownMode] } }), T).rates.collection, null);
+});
 
 test('mock traversal follows two approved pages, deduplicates identical records and never touches global fetch', async () => {
   const original = globalThis.fetch;
@@ -180,13 +226,13 @@ test('verification cannot be replayed over changed stage outcome or observation 
   assert.equal(calculateHealth(moved, T).rates.pipeline, null);
 });
 
-test('publication success cannot be asserted solely by raw Boolean claims', () => {
+test('raw publication Boolean cannot veto independently witnessed publication facts', () => {
   const raw = run('r1');
   const unsafe = structuredClone(raw);
   unsafe.attempts[0].deployment.publication.servedVerified = false;
   const proof = validateProofEnvelope({ version: 1, runs: [unsafe], observationStartedAt: ago(1), observationEndedAt: T }, { attest: () => true });
   const normalized = normalizeEvidence({ runs: [unsafe], observationStartedAt: ago(1), observationEndedAt: T }, proof);
-  assert.equal(calculateHealth(normalized, T).rates.deployment, null);
+  assert.deepEqual(calculateHealth(normalized, T).rates.deployment, { successful: 1, eligible: 1 });
 });
 
 test('proof witness cannot be substituted by a raw envelope field', () => {

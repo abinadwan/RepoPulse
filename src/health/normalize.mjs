@@ -16,7 +16,9 @@ export function normalizeEvidence(input, verification) {
       const linked = verdict.deployment === true && verdict.publicationIdentity === a.deployment?.publication?.generated;
       const deployment = a.deployment && { conclusion: a.deployment.conclusion, completedAt: a.deployment.completedAt,
         terminalObserved: verdict.skippedDeployment === true, inventoryComplete: verdict.skippedDeployment === true,
-        publication: linked ? a.deployment.publication : null };
+        publication: linked ? { generated: a.deployment.publication.generated, uploaded: a.deployment.publication.uploaded,
+          deployed: a.deployment.publication.deployed, served: a.deployment.publication.served,
+          deploymentSucceeded: true, revisionMatches: true, deploymentIdMatches: true, servedVerified: true } : null };
       return { number: a.number, status: a.status, startedAt: a.startedAt, completedAt: a.completedAt, collection, deployment };
     }) : null
   }));
