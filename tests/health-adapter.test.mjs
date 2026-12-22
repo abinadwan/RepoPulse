@@ -118,6 +118,19 @@ test('trusted composition acquires distinct corroborating resources before curre
   assert.deepEqual(health.rates.collection, { eligible: 1, successful: 1 });
   assert.deepEqual(health.rates.deployment, { eligible: 1, successful: 1 });
   assert.deepEqual(health.rates.pipeline, { eligible: 1, successful: 1 });
+  const wrongPersistence = structuredClone(resources);
+  wrongPersistence[r].perAttempt[1].persistence[0].runId = 'other';
+  const wrongAuthority = configureSyntheticAdapter({ trustedFixture: { ...trustedFixture, resources: wrongPersistence }, expected });
+  const wrongTransport = async route => ({ status: 200, data: { records: route.includes('/persistence?') ?
+    wrongPersistence[r].perAttempt[1].persistence : (await transport(route)).data.records, next: null } });
+  const wrong = calculateHealth(await wrongAuthority.acquire({ ...input, transport: wrongTransport }), T);
+  assert.equal(wrong.rates.collection, null);
+  const wrongAttempt = structuredClone(resources);
+  wrongAttempt[r].perAttempt[1].persistence[0].attempt = 2;
+  const wrongAttemptAuthority = configureSyntheticAdapter({ trustedFixture: { ...trustedFixture, resources: wrongAttempt }, expected });
+  const wrongAttemptTransport = async route => ({ status: 200, data: { records: route.includes('/persistence?') ?
+    wrongAttempt[r].perAttempt[1].persistence : (await transport(route)).data.records, next: null } });
+  assert.equal(calculateHealth(await wrongAttemptAuthority.acquire({ ...input, transport: wrongAttemptTransport }), T).rates.collection, null);
   const missingServed = { ...resources, [r]: { ...resources[r], perAttempt: { 1: { ...resources[r].perAttempt[1], served: [] } } } };
   const mutated = await configured.acquire({ ...input, transport: async route => ({ status: 200, data: {
     records: route.includes('/served?') ? missingServed[r].perAttempt[1].served : await transport(route).then(x => x.data.records), next: null } }) });

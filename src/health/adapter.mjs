@@ -106,7 +106,7 @@ export async function acquireSyntheticHealth({ transport, reconcileTransport = t
     const collectionJob = proof.jobs.find(job => job.stage === 'collection');
     const deploymentJob = proof.jobs.find(job => job.stage === 'deployment');
     const linked = [persistence, artifact, publication, served].every(p => p && p.attempt === attempt.number);
-    const collection = collectionJob?.conclusion === 'success' && attempt.collection?.conclusion === 'success' &&
+    const collection = persistence?.attempt === attempt.number && collectionJob?.conclusion === 'success' && attempt.collection?.conclusion === 'success' &&
       typeof persistence?.revision === 'string' && persistence.revision.length > 0 &&
       persistence.revision === persistence.readbackRevision &&
       persistence.revision === attempt.collection?.persistence?.revision &&
@@ -116,6 +116,10 @@ export async function acquireSyntheticHealth({ transport, reconcileTransport = t
       Date.parse(persistence.readbackAt) <= Date.parse(attempt.collection.completedAt);
     const deployment = linked && collection && deploymentJob?.conclusion === 'success' && attempt.deployment?.conclusion === 'success' &&
       artifact.generated === attempt.deployment?.publication?.generated &&
+      artifact.artifactId === attempt.deployment?.publication?.artifactId &&
+      artifact.uploadedArtifactId === attempt.deployment?.publication?.uploadedArtifactId &&
+      publication.deploymentId === attempt.deployment?.publication?.deploymentId &&
+      served.digest === attempt.deployment?.publication?.served &&
       publication.revision === persistence.revision && artifact.revision === persistence.revision && artifact.artifactId &&
       artifact.uploadedArtifactId === artifact.artifactId && publication.deploymentId &&
       artifact.generated && artifact.generated === artifact.uploaded && artifact.uploaded === publication.deployed &&
