@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { inspectRehearsal, syntheticPayload } from '../src/automation/b5-rehearsal.mjs';
+import { canonicalDigest, inspectRehearsal, syntheticFilename, syntheticPayload } from '../src/automation/b5-rehearsal.mjs';
 
 const prefix = '/repos/abinadwan/RepoPulse';
-const artifact = { id: 900, name: 'b5-synthetic-200-2', digest: `sha256:${'b'.repeat(64)}`,
+const artifact = { id: 900, name: 'b5-synthetic-200-2.json', digest: `sha256:${'b'.repeat(64)}`,
   created_at: '2026-12-22T10:00:10Z', expires_at: '2027-02-05T10:00:10Z',
   workflow_run: { id: 200, head_sha: 'a'.repeat(40) } };
 const routes = { [prefix]: { id: 123, full_name: 'abinadwan/RepoPulse' },
@@ -34,6 +34,23 @@ test('synthetic cross-job inspection reports only bounded whitelisted identities
   assert.equal(result.observedRetentionHours, 1080);
   assert.equal(result.evidenceKind, 'synthetic-rehearsal-only');
   assert.equal(JSON.stringify(result).includes('synthetic-token'), false);
+});
+
+test('raw upload uses attempt-specific filename and accepts unprefixed action digest', async () => {
+  assert.equal(syntheticFilename(200, 2), 'b5-synthetic-200-2.json');
+  const result = await inspectRehearsal({ ...args, artifactDigest: 'b'.repeat(64), transport: transport(routes) });
+  assert.equal(result.archiveDigest, artifact.digest);
+  const alternate = structuredClone(routes);
+  alternate[`${prefix}/actions/runs/200/artifacts?per_page=100&page=1`].artifacts[0].digest = 'b'.repeat(64);
+  assert.equal((await inspectRehearsal({ ...args, transport: transport(alternate) })).archiveDigest, artifact.digest);
+  for (const malformed of ['sha256:xyz', 'SHA256:' + 'b'.repeat(64), 'b'.repeat(63)]) {
+    assert.equal(canonicalDigest(malformed), null);
+    await assert.rejects(inspectRehearsal({ ...args, artifactDigest: malformed, transport: transport(routes) }));
+  }
+  await assert.rejects(inspectRehearsal({ ...args, artifactDigest: 'c'.repeat(64), transport: transport(routes) }));
+  const oldName = structuredClone(routes);
+  oldName[`${prefix}/actions/runs/200/artifacts?per_page=100&page=1`].artifacts[0].name = 'b5-synthetic.json';
+  await assert.rejects(inspectRehearsal({ ...args, artifactDigest: 'b'.repeat(64), transport: transport(oldName) }));
 });
 
 test('branch push rehearsal accepts only matching authenticated event', async () => {

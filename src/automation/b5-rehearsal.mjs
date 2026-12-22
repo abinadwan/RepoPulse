@@ -3,9 +3,14 @@ import { readFile, writeFile, appendFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 const base = 'https://api.github.com/repos/abinadwan/RepoPulse';
-const name = (run, attempt) => `b5-synthetic-${run}-${attempt}`;
+const name = (run, attempt) => `b5-synthetic-${run}-${attempt}.json`;
 const positive = x => Number.isSafeInteger(x) && x > 0;
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
+export function canonicalDigest(value) {
+  if (typeof value !== 'string' || !/^(?:sha256:)?[a-f0-9]{64}$/.test(value)) return null;
+  return `sha256:${value.replace(/^sha256:/, '')}`;
+}
+export const syntheticFilename = name;
 
 export function syntheticPayload(runId, attempt) {
   if (!positive(runId) || !positive(attempt)) throw Error('Invalid rehearsal context');
@@ -19,7 +24,7 @@ export async function inspectRehearsal({ repositoryId, runId, attempt, headSha, 
   artifactDigest, producerJobId, payload, event = 'workflow_dispatch', transport = fetch, stage }) {
   if (!positive(repositoryId) || !positive(runId) || !positive(attempt) ||
       !/^[a-f0-9]{40}$/.test(headSha ?? '') || !positive(artifactId) ||
-      !/^sha256:[a-f0-9]{64}$/.test(artifactDigest ?? '') ||
+      canonicalDigest(artifactDigest) === null ||
       typeof token !== 'string' || !token || !['observe', 'inspect'].includes(stage) ||
       stage === 'inspect' && (!positive(producerJobId) || !Buffer.isBuffer(payload) ||
         !payload.equals(syntheticPayload(runId, attempt)))) throw Error('Invalid rehearsal input');
@@ -53,7 +58,8 @@ export async function inspectRehearsal({ repositoryId, runId, attempt, headSha, 
   if (producer.length !== 1 || producer[0].run_id !== runId || producer[0].run_attempt !== attempt ||
       stage === 'inspect' && producer[0].id !== producerJobId ||
       matching.length !== 1 || matching[0].id !== artifactId ||
-      matching[0].digest !== artifactDigest || matching[0].workflow_run?.id !== runId ||
+      canonicalDigest(matching[0].digest) !== canonicalDigest(artifactDigest) ||
+      matching[0].workflow_run?.id !== runId ||
       matching[0].workflow_run?.head_sha !== headSha ||
       !Number.isFinite(Date.parse(matching[0].created_at)) ||
       !Number.isFinite(Date.parse(matching[0].expires_at))) throw Error('Linkage mismatch');
@@ -64,7 +70,7 @@ export async function inspectRehearsal({ repositoryId, runId, attempt, headSha, 
     Date.parse(matching[0].created_at)) / 3600000;
   if (!Number.isFinite(effectiveRetentionHours) || effectiveRetentionHours <= 0) throw Error('Retention unavailable');
   return { repositoryId, workflowId: workflow.id, runId, attempt,
-    producerJobId: producer[0].id, artifactId, archiveDigest: artifactDigest,
+    producerJobId: producer[0].id, artifactId, archiveDigest: canonicalDigest(artifactDigest),
     artifactCreatedAt: matching[0].created_at, artifactExpiresAt: matching[0].expires_at,
     requestedRetentionDays: 45, observedRetentionHours: effectiveRetentionHours,
     uploadStartedAt: upload[0].started_at, uploadCompletedAt: upload[0].completed_at,
@@ -82,14 +88,14 @@ if (import.meta.main) {
         env.GITHUB_REF !== 'refs/heads/p03-02-operational-adapter' ||
         !['generate', 'observe', 'inspect'].includes(stage)) throw Error('Rehearsal scope refused');
     const runId = Number(env.GITHUB_RUN_ID), attempt = Number(env.GITHUB_RUN_ATTEMPT);
-    if (stage === 'generate') await writeFile(join(env.RUNNER_TEMP, 'b5-synthetic.json'),
+    if (stage === 'generate') await writeFile(join(env.RUNNER_TEMP, name(runId, attempt)),
       syntheticPayload(runId, attempt), { flag: 'wx', mode: 0o600 });
     else {
       const report = await inspectRehearsal({ repositoryId: Number(env.GITHUB_REPOSITORY_ID), runId, attempt,
         headSha: env.GITHUB_SHA, token: env.GITHUB_TOKEN, artifactId: Number(env.ARTIFACT_ID),
         artifactDigest: env.ARTIFACT_DIGEST, producerJobId: Number(env.PRODUCER_JOB_ID),
         event: env.GITHUB_EVENT_NAME,
-        payload: stage === 'inspect' ? await readFile(join(env.RUNNER_TEMP, 'rehearsal-input', 'b5-synthetic.json')) : null,
+        payload: stage === 'inspect' ? await readFile(join(env.RUNNER_TEMP, 'rehearsal-input', name(runId, attempt))) : null,
         stage });
       if (stage === 'observe') await appendFile(env.GITHUB_OUTPUT, `job-id=${report.producerJobId}\n`);
       // Only whitelisted scalars; no feed, response body, token or raw API JSON.
