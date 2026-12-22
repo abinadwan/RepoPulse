@@ -1,6 +1,9 @@
 name: RepoPulse B5 Synthetic Rehearsal
 
 on:
+  push:
+    branches: [p03-02-operational-adapter]
+    paths: [.github/workflows/b5-rehearsal.yml]
   workflow_dispatch:
 
 permissions: {}

@@ -36,6 +36,13 @@ test('synthetic cross-job inspection reports only bounded whitelisted identities
   assert.equal(JSON.stringify(result).includes('synthetic-token'), false);
 });
 
+test('branch push rehearsal accepts only matching authenticated event', async () => {
+  const pushed = structuredClone(routes);
+  pushed[`${prefix}/actions/runs/200/attempts/2`].event = 'push';
+  assert.equal((await inspectRehearsal({ ...args, event: 'push', transport: transport(pushed) })).crossJobTransfer, true);
+  await assert.rejects(inspectRehearsal({ ...args, event: 'workflow_dispatch', transport: transport(pushed) }));
+});
+
 test('rerun, substituted job, artifact or missing metadata fails closed', async () => {
   for (const changed of [{ ...args, attempt: 1 }, { ...args, producerJobId: 778 },
     { ...args, artifactId: 901 }, { ...args, payload: Buffer.from('private') }]) {
