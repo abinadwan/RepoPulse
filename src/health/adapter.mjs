@@ -110,6 +110,9 @@ export async function acquireSyntheticHealth({ transport, reconcileTransport = t
       h.uploadedAt, h.verifiedAt, h.deployedAt, h.publishedAt, h.servedAt].map(instant);
     const expiry = instant(h.expiresAt), validFrom = h.validFrom === undefined ? null : instant(h.validFrom);
     return h.purpose === 'publication' && canonical(h.source) === canonical(expected) &&
+      [proof.jobs, proof.persistence, proof.deployment, proof.served].every(items =>
+        Array.isArray(items) && (items === proof.jobs ? items.length === 2 : items.length === 1) &&
+        items.every(record => record.runId === run.id && record.attempt === attempt.number)) &&
       h.runId === run.id && h.attempt === attempt.number && h.collectionJobId === proof.jobs[0]?.id &&
       h.deploymentJobId === proof.jobs[1]?.id && proof.jobs[0]?.stage === 'collection' &&
       proof.jobs[0]?.conclusion === 'success' && proof.jobs[1]?.stage === 'deployment' &&

@@ -649,6 +649,24 @@ test('C03-08 independently preserved historical publication survives absent temp
     assert.equal(result.latest.deployment, 'unknown', name);
     assert.equal(result.latest.pipeline, 'unknown', name);
   }
+  for (const [name, mutate] of [
+    ['served cross-run', p => { p.served[0].runId = 'other-run'; }],
+    ['served cross-attempt', p => { p.served[0].attempt = 2; }],
+    ['deployment cross-run', p => { p.deployment[0].runId = 'other-run'; }],
+    ['deployment cross-attempt', p => { p.deployment[0].attempt = 2; }],
+    ['job cross-run', p => { p.jobs[1].runId = 'other-run'; }],
+    ['job cross-attempt', p => { p.jobs[1].attempt = 2; }]
+  ]) {
+    const corrupted = structuredClone(resources);
+    mutate(corrupted[id].perAttempt[1]);
+    const authority = configureSyntheticAdapter({ expected, trustedFixture: { ...fixture, resources: corrupted } });
+    const transport = async route => { const parts = route.split('?')[0].split('/');
+      return { status: 200, data: { records: parts.length === 2 ? [item] : parts.length === 4 ? corrupted[id][parts[3]] :
+        corrupted[id].perAttempt[1][parts[5]], next: null } }; };
+    const result = calculateHealth(await authority.acquire({ ...input, transport }), evaluation);
+    assert.equal(result.rates.deployment, null, name);
+    assert.equal(result.rates.pipeline, null, name);
+  }
 });
 
 test('frozen C03-01 through C03-18 fixed-authority publication ledger', async () => {
