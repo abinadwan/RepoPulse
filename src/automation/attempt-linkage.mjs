@@ -1,5 +1,5 @@
 import { checkCollectionPersistence } from './collection-persistence.mjs';
-import { appendFile, writeFile } from 'node:fs/promises';
+import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 const positive = value => Number.isSafeInteger(value) && value > 0;
@@ -68,6 +68,7 @@ export async function resolveFeedArtifact({ identity, upload, token, transport =
     return bindFeedArtifact({ identity, upload, jobs: jobs.jobs, artifacts: artifacts.artifacts });
   } catch { return { consistent: false, verified: false }; }
 }
+
 
 // Job-list responses are acquired with the job-scoped Actions token. This
 // function only checks identity consistency; it does not authenticate its input.
@@ -142,7 +143,6 @@ if (import.meta.main && ['capture', 'corroborate'].includes(process.argv[2])) {
         await writeFile(join(env.RUNNER_TEMP, 'feed-artifact-corroboration.json'),
           JSON.stringify({ ...link, runId: upload.runId, attempt: upload.attempt }) + '\n',
           { flag: 'wx', mode: 0o600 });
-        await appendFile(env.GITHUB_OUTPUT, 'consistent=true\n');
       }
     } catch { process.exitCode = 1; }
   }

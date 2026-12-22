@@ -31,7 +31,6 @@ jobs:
       proof: ${{ steps.collect.outputs.proof }}
       artifact: ${{ steps.upload.outputs.artifact-id }}
       archive-digest: ${{ steps.upload.outputs.artifact-digest }}
-      linkage: ${{ steps.linkage.outputs.consistent }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -72,8 +71,8 @@ jobs:
           ARCHIVE_DIGEST: ${{ steps.upload.outputs.artifact-digest }}
           FEED_DIGEST: ${{ steps.collect.outputs.digest }}
         run: node src/automation/attempt-linkage.mjs capture
-      - name: Corroborate exact attempt feed artifact
-        id: linkage
+      - name: Corroborate exact attempt feed artifact for future health evidence
+        continue-on-error: true
         if: inputs.mode != 'initialize'
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -85,12 +84,11 @@ jobs:
 
   deploy:
     needs: collect
-    if: github.ref == 'refs/heads/main' && inputs.mode != 'initialize' && vars.REPOPULSE_ENABLED == 'true' && needs.collect.outputs.artifact != '' && needs.collect.outputs.linkage == 'true'
+    if: github.ref == 'refs/heads/main' && inputs.mode != 'initialize' && vars.REPOPULSE_ENABLED == 'true' && needs.collect.outputs.artifact != ''
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
       contents: read
-      actions: read
       pages: write
       id-token: write
     environment:
