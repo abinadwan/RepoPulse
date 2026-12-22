@@ -205,6 +205,37 @@ test('configured historical negative matrix withholds invalid freshness', async 
   }
 });
 
+test('frozen C01-01 through C01-08 historical acceptance ledger', async () => {
+  const expected = { installation: 'install-1', repository: 'repo-1', workflow: 'RepoPulse',
+    path: '.github/workflows/collect.yml', ref: 'refs/heads/main' };
+  const historical = { runId: 'past', attempt: 1, jobId: 'collect-past', revision: 'state-a',
+    readbackRevision: 'state-a', persistedAt: ago(31), readbackAt: ago(30.5), completedAt: ago(30),
+    installation: expected.installation, repository: expected.repository, workflow: expected.workflow, ref: expected.ref };
+  const scenarios = [
+    ['C01-01 contradictory historical proof', x => { x.historicalCollection.readbackRevision = 'other'; }, 'unknown'],
+    ['C01-02 incorrect nonempty run', x => { x.historicalCollection.runId = 'wrong-run'; x.historicalCollection.expectedRunId = 'past'; }, 'unknown'],
+    ['C01-03 incorrect nonempty attempt', x => { x.historicalCollection.attempt = 2; x.historicalCollection.expectedAttempt = 1; }, 'unknown'],
+    ['C01-04 incorrect nonempty job', x => { x.historicalCollection.jobId = 'wrong-job'; x.historicalCollection.expectedJobId = 'collect-past'; }, 'unknown'],
+    ['C01-05 conflicting revisions', x => { x.historicalCollection.readbackRevision = 'other'; }, 'unknown'],
+    ['C01-06 outside rolling window', () => {}, 'fresh'],
+    ['C01-07 later verification does not reset age', x => { x.historicalCollection.verifiedAt = T; }, 'fresh'],
+    ['C01-08 no verified collection', x => { delete x.historicalCollection; }, 'unknown']
+  ];
+  for (const [name, mutate, status] of scenarios) {
+    const fixture = { runs: [], resources: {}, asOf: true, observationStartedAt: ago(1), observationEndedAt: T,
+      evaluationAt: T, historicalCollection: structuredClone(historical) };
+    mutate(fixture);
+    const adapter = configureSyntheticAdapter({ expected, trustedFixture: fixture });
+    const normalized = await adapter.acquire({ transport: async () => ({ status: 200, data: { records: [], next: null } }),
+      reconcileTransport: null, clock: () => Date.parse(T), schedule: async () => {}, evaluationAt: T,
+      observationStartedAt: ago(1), observationEndedAt: T });
+    const result = calculateHealth(normalized, T);
+    assert.equal(result.freshness.status, status, name);
+    assert.equal(result.rates.collection, null, name);
+    if (status === 'fresh') assert.equal(result.freshness.ageHours, 30, name);
+  }
+});
+
 test('configured adapter subdivides capped windows and shares budgets with reconciliation', async () => {
   const expected = { installation: 'install-1', repository: 'repo-1', workflow: 'RepoPulse',
     path: '.github/workflows/collect.yml', ref: 'refs/heads/main' };
@@ -262,6 +293,49 @@ test('configured subdivision exhaustion matrix withholds current claims', async 
   }
 });
 
+test('frozen C02-01 through C02-09 configured acquisition ledger', async () => {
+  const expected = { installation: 'install-1', repository: 'repo-1', workflow: 'RepoPulse',
+    path: '.github/workflows/collect.yml', ref: 'refs/heads/main' };
+  const start = Date.parse(T) - 30 * 86400000, end = Date.parse(T), mid = start + 15 * 86400000;
+  const adapter = configureSyntheticAdapter({ expected, trustedFixture: { runs: [], resources: {}, asOf: true,
+    observationStartedAt: ago(1), observationEndedAt: T, evaluationAt: T } });
+  const input = { clock: () => end, schedule: async () => {}, evaluationAt: T,
+    observationStartedAt: ago(1), observationEndedAt: T };
+  const interval = route => { const q = new URL(route, 'https://synthetic.invalid').searchParams;
+    return [Number(q.get('start')), Number(q.get('end'))]; };
+  const scenarios = [
+    ['C02-01 nested split', ([from, to]) => to - from > 8 * 86400000, {}, false],
+    ['C02-02 half-open boundaries', ([from, to]) => from < mid && mid < to, {}, false],
+    ['C02-03 identical duplicate', () => false, { duplicate: true }, false],
+    ['C02-04 contradictory duplicate', () => false, { contradiction: true }, true],
+    ['C02-05 missing child', ([from, to]) => from < mid && mid < to, { missingChild: true }, true],
+    ['C02-06 incomplete child', ([from, to]) => from < mid && mid < to, { incompleteChild: true }, true],
+    ['C02-07 minimum granularity', () => true, { minWindowMs: 30 * 86400000 }, true],
+    ['C02-08 resource budget', () => false, { resourceBudget: true }, true],
+    ['C02-09 reconciliation budget', () => false, { maxRequests: 1 }, true]
+  ];
+  for (const [name, capped, flags, incomplete] of scenarios) {
+    const seen = [];
+    const transport = async route => {
+      seen.push(route); const [from, to] = interval(route);
+      if (flags.missingChild && from === start && to === mid) return { status: 404 };
+      if (flags.incompleteChild && from === start && to === mid) return { status: 200, data: { records: [], next: '/runs?page=2' } };
+      const records = flags.duplicate ? [{ id: 'same' }, { id: 'same' }] : flags.contradiction ?
+        [{ id: 'same', value: 1 }, { id: 'same', value: 2 }] : [];
+      return { status: 200, data: { records, next: null, capped: capped([from, to]) } };
+    };
+    const evidence = await adapter.acquire({ ...input, transport,
+      budgets: flags.resourceBudget ? { maxRequests: 2 } : flags });
+    const result = calculateHealth(evidence, T);
+    assert.equal(result.rates.collection, null, name);
+    if (incomplete) assert.equal(result.latest.collection, 'unknown', name);
+    if (name === 'C02-01 nested split') assert.ok(seen.length > 6, name);
+    if (name === 'C02-02 half-open boundaries') assert.deepEqual(seen.slice(0, 3).map(interval),
+      [[start, end], [start, mid], [mid, end]], name);
+    if (name === 'C02-09 reconciliation budget') assert.equal(seen.length, 1, name);
+  }
+});
+
 test('configured publication reference remains fixed across mutated observed proof groups', async () => {
   const item = run('linked', { installation: 'install-1', repository: 'repo-1', path: '.github/workflows/collect.yml' });
   item.attempts[0].collection.persistence.persistedAt = ago(2.5);
@@ -309,6 +383,62 @@ test('configured publication reference remains fixed across mutated observed pro
     const result = calculateHealth(await adapter.acquire({ ...input, transport: transportFor(mutated) }), T);
     assert.equal(result.rates.pipeline, null, family);
     assert.equal(result.latest.pipeline, 'unknown', family);
+  }
+});
+
+test('frozen C03-01 through C03-18 fixed-authority publication ledger', async () => {
+  const item = run('linked', { installation: 'install-1', repository: 'repo-1', path: '.github/workflows/collect.yml' });
+  item.attempts[0].collection.persistence.persistedAt = ago(2.5);
+  item.attempts[0].collection.persistence.readbackAt = ago(2.25);
+  item.attempts[0].jobs = [{ id: 'c', runId: item.id, attempt: 1, stage: 'collection', conclusion: 'success' },
+    { id: 'd', runId: item.id, attempt: 1, stage: 'deployment', conclusion: 'success' }];
+  const r = item.id, a = item.attempts[0];
+  const base = { [r]: { attempts: [{ id: 'a', runId: r, number: 1, status: a.status, startedAt: a.startedAt, completedAt: a.completedAt }],
+    dispatch: [{ id: r, mode: item.mode, event: item.event }], perAttempt: { 1: {
+      jobs: structuredClone(a.jobs), persistence: [{ id: 'p', runId: r, attempt: 1, revision: 'state-a', readbackRevision: 'state-a',
+        persistedAt: ago(2.5), readbackAt: ago(2.25) }],
+      artifacts: [{ id: 'artifact-a', runId: r, attempt: 1, revision: 'state-a', artifactId: 'artifact-a', uploadedArtifactId: 'artifact-a',
+        generated: 'feed', uploaded: 'feed' }],
+      deployment: [{ id: 'deploy-a', runId: r, attempt: 1, revision: 'state-a', deploymentId: 'deploy-a', deployed: 'feed' }],
+      served: [{ id: 'served-a', runId: r, attempt: 1, digest: 'feed', historical: true, observedAt: ago(0.75) }]
+    } } } };
+  const expected = { installation: 'install-1', repository: 'repo-1', workflow: 'RepoPulse',
+    path: '.github/workflows/collect.yml', ref: 'refs/heads/main' };
+  const configured = configureSyntheticAdapter({ expected, trustedFixture: { runs: [structuredClone(item)], resources: structuredClone(base),
+    asOf: true, observationStartedAt: ago(1), observationEndedAt: T, evaluationAt: T } });
+  const input = { clock: () => Date.parse(T), schedule: async () => {}, evaluationAt: T,
+    observationStartedAt: ago(1), observationEndedAt: T };
+  const cases = [
+    ['C03-01 repository', (run) => { run.repository = 'other'; }],
+    ['C03-02 workflow', (run) => { run.workflow = 'other'; }],
+    ['C03-03 collection job', (_, p) => { p.jobs[0].id = 'other'; }],
+    ['C03-04 deployment job', (_, p) => { p.jobs[1].id = 'other'; }],
+    ['C03-05 generation chronology', (_, p) => { p.artifacts[0].generatedAt = ago(4); }],
+    ['C03-06 upload chronology', (_, p) => { p.artifacts[0].uploadedAt = ago(4); }],
+    ['C03-07 deployment chronology', (_, p) => { p.deployment[0].deployedAt = ago(4); }],
+    ['C03-08 artifact expiry', (_, p) => { p.artifacts[0].expiresAt = ago(2); }],
+    ['C03-09 missing persistence', (_, p) => { p.persistence = []; }],
+    ['C03-10 missing artifact', (_, p) => { p.artifacts = []; }],
+    ['C03-11 missing deployment', (_, p) => { p.deployment = []; }],
+    ['C03-12 current served', (_, p) => { p.served[0].historical = false; }],
+    ['C03-13 cross-run replay', (_, p) => { p.served[0].runId = 'other'; }],
+    ['C03-14 cross-attempt replay', (_, p) => { p.served[0].attempt = 2; }],
+    ['C03-15 cross-purpose replay', (_, p) => { p.served[0].purpose = 'current'; }],
+    ['C03-16 raw flags only', (run, p) => { p.served = []; run.attempts[0].deployment.publication.servedVerified = true; }],
+    ['C03-17 deployment job alone', (_, p) => { p.served = []; p.jobs[1].conclusion = 'success'; }],
+    ['C03-18 HTTP 200 only', (_, p) => { p.served = [{ id: 'http', runId: r, attempt: 1, status: 200 }]; }]
+  ];
+  for (const [name, mutate] of cases) {
+    const raw = structuredClone(item), resource = structuredClone(base);
+    mutate(raw, resource[r].perAttempt[1]);
+    const transport = async route => {
+      const parts = route.split('?')[0].split('/');
+      return { status: 200, data: { records: parts.length === 2 ? [raw] : parts.length === 4 ? resource[r][parts[3]] :
+        resource[r].perAttempt[1][parts[5]], next: null } };
+    };
+    const result = calculateHealth(await configured.acquire({ ...input, transport }), T);
+    assert.equal(result.rates.pipeline, null, name);
+    assert.equal(result.latest.pipeline, 'unknown', name);
   }
 });
 

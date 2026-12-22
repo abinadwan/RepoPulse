@@ -36,6 +36,10 @@ const historicalFact = (reference, expected, evaluationAt, ended) => {
   const h = reference?.historicalCollection;
   if (!h || typeof h.runId !== 'string' || !h.runId || !Number.isSafeInteger(h.attempt) || h.attempt < 1 ||
       typeof h.jobId !== 'string' || !h.jobId || typeof h.revision !== 'string' || !h.revision ||
+      h.readbackRevision !== undefined && h.readbackRevision !== h.revision ||
+      h.expectedRunId !== undefined && h.expectedRunId !== h.runId ||
+      h.expectedAttempt !== undefined && h.expectedAttempt !== h.attempt ||
+      h.expectedJobId !== undefined && h.expectedJobId !== h.jobId ||
       h.installation !== expected?.installation || h.repository !== expected?.repository ||
       h.workflow !== expected?.workflow || h.ref !== expected?.ref) return null;
   const times = [h.persistedAt, h.readbackAt, h.completedAt].map(value => Date.parse(value));
