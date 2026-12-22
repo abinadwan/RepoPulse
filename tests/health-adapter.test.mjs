@@ -137,6 +137,104 @@ test('trusted composition acquires distinct corroborating resources before curre
   assert.equal(calculateHealth(mutated, T).rates.deployment, null);
 });
 
+test('C02-01 through C02-04 configured nonempty subdivision and duplicate acceptance', async () => {
+  const end = Date.parse(T), start = end - 30 * 86400000, mid = start + 15 * 86400000;
+  const expected = { installation: 'install-1', repository: 'repo-1', workflow: 'RepoPulse',
+    path: '.github/workflows/collect.yml', ref: 'refs/heads/main' };
+  const eligible = [
+    ['start', start, ago(3)], ['middle', mid, ago(2.9)], ['last', end - 5 * 3600000, ago(2.8)]
+  ].map(([id, created, started]) => {
+    const item = run(id, { installation: expected.installation, repository: expected.repository, path: expected.path,
+      createdAt: new Date(created).toISOString() });
+    item.attempts[0].startedAt = started;
+    item.attempts[0].collection.persistence.persistedAt = ago(2.5);
+    item.attempts[0].collection.persistence.readbackAt = ago(2.25);
+    item.attempts[0].jobs = [{ id: `collect-${id}`, runId: id, attempt: 1, stage: 'collection', conclusion: 'success' },
+      { id: `deploy-${id}`, runId: id, attempt: 1, stage: 'deployment', conclusion: 'success' }];
+    return item;
+  });
+  const outside = [start - 1, end].map((stamp, index) => {
+    const item = structuredClone(eligible[0]); item.id = `outside-${index}`;
+    item.createdAt = new Date(stamp).toISOString();
+    item.attempts[0].jobs.forEach(job => { job.id += `-outside-${index}`; job.runId = item.id; });
+    return item;
+  });
+  const all = [...eligible, ...outside];
+  const resources = Object.fromEntries(all.map(item => {
+    const id = item.id, a = item.attempts[0];
+    return [id, { attempts: [{ id: `attempt-${id}`, runId: id, number: 1, status: a.status,
+      startedAt: a.startedAt, completedAt: a.completedAt }],
+    dispatch: [{ id, mode: item.mode, event: item.event }], perAttempt: { 1: {
+      jobs: structuredClone(a.jobs), persistence: [{ id: `state-${id}`, runId: id, attempt: 1, revision: 'state-a',
+        readbackRevision: 'state-a', persistedAt: ago(2.5), readbackAt: ago(2.25) }],
+      artifacts: [{ id: `artifact-${id}`, runId: id, attempt: 1, revision: 'state-a', artifactId: 'artifact-a',
+        uploadedArtifactId: 'artifact-a', generated: 'feed', uploaded: 'feed' }],
+      deployment: [{ id: `deployment-${id}`, runId: id, attempt: 1, revision: 'state-a', deploymentId: 'deploy-a', deployed: 'feed' }],
+      served: [{ id: `served-${id}`, runId: id, attempt: 1, digest: 'feed', historical: true, observedAt: ago(0.75) }]
+    } } }];
+  }));
+  const fixture = { runs: structuredClone(eligible), resources: Object.fromEntries(eligible.map(item =>
+    [item.id, structuredClone(resources[item.id])])), asOf: true, observationStartedAt: ago(1), observationEndedAt: T, evaluationAt: T };
+  const configured = configureSyntheticAdapter({ trustedFixture: fixture, expected });
+  const interval = route => { const params = new URL(route, 'https://synthetic.invalid').searchParams;
+    return [Number(params.get('start')), Number(params.get('end'))]; };
+  const input = { clock: () => end, schedule: async () => {}, evaluationAt: T,
+    observationStartedAt: ago(1), observationEndedAt: T };
+  const exercise = async (mode, duplicate = false, conflict = false) => {
+    const intervals = []; let conflictRoute = null;
+    const transport = async route => {
+      if (route.startsWith('/runs?')) {
+        const [from, to] = interval(route); intervals.push([from, to]);
+        const capped = mode === 'nested' && to - from > 8 * 86400000;
+        const selected = all.filter(item => Date.parse(item.createdAt) >= from && Date.parse(item.createdAt) < to);
+        if (conflict && selected.some(item => item.id === 'middle')) {
+          const changed = structuredClone(selected.find(item => item.id === 'middle'));
+          changed.mode = 'initialize'; conflictRoute = route;
+          return { status: 200, data: { records: [...selected, changed], next: null, capped } };
+        }
+        return { status: 200, data: { records: capped ? [] : duplicate ? selected.length ? [selected[0], structuredClone(selected[0]), ...selected.slice(1)] : [] : selected,
+          next: null, capped } };
+      }
+      const parts = route.split('?')[0].split('/'); const id = parts[2];
+      return { status: 200, data: { records: parts.length === 4 ? resources[id][parts[3]] :
+        resources[id].perAttempt[1][parts[5]], next: null } };
+    };
+    const result = calculateHealth(await configured.acquire({ ...input, transport }), T);
+    return { result, intervals, conflictRoute };
+  };
+  const positive = await exercise('uncapped');
+  const successful = { eligible: 3, successful: 3 };
+  for (const key of ['collection', 'deployment', 'pipeline']) {
+    assert.deepEqual(positive.result.rates[key], successful, `positive ${key}`);
+    assert.equal(positive.result.latest[key], 'success', `positive latest ${key}`);
+  }
+  const nested = await exercise('nested');
+  const quarter = start + Math.floor((mid - start) / 2), threeQuarter = mid + Math.floor((end - mid) / 2);
+  const onePass = [[start, end], [start, mid], [start, quarter], [quarter, mid], [mid, end],
+    [mid, threeQuarter], [threeQuarter, end]];
+  assert.deepEqual(nested.intervals, [...onePass, ...onePass], 'C02-01 exact nested interval trace across both passes');
+  const leaves = [onePass[2], onePass[3], onePass[5], onePass[6]];
+  assert.deepEqual(leaves.map(pair => pair[0]), [start, quarter, mid, threeQuarter], 'C02-02 no gaps');
+  assert.deepEqual(leaves.map(pair => pair[1]), [quarter, mid, threeQuarter, end], 'C02-02 no overlaps');
+  assert.deepEqual(leaves.map(([from, to]) => all.filter(item => Date.parse(item.createdAt) >= from &&
+    Date.parse(item.createdAt) < to).map(item => item.id)), [['start'], [], ['middle'], ['last']],
+  'C02-02 start-inclusive, internal-boundary-once, end-exclusive, before-start-excluded');
+  assert.deepEqual(nested.result.rates, positive.result.rates, 'C02-01 rates equivalent');
+  assert.deepEqual(nested.result.latest, positive.result.latest, 'C02-01 latest equivalent');
+  assert.deepEqual(eligible.map(item => item.id), ['start', 'middle', 'last']);
+  const duplicates = await exercise('nested', true);
+  assert.deepEqual(duplicates.result.rates, positive.result.rates, 'C02-03 one contribution per logical run');
+  assert.deepEqual(duplicates.result.latest, positive.result.latest, 'C02-03 latest equivalent');
+  const contradictory = await exercise('nested', false, true);
+  assert.ok(contradictory.conflictRoute?.startsWith('/runs?'), 'C02-04 conflict delivered to acquisition');
+  assert.equal(contradictory.result.rates.collection, null);
+  assert.equal(contradictory.result.latest.collection, 'unknown');
+  await assert.rejects(acquirePages({ transport: async () => ({ status: 200, data: { records: [eligible[1],
+    { ...eligible[1], mode: 'initialize' }], next: null } }), initial: contradictory.conflictRoute,
+  allowPrefixes: ['/runs'], clock: () => end, schedule: async () => {} }),
+  error => error.code === 'contradictory_duplicate', 'C02-04 acquisition diagnostic excludes reference mismatch');
+});
+
 test('configured historical collection persists freshness when current inventory is unknown', async () => {
   const collectedAt = ago(30);
   const trustedFixture = { runs: [], resources: {}, observationStartedAt: ago(1), observationEndedAt: T,
