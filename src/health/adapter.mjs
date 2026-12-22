@@ -32,8 +32,19 @@ const resourceRoutes = (run, attempt) => ({
   deployment: `/runs/${run}/attempts/${attempt}/deployment?page=1`,
   served: `/runs/${run}/attempts/${attempt}/served?page=1`
 });
-const withheld = (runs, started, ended) => normalizeEvidence({ runs, observationStartedAt: started,
-  observationEndedAt: ended }, null);
+const historicalFact = (reference, expected, evaluationAt, ended) => {
+  const h = reference?.historicalCollection;
+  if (!h || typeof h.runId !== 'string' || !h.runId || !Number.isSafeInteger(h.attempt) || h.attempt < 1 ||
+      typeof h.jobId !== 'string' || !h.jobId || typeof h.revision !== 'string' || !h.revision ||
+      h.installation !== expected?.installation || h.repository !== expected?.repository ||
+      h.workflow !== expected?.workflow || h.ref !== expected?.ref) return null;
+  const times = [h.persistedAt, h.readbackAt, h.completedAt].map(value => Date.parse(value));
+  if (times.some(time => !Number.isFinite(time)) || times[0] > times[1] || times[1] > times[2] ||
+      times[2] > Date.parse(ended) || times[2] > Date.parse(evaluationAt)) return null;
+  return h.completedAt;
+};
+const withheld = (runs, started, ended, historical = null) => ({ ...normalizeEvidence({ runs, observationStartedAt: started,
+  observationEndedAt: ended }, null), lastVerifiedCollectionAt: historical });
 
 export async function acquireSyntheticHealth({ transport, reconcileTransport = transport, clock, schedule, budgets = {},
   evaluationAt, observationStartedAt, observationEndedAt, expected, verifier, composition }) {
@@ -43,19 +54,21 @@ export async function acquireSyntheticHealth({ transport, reconcileTransport = t
   const collect = async sender => acquireWindow({ transport: sender, start: Date.parse(evaluationAt) - 30 * 86400000,
     end: Date.parse(evaluationAt), clock, schedule, budgets, shared });
   const shared = { start: clock(), pages: 0, requests: 0, bytes: 0 };
+  const references = configured.get(verifier);
+  const trusted = compositions.get(composition) === verifier;
+  const historical = trusted ? historicalFact(references, expected, evaluationAt, observationEndedAt) : null;
   let first;
   try { first = await collect(transport); }
-  catch { return withheld([], observationStartedAt, observationEndedAt); }
-  if (typeof reconcileTransport !== 'function') return withheld(first.records, observationStartedAt, observationEndedAt);
+  catch { return withheld([], observationStartedAt, observationEndedAt, historical); }
+  if (typeof reconcileTransport !== 'function') return withheld(first.records, observationStartedAt, observationEndedAt, historical);
   let second;
   try { second = await collect(reconcileTransport); }
-  catch { return withheld(first.records, observationStartedAt, observationEndedAt); }
+  catch { return withheld(first.records, observationStartedAt, observationEndedAt, historical); }
   const reconciliation = reconcileInventory(first.records, second.records, expected);
-  const references = configured.get(verifier);
   const exactRunFields = new Set(['id', 'workflow', 'ref', 'event', 'mode', 'createdAt', 'attempts', 'installation', 'repository', 'path']);
   if (first.records.some(run => Object.keys(run).some(key => !exactRunFields.has(key))))
     return withheld(first.records, observationStartedAt, observationEndedAt);
-  if (!reconciliation.consistent || compositions.get(composition) !== verifier || !references || references.asOf !== true ||
+  if (!reconciliation.consistent || !trusted || !references || references.asOf !== true ||
       canonical(references.runs) !== canonical(first.records) || references.observationStartedAt !== observationStartedAt ||
       references.observationEndedAt !== observationEndedAt || references.evaluationAt !== evaluationAt ||
       Date.parse(observationStartedAt) > Date.parse(observationEndedAt) || Date.parse(observationEndedAt) > Date.parse(evaluationAt)) {
