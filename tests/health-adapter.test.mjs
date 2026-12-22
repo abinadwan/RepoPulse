@@ -174,6 +174,37 @@ test('configured historical freshness has exact 30h and 48h millisecond boundari
   }
 });
 
+test('configured historical negative matrix withholds invalid freshness', async () => {
+  const expected = { installation: 'install-1', repository: 'repo-1', workflow: 'RepoPulse',
+    path: '.github/workflows/collect.yml', ref: 'refs/heads/main' };
+  const base = { runId: 'past', attempt: 1, jobId: 'collect-past', revision: 'revision-past',
+    persistedAt: ago(31), readbackAt: ago(30.5), completedAt: ago(30), installation: expected.installation,
+    repository: expected.repository, workflow: expected.workflow, ref: expected.ref };
+  const cases = [
+    ['missing reference', x => { delete x.historicalCollection; }],
+    ['wrong repository', x => { x.historicalCollection.repository = 'other'; }],
+    ['wrong workflow', x => { x.historicalCollection.workflow = 'other'; }],
+    ['missing logical run', x => { x.historicalCollection.runId = ''; }],
+    ['wrong attempt', x => { x.historicalCollection.attempt = 0; }],
+    ['missing collection job', x => { x.historicalCollection.jobId = ''; }],
+    ['missing persistence', x => { delete x.historicalCollection.persistedAt; }],
+    ['missing readback', x => { delete x.historicalCollection.readbackAt; }],
+    ['missing revision', x => { x.historicalCollection.revision = ''; }],
+    ['invalid chronology', x => { x.historicalCollection.readbackAt = ago(32); }],
+    ['future completion', x => { x.historicalCollection.completedAt = new Date(Date.parse(T) + 1).toISOString(); }]
+  ];
+  for (const [name, mutate] of cases) {
+    const trustedFixture = { runs: [], resources: {}, asOf: true, observationStartedAt: ago(1),
+      observationEndedAt: T, evaluationAt: T, historicalCollection: structuredClone(base) };
+    mutate(trustedFixture);
+    const adapter = configureSyntheticAdapter({ expected, trustedFixture });
+    const evidence = await adapter.acquire({ transport: async () => ({ status: 200, data: { records: [], next: null } }),
+      reconcileTransport: null, clock: () => Date.parse(T), schedule: async () => {}, evaluationAt: T,
+      observationStartedAt: ago(1), observationEndedAt: T });
+    assert.equal(calculateHealth(evidence, T).freshness.status, 'unknown', name);
+  }
+});
+
 test('configured adapter subdivides capped windows and shares budgets with reconciliation', async () => {
   const expected = { installation: 'install-1', repository: 'repo-1', workflow: 'RepoPulse',
     path: '.github/workflows/collect.yml', ref: 'refs/heads/main' };
@@ -196,6 +227,39 @@ test('configured adapter subdivides capped windows and shares budgets with recon
   const exhausted = calculateHealth(await adapter.acquire({ ...input, budgets: { maxRequests: 5 } }), T);
   assert.equal(exhausted.latest.collection, 'unknown');
   assert.equal(exhausted.rates.collection, null);
+});
+
+test('configured subdivision exhaustion matrix withholds current claims', async () => {
+  const expected = { installation: 'install-1', repository: 'repo-1', workflow: 'RepoPulse',
+    path: '.github/workflows/collect.yml', ref: 'refs/heads/main' };
+  const adapter = configureSyntheticAdapter({ expected, trustedFixture: { runs: [], resources: {}, asOf: true,
+    observationStartedAt: ago(1), observationEndedAt: T, evaluationAt: T } });
+  const end = Date.parse(T), start = end - 30 * 86400000, mid = start + 15 * 86400000;
+  const routeInfo = route => { const q = new URL(route, 'https://synthetic.invalid').searchParams;
+    return [Number(q.get('start')), Number(q.get('end'))]; };
+  const scenarios = [
+    ['nested subdivision', ([from, to]) => to - from > 5 * 86400000, {}],
+    ['incomplete child', ([from, to]) => from === start && to === end, { childMissing: true }],
+    ['unsplittable interval', () => true, { maxDepth: 20, minWindowMs: 30 * 86400000 }],
+    ['maximum depth', () => true, { maxDepth: 1 }],
+    ['shared request budget', () => false, { maxRequests: 1 }],
+    ['shared page budget', () => false, { maxPages: 1 }],
+    ['aggregate bytes', () => false, { maxBytes: 10 }],
+    ['deadline', () => false, { expire: true }]
+  ];
+  for (const [name, capped, budget] of scenarios) {
+    let time = end, calls = 0;
+    const transport = async route => { calls++; const interval = routeInfo(route);
+      if (budget.expire) time += 20000;
+      if (budget.childMissing && interval[0] === start && interval[1] === mid) return { status: 404 };
+      return { status: 200, data: { records: [], next: null, capped: capped(interval) } }; };
+    const evidence = await adapter.acquire({ transport, clock: () => time, schedule: async () => {}, evaluationAt: T,
+      observationStartedAt: ago(1), observationEndedAt: T, budgets: budget });
+    const health = calculateHealth(evidence, T);
+    if (name === 'nested subdivision') { assert.ok(calls > 6, name); continue; }
+    assert.equal(health.latest.collection, 'unknown', name);
+    assert.equal(health.rates.collection, null, name);
+  }
 });
 
 test('configured publication reference remains fixed across mutated observed proof groups', async () => {
@@ -232,7 +296,14 @@ test('configured publication reference remains fixed across mutated observed pro
     ['artifacts', x => { x.uploaded = 'other'; }], ['artifacts', x => { x.artifactId = 'other'; }],
     ['deployment', x => { x.deploymentId = 'other'; }], ['deployment', x => { x.deployed = 'other'; }],
     ['served', x => { x.digest = 'other'; }], ['served', x => { x.historical = false; }],
-    ['served', x => { x.observedAt = ago(2); }], ['served', x => { x.attempt = 2; }]
+    ['served', x => { x.observedAt = ago(2); }], ['served', x => { x.attempt = 2; }],
+    ['jobs', x => { x.id = 'other-job'; }], ['jobs', x => { x.conclusion = 'failure'; }],
+    ['persistence', x => { x.runId = 'other-run'; }], ['artifacts', x => { x.runId = 'other-run'; }],
+    ['deployment', x => { x.runId = 'other-run'; }], ['served', x => { x.runId = 'other-run'; }],
+    ['artifacts', x => { x.uploadedArtifactId = 'other-upload'; }],
+    ['artifacts', x => { x.attempt = 2; }], ['deployment', x => { x.attempt = 2; }],
+    ['served', x => { x.observedAt = new Date(Date.parse(T) + 1).toISOString(); }],
+    ['served', x => { x.id = 'other-observation'; }]
   ]) {
     const mutated = structuredClone(base); change(mutated[r].perAttempt[1][family][0]);
     const result = calculateHealth(await adapter.acquire({ ...input, transport: transportFor(mutated) }), T);
