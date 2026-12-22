@@ -566,7 +566,9 @@ test('C03-05 C03-06 C03-07 C03-08 C03-15 semantic publication validation', async
     ['C03-08 after expiration', p => { p.artifacts[0].expiresAt = new Date(Date.parse(ago(1.5)) - 1).toISOString(); }],
     ['C03-08 missing expiration', p => { delete p.artifacts[0].expiresAt; }],
     ['C03-08 contradictory validity', p => { p.artifacts[0].validFrom = ago(1); }],
-    ['C03-15 cross-purpose replay', p => { p.artifacts[0].purpose = 'collection'; }]
+    ['C03-15 artifact cross-purpose replay', p => { p.artifacts[0].purpose = 'collection'; }],
+    ['C03-15 deployment cross-purpose replay', p => { p.deployment[0].purpose = 'collection'; }],
+    ['C03-15 served cross-purpose replay', p => { p.served[0].purpose = 'collection'; }]
   ];
   for (const [name, mutate] of cases) {
     const proof = structuredClone(resources);
