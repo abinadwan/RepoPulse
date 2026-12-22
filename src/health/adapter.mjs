@@ -60,8 +60,9 @@ export async function acquireSyntheticHealth({ transport, reconcileTransport = t
   const shared = { start: clock(), pages: 0, requests: 0, bytes: 0 };
   const references = configured.get(verifier);
   const trusted = compositions.get(composition) === verifier;
-  let historical = trusted ? historicalFact(references, expected, evaluationAt, observationEndedAt) : null;
-  if (historical !== null && references.historicalResources !== undefined) {
+  let historical = trusted && references?.historicalResources !== undefined ?
+    historicalFact(references, expected, evaluationAt, observationEndedAt) : null;
+  if (historical !== null) {
     try {
       const h = references.historicalCollection;
       const routes = resourceRoutes(h.runId, h.attempt);
@@ -164,7 +165,7 @@ export async function acquireSyntheticHealth({ transport, reconcileTransport = t
   const publicationTimeline = (artifact, publication, served, persistence, attempt) => {
     const fields = [artifact?.generatedAt, artifact?.uploadedAt, artifact?.expiresAt,
       artifact?.verifiedAt, publication?.deployedAt, artifact?.purpose, publication?.purpose, served?.purpose];
-    if (fields.every(value => value === undefined)) return true; // Earlier trusted fixtures retain their contract.
+    // Identity/digest matching alone cannot prove publication chronology, validity or purpose.
     const instant = value => typeof value === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(value) &&
       Number.isFinite(Date.parse(value)) && new Date(value).toISOString() === value ? Date.parse(value) : null;
     const [generated, uploaded, expiry, verified, deployed] = fields.slice(0, 5).map(instant);

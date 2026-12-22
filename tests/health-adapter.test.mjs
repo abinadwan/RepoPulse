@@ -12,6 +12,16 @@ const run = (id, more = {}) => ({ id, workflow: 'RepoPulse', ref: 'refs/heads/ma
   attempts: [{ number: 1, status: 'completed', startedAt: ago(3), completedAt: ago(0.5),
     collection: { conclusion: 'success', completedAt: ago(2), persistence: { revision: 'state-a', readbackRevision: 'state-a', revisionMatches: true, readback: true } },
     deployment: { conclusion: 'success', completedAt: ago(1), publication: { generated: 'feed', uploaded: 'feed', deployed: 'feed', served: 'feed', deploymentSucceeded: true, revisionMatches: true, deploymentIdMatches: true, servedVerified: true, revision: 'state-a', artifactId: 'artifact-a', uploadedArtifactId: 'artifact-a', deploymentId: 'deploy-a', servedObservationAt: ago(0.75), historical: true } } }], ...more });
+const attestPublicationTimeline = resources => {
+  for (const entry of Object.values(resources)) for (const proof of Object.values(entry.perAttempt)) {
+    if (!proof.artifacts.length) continue;
+    Object.assign(proof.artifacts[0], { generatedAt: ago(1.9), uploadedAt: ago(1.7),
+      verifiedAt: ago(1.5), expiresAt: ago(0.8), purpose: 'publication' });
+    Object.assign(proof.deployment[0], { deployedAt: ago(1.2), purpose: 'publication' });
+    Object.assign(proof.served[0], { purpose: 'publication' });
+  }
+  return resources;
+};
 
 test('legacy self-attested integrated fixture is no longer a positive acceptance proof', async () => {
   const item = run('r1', { installation: 'install-1', repository: 'repo-1', path: '.github/workflows/collect.yml' });
@@ -102,6 +112,7 @@ test('trusted composition acquires distinct corroborating resources before curre
       deployment: [{ id: 'deploy-a', runId: r, attempt: 1, revision: 'state-a', deploymentId: 'deploy-a', deployed: 'feed' }],
       served: [{ id: 'served-a', runId: r, attempt: 1, digest: 'feed', historical: true, observedAt: ago(0.75) }]
     } } } };
+  attestPublicationTimeline(resources);
   const expected = { installation: 'install-1', repository: 'repo-1', workflow: 'RepoPulse', path: '.github/workflows/collect.yml', ref: 'refs/heads/main' };
   const trustedFixture = { runs: [structuredClone(item)], resources: structuredClone(resources),
     observationStartedAt: ago(1), observationEndedAt: T, evaluationAt: T, asOf: true };
@@ -135,6 +146,37 @@ test('trusted composition acquires distinct corroborating resources before curre
   const mutated = await configured.acquire({ ...input, transport: async route => ({ status: 200, data: {
     records: route.includes('/served?') ? missingServed[r].perAttempt[1].served : await transport(route).then(x => x.data.records), next: null } }) });
   assert.equal(calculateHealth(mutated, T).rates.deployment, null);
+});
+
+test('L02 metadata-free configured publication cannot claim unverified semantic success', async () => {
+  const item = run('legacy', { installation: 'install-1', repository: 'repo-1', path: '.github/workflows/collect.yml' });
+  const a = item.attempts[0], id = item.id;
+  a.collection.persistence.persistedAt = ago(2.5); a.collection.persistence.readbackAt = ago(2.25);
+  a.jobs = [{ id: 'collect', runId: id, attempt: 1, stage: 'collection', conclusion: 'success' },
+    { id: 'deploy', runId: id, attempt: 1, stage: 'deployment', conclusion: 'success' }];
+  const resources = { [id]: { attempts: [{ id: 'attempt', runId: id, number: 1, status: a.status,
+    startedAt: a.startedAt, completedAt: a.completedAt }], dispatch: [{ id, mode: item.mode, event: item.event }],
+    perAttempt: { 1: { jobs: structuredClone(a.jobs), persistence: [{ id: 'state', runId: id, attempt: 1,
+      revision: 'state-a', readbackRevision: 'state-a', persistedAt: ago(2.5), readbackAt: ago(2.25) }],
+    artifacts: [{ id: 'artifact', runId: id, attempt: 1, revision: 'state-a', artifactId: 'artifact-a',
+      uploadedArtifactId: 'artifact-a', generated: 'feed', uploaded: 'feed' }],
+    deployment: [{ id: 'deployment', runId: id, attempt: 1, revision: 'state-a', deploymentId: 'deploy-a', deployed: 'feed' }],
+    served: [{ id: 'served', runId: id, attempt: 1, digest: 'feed', historical: true, observedAt: ago(0.75) }]
+  } } } };
+  const expected = { installation: 'install-1', repository: 'repo-1', workflow: 'RepoPulse',
+    path: '.github/workflows/collect.yml', ref: 'refs/heads/main' };
+  const trustedFixture = { runs: [structuredClone(item)], resources: structuredClone(resources),
+    asOf: true, observationStartedAt: ago(1), observationEndedAt: T, evaluationAt: T };
+  const configured = configureSyntheticAdapter({ trustedFixture, expected });
+  const transport = async route => { const parts = route.split('?')[0].split('/');
+    return { status: 200, data: { records: parts.length === 2 ? [item] : parts.length === 4 ? resources[id][parts[3]] :
+      resources[id].perAttempt[1][parts[5]], next: null } }; };
+  const health = calculateHealth(await configured.acquire({ transport, clock: () => Date.parse(T),
+    schedule: async () => {}, evaluationAt: T, observationStartedAt: ago(1), observationEndedAt: T }), T);
+  assert.deepEqual(health.rates.collection, { eligible: 1, successful: 1 });
+  assert.equal(health.rates.deployment, null, 'no verified generation/upload/deployment validity and purpose');
+  assert.equal(health.rates.pipeline, null);
+  assert.equal(health.latest.deployment, 'unknown');
 });
 
 test('C02-01 through C02-04 configured nonempty subdivision and duplicate acceptance', async () => {
@@ -173,6 +215,7 @@ test('C02-01 through C02-04 configured nonempty subdivision and duplicate accept
       served: [{ id: `served-${id}`, runId: id, attempt: 1, digest: 'feed', historical: true, observedAt: ago(0.75) }]
     } } }];
   }));
+  attestPublicationTimeline(resources);
   const fixture = { runs: structuredClone(eligible), resources: Object.fromEntries(eligible.map(item =>
     [item.id, structuredClone(resources[item.id])])), asOf: true, observationStartedAt: ago(1), observationEndedAt: T, evaluationAt: T };
   const configured = configureSyntheticAdapter({ trustedFixture: fixture, expected });
@@ -235,15 +278,55 @@ test('C02-01 through C02-04 configured nonempty subdivision and duplicate accept
   error => error.code === 'contradictory_duplicate', 'C02-04 acquisition diagnostic excludes reference mismatch');
 });
 
+test('L03 exact end minus one millisecond is eligible but active, exact end excluded', async () => {
+  const end = Date.parse(T), start = end - 30 * 86400000;
+  const expected = { installation: 'install-1', repository: 'repo-1', workflow: 'RepoPulse',
+    path: '.github/workflows/collect.yml', ref: 'refs/heads/main' };
+  const at = end - 1;
+  const nearEnd = { id: 'near-end', installation: expected.installation, repository: expected.repository,
+    workflow: expected.workflow, path: expected.path, ref: expected.ref, event: 'schedule', mode: 'collect',
+    createdAt: new Date(at).toISOString(), attempts: [{ number: 1, status: 'in_progress',
+      startedAt: new Date(at).toISOString(), completedAt: null, jobs: [] }] };
+  const atEnd = structuredClone(nearEnd); atEnd.id = 'at-end'; atEnd.createdAt = T;
+  atEnd.attempts[0].startedAt = T;
+  const resources = { 'near-end': { attempts: [{ id: 'attempt', runId: 'near-end', number: 1,
+    status: 'in_progress', startedAt: nearEnd.attempts[0].startedAt, completedAt: null }],
+  dispatch: [{ id: 'near-end', event: 'schedule', mode: 'collect' }], perAttempt: { 1: {
+    jobs: [], persistence: [], artifacts: [], deployment: [], served: [] } } } };
+  const configured = configureSyntheticAdapter({ expected, trustedFixture: { runs: [structuredClone(nearEnd)],
+    resources: structuredClone(resources), asOf: true, evaluationAt: T,
+    observationStartedAt: ago(1), observationEndedAt: T } });
+  const seen = [];
+  const transport = async route => { const parts = route.split('?')[0].split('/');
+    if (parts.length === 2) { const q = new URL(route, 'https://synthetic.invalid').searchParams;
+      const from = Number(q.get('start')), to = Number(q.get('end')); seen.push([from, to]);
+      return { status: 200, data: { records: [nearEnd, atEnd].filter(r => Date.parse(r.createdAt) >= from &&
+        Date.parse(r.createdAt) < to), next: null } }; }
+    return { status: 200, data: { records: parts.length === 4 ? resources['near-end'][parts[3]] :
+      resources['near-end'].perAttempt[1][parts[5]], next: null } };
+  };
+  const health = calculateHealth(await configured.acquire({ transport, clock: () => end, schedule: async () => {},
+    evaluationAt: T, observationStartedAt: ago(1), observationEndedAt: T }), T);
+  assert.deepEqual(seen, [[start, end], [start, end]]);
+  assert.equal(health.rates.active, 1, 'end-minus-one included as active eligible logical run');
+  assert.equal(health.rates.collection, null, 'zero completed eligible runs has unknown denominator');
+  assert.equal(health.latest.collection, 'unknown');
+});
+
 test('configured historical collection persists freshness when current inventory is unknown', async () => {
   const collectedAt = ago(30);
   const trustedFixture = { runs: [], resources: {}, observationStartedAt: ago(1), observationEndedAt: T,
     evaluationAt: T, asOf: true, historicalCollection: { runId: 'past', attempt: 1, jobId: 'collect-past',
       revision: 'revision-past', persistedAt: ago(31), readbackAt: ago(30.5), completedAt: collectedAt,
-      installation: 'install-1', repository: 'repo-1', workflow: 'RepoPulse', ref: 'refs/heads/main' } };
+      installation: 'install-1', repository: 'repo-1', workflow: 'RepoPulse', ref: 'refs/heads/main' },
+    historicalResources: { jobs: [{ id: 'collect-past', runId: 'past', attempt: 1, stage: 'collection',
+      conclusion: 'success', completedAt: collectedAt }], persistence: [{ id: 'state-past', runId: 'past', attempt: 1,
+      revision: 'revision-past', readbackRevision: 'revision-past', persistedAt: ago(31), readbackAt: ago(30.5) }] } };
   const configured = configureSyntheticAdapter({ trustedFixture, expected: { installation: 'install-1', repository: 'repo-1',
     workflow: 'RepoPulse', path: '.github/workflows/collect.yml', ref: 'refs/heads/main' } });
-  const result = await configured.acquire({ transport: async () => ({ status: 200, data: { records: [], next: null } }),
+  const result = await configured.acquire({ transport: async route => ({ status: 200, data: { records:
+    route.includes('/jobs?') ? trustedFixture.historicalResources.jobs : route.includes('/persistence?') ?
+      trustedFixture.historicalResources.persistence : [], next: null } }),
     reconcileTransport: null, clock: () => Date.parse(T), schedule: async () => {}, evaluationAt: T,
     observationStartedAt: ago(1), observationEndedAt: T });
   const health = calculateHealth(result, T);
@@ -259,13 +342,20 @@ test('configured historical freshness has exact 30h and 48h millisecond boundari
     [30 * 3600000 + 1, 'stale'], [48 * 3600000 - 1, 'stale'], [48 * 3600000, 'stale'],
     [48 * 3600000 + 1, 'critical']]) {
     const completion = new Date(Date.parse(T) - age).toISOString();
-    const trustedFixture = { runs: [], resources: {}, observationStartedAt: ago(1), observationEndedAt: T,
+      const trustedFixture = { runs: [], resources: {}, observationStartedAt: ago(1), observationEndedAt: T,
       evaluationAt: T, asOf: true, historicalCollection: { runId: 'past', attempt: 1, jobId: 'job-past',
         revision: 'revision-past', persistedAt: new Date(Date.parse(completion) - 2).toISOString(),
         readbackAt: new Date(Date.parse(completion) - 1).toISOString(), completedAt: completion,
-        installation: expected.installation, repository: expected.repository, workflow: expected.workflow, ref: expected.ref } };
+        installation: expected.installation, repository: expected.repository, workflow: expected.workflow, ref: expected.ref },
+      historicalResources: { jobs: [{ id: 'job-past', runId: 'past', attempt: 1, stage: 'collection', conclusion: 'success',
+        completedAt: completion }], persistence: [{ id: 'state-past', runId: 'past', attempt: 1,
+        revision: 'revision-past', readbackRevision: 'revision-past',
+        persistedAt: new Date(Date.parse(completion) - 2).toISOString(),
+        readbackAt: new Date(Date.parse(completion) - 1).toISOString() }] } };
     const adapter = configureSyntheticAdapter({ trustedFixture, expected });
-    const evidence = await adapter.acquire({ transport: async () => ({ status: 200, data: { records: [], next: null } }),
+    const evidence = await adapter.acquire({ transport: async route => ({ status: 200, data: { records:
+      route.includes('/jobs?') ? trustedFixture.historicalResources.jobs : route.includes('/persistence?') ?
+        trustedFixture.historicalResources.persistence : [], next: null } }),
       reconcileTransport: null, clock: () => Date.parse(T), schedule: async () => {}, evaluationAt: T,
       observationStartedAt: ago(1), observationEndedAt: T });
     assert.equal(calculateHealth(evidence, T).freshness.status, status, `age ${age}`);
@@ -321,10 +411,15 @@ test('frozen C01-01 through C01-08 historical acceptance ledger', async () => {
   ];
   for (const [name, mutate, status] of scenarios) {
     const fixture = { runs: [], resources: {}, asOf: true, observationStartedAt: ago(1), observationEndedAt: T,
-      evaluationAt: T, historicalCollection: structuredClone(historical) };
+      evaluationAt: T, historicalCollection: structuredClone(historical), historicalResources: {
+        jobs: [{ id: 'collect-past', runId: 'past', attempt: 1, stage: 'collection', conclusion: 'success',
+          completedAt: ago(30) }], persistence: [{ id: 'state-past', runId: 'past', attempt: 1,
+          revision: 'state-a', readbackRevision: 'state-a', persistedAt: ago(31), readbackAt: ago(30.5) }] } };
     mutate(fixture);
     const adapter = configureSyntheticAdapter({ expected, trustedFixture: fixture });
-    const normalized = await adapter.acquire({ transport: async () => ({ status: 200, data: { records: [], next: null } }),
+    const normalized = await adapter.acquire({ transport: async route => ({ status: 200, data: { records:
+      route.includes('/jobs?') ? fixture.historicalResources.jobs : route.includes('/persistence?') ?
+        fixture.historicalResources.persistence : [], next: null } }),
       reconcileTransport: null, clock: () => Date.parse(T), schedule: async () => {}, evaluationAt: T,
       observationStartedAt: ago(1), observationEndedAt: T });
     const result = calculateHealth(normalized, T);
@@ -369,6 +464,22 @@ test('C01-02 C01-03 C01-04 fixed historical identity rejects observed resource s
     assert.equal(result.rates.collection, null, name);
     assert.deepEqual(fixture, unchanged, `${name}: original trusted fixture unchanged`);
   }
+});
+
+test('L01 historical reference without corroborating resources cannot mint freshness', async () => {
+  const expected = { installation: 'install-1', repository: 'repo-1', workflow: 'RepoPulse',
+    path: '.github/workflows/collect.yml', ref: 'refs/heads/main' };
+  const historicalCollection = { runId: 'past', attempt: 1, jobId: 'collect-past', revision: 'state-a',
+    readbackRevision: 'state-a', persistedAt: ago(31), readbackAt: ago(30.5), completedAt: ago(30),
+    installation: expected.installation, repository: expected.repository, workflow: expected.workflow, ref: expected.ref };
+  const fixture = { runs: [], resources: {}, asOf: true, evaluationAt: T,
+    observationStartedAt: ago(1), observationEndedAt: T, historicalCollection };
+  const adapter = configureSyntheticAdapter({ trustedFixture: fixture, expected });
+  const result = calculateHealth(await adapter.acquire({ transport: async () => ({ status: 200,
+    data: { records: [], next: null } }), reconcileTransport: null, clock: () => Date.parse(T), schedule: async () => {},
+  evaluationAt: T, observationStartedAt: ago(1), observationEndedAt: T }), T);
+  assert.equal(result.freshness.status, 'unknown', 'no independently acquired job/readback resource');
+  assert.equal(result.rates.collection, null);
 });
 
 test('configured adapter subdivides capped windows and shares budgets with reconciliation', async () => {
@@ -487,6 +598,7 @@ test('configured publication reference remains fixed across mutated observed pro
       deployment: [{ id: 'deploy-a', runId: r, attempt: 1, revision: 'state-a', deploymentId: 'deploy-a', deployed: 'feed' }],
       served: [{ id: 'served-a', runId: r, attempt: 1, digest: 'feed', historical: true, observedAt: ago(0.75) }]
     } } } };
+  attestPublicationTimeline(base);
   const expected = { installation: 'install-1', repository: 'repo-1', workflow: 'RepoPulse',
     path: '.github/workflows/collect.yml', ref: 'refs/heads/main' };
   const adapter = configureSyntheticAdapter({ expected, trustedFixture: { runs: [structuredClone(item)], resources: structuredClone(base),
@@ -701,6 +813,7 @@ test('frozen C03-01 through C03-18 fixed-authority publication ledger', async ()
       deployment: [{ id: 'deploy-a', runId: r, attempt: 1, revision: 'state-a', deploymentId: 'deploy-a', deployed: 'feed' }],
       served: [{ id: 'served-a', runId: r, attempt: 1, digest: 'feed', historical: true, observedAt: ago(0.75) }]
     } } } };
+  attestPublicationTimeline(base);
   const expected = { installation: 'install-1', repository: 'repo-1', workflow: 'RepoPulse',
     path: '.github/workflows/collect.yml', ref: 'refs/heads/main' };
   const configured = configureSyntheticAdapter({ expected, trustedFixture: { runs: [structuredClone(item)], resources: structuredClone(base),
