@@ -17,12 +17,13 @@ export async function buildSyntheticPages(output) {
   await writeFile(join(output, 'LICENSE'), license, { flag: 'wx' });
 }
 
-export async function readLiveFeed(directory, digest, { now = Date.now } = {}) {
+export async function readLiveFeed(directory, digest, { now = Date.now, filename = 'feed.json' } = {}) {
   if (typeof digest !== 'string' || !/^[a-f0-9]{64}$/.test(digest) ||
-      !(await lstat(directory)).isDirectory() || (await readdir(directory)).join(',') !== 'feed.json') {
+      !/^feed(?:-[1-9]\d*-[1-9]\d*)?\.json$/.test(filename) ||
+      !(await lstat(directory)).isDirectory() || (await readdir(directory)).join(',') !== filename) {
     throw new Error('Unexpected live input');
   }
-  const file = join(directory, 'feed.json');
+  const file = join(directory, filename);
   const info = await lstat(file);
   if (!info.isFile() || info.nlink !== 1 || info.size < 1 || info.size > liveFeedBytes) throw new Error('Invalid live feed file');
   const bytes = await readFile(file);
@@ -40,9 +41,9 @@ export async function readLiveFeed(directory, digest, { now = Date.now } = {}) {
   return { feed, bytes };
 }
 
-export async function buildLivePages(output, directory, digest, { verifyPublic, beforeWrite, now } = {}) {
+export async function buildLivePages(output, directory, digest, { verifyPublic, beforeWrite, now, filename } = {}) {
   if (typeof verifyPublic !== 'function') throw new Error('Public visibility verification is required');
-  const { bytes, feed } = await readLiveFeed(directory, digest, { now });
+  const { bytes, feed } = await readLiveFeed(directory, digest, { now, filename });
   for (const { label } of feed.repositories) {
     if (!await verifyPublic(label)) throw new Error('Public visibility could not be confirmed');
   }

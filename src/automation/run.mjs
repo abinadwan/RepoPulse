@@ -95,7 +95,8 @@ export async function run({ mode, config, token, store, repository, repositoryId
 
 // Deployment has no target configuration or collection credential.
 // Reconstruct the identity proof independently, after any environment approval.
-export async function recheck({ input, output, digest, revision, proof, head, repository, token, transport = fetch, now }) {
+export async function recheck({ input, output, digest, revision, proof, head, repository, token,
+  filename = 'feed.json', transport = fetch, now }) {
   requireValid(sha(revision) && sha(head) && typeof token === 'string' && /^[!-~]{1,4096}$/.test(token));
   const slug = repositorySlug(repository);
   async function read(path) {
@@ -119,7 +120,7 @@ export async function recheck({ input, output, digest, revision, proof, head, re
     return JSON.parse(new TextDecoder('utf-8', {fatal:true}).decode(Buffer.concat(chunks)));
   }
   const identities = [];
-  await buildLivePages(output, input, digest, { now, verifyPublic: async label => {
+  await buildLivePages(output, input, digest, { now, filename, verifyPublic: async label => {
     const route = repositorySlug(label);
     const meta = await read(route);
     identities.push([route, String(meta.id)]);
@@ -143,7 +144,7 @@ if (import.meta.main) {
     if (command === 'recheck') {
       await recheck({ token, repository, head: env.GITHUB_SHA, revision: env.STATE_REVISION,
         proof: env.IDENTITY_PROOF, digest: env.FEED_DIGEST, input: join(env.RUNNER_TEMP, 'input'),
-        output: join(env.RUNNER_TEMP, 'site') });
+        output: join(env.RUNNER_TEMP, 'site'), filename: `feed-${env.GITHUB_RUN_ID}-${env.GITHUB_RUN_ATTEMPT}.json` });
     } else {
       const mode = env.GITHUB_EVENT_NAME === 'schedule' ? 'collect' : env.MODE;
       requireValid(command === 'run' && ['schedule', 'workflow_dispatch'].includes(env.GITHUB_EVENT_NAME));
@@ -161,7 +162,8 @@ if (import.meta.main) {
            JSON.stringify(evidence) + '\n', { flag: 'wx', mode: 0o600 }),
          config: parseJson(env.REPOPULSE_TARGETS_JSON), token: env.REPOPULSE_GITHUB_TOKEN });
       if (result) {
-        await writeFile(join(env.RUNNER_TEMP, 'feed.json'), result.json, { flag: 'wx', mode: 0o600 });
+         await writeFile(join(env.RUNNER_TEMP, `feed-${env.GITHUB_RUN_ID}-${env.GITHUB_RUN_ATTEMPT}.json`),
+           result.json, { flag: 'wx', mode: 0o600 });
         await appendFile(env.GITHUB_OUTPUT, `revision=${result.revision}\ndigest=${result.digest}\nproof=${result.proof}\n`);
       }
     }

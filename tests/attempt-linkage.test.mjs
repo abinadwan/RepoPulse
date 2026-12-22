@@ -13,7 +13,7 @@ const collect = { id: 991, name: 'collect', run_id: 101, run_attempt: 2, steps: 
     started_at: '2026-12-22T10:00:00Z', completed_at: '2026-12-22T10:00:20Z' }] };
 const upload = { runId: 101, attempt: 2, artifactId: 777,
   feedDigest: 'a'.repeat(64), archiveDigest: `sha256:${'b'.repeat(64)}` };
-const artifact = { id: 777, name: 'feed-101-2', digest: upload.archiveDigest, expired: false,
+const artifact = { id: 777, name: 'feed-101-2.json', digest: upload.archiveDigest, expired: false,
   created_at: '2026-12-22T10:00:10Z', workflow_run: { id: 101 } };
 const transport = routes => async (url, options) => {
   assert.equal(new URL(url).origin, 'https://api.github.com');
@@ -46,6 +46,8 @@ test('exact attempt artifact name, job upload step and independent metadata are 
   const result = await resolveFeedArtifact({ identity, upload, token: 'synthetic-token', transport: transport(routes) });
   assert.equal(result.consistent, true);
   assert.equal(result.verified, false);
+  assert.equal(bindFeedArtifact({ identity, upload: { ...upload, archiveDigest: 'b'.repeat(64) },
+    jobs: [collect], artifacts: [artifact] }).consistent, true);
   for (const altered of [
     { ...artifact, name: 'feed-101-1' }, { ...artifact, id: 999 },
     { ...artifact, created_at: '2026-12-22T11:00:00Z' },

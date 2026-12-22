@@ -1,6 +1,7 @@
 import { checkCollectionPersistence } from './collection-persistence.mjs';
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { canonicalDigest } from './b5-rehearsal.mjs';
 
 const positive = value => Number.isSafeInteger(value) && value > 0;
 const instant = value => typeof value === 'string' && Number.isFinite(Date.parse(value)) ? Date.parse(value) : null;
@@ -44,7 +45,7 @@ export async function resolveCollectionIdentity({ repository, repositoryId, runI
 export async function resolveFeedArtifact({ identity, upload, token, transport = fetch }) {
   if (!identity || !positive(identity.runId) || !positive(identity.attempt) ||
       !positive(identity.jobId) || !positive(upload?.artifactId) ||
-      !hex(upload.feedDigest) || !/^sha256:[a-f0-9]{64}$/.test(upload.archiveDigest ?? '') ||
+      !hex(upload.feedDigest) || canonicalDigest(upload.archiveDigest) === null ||
       typeof token !== 'string' || !token) return { consistent: false, verified: false };
   const base = `https://api.github.com/repos/abinadwan/RepoPulse/actions/runs/${identity.runId}`;
   const read = async suffix => {
@@ -98,9 +99,9 @@ export function bindFeedArtifact({ identity, upload, jobs, artifacts }) {
   const unknown = { consistent: false, verified: false };
   if (!identity || !positive(identity.runId) || !positive(identity.attempt) ||
       !positive(identity.jobId) || !positive(upload?.artifactId) ||
-      !hex(upload.feedDigest) || !/^sha256:[a-f0-9]{64}$/.test(upload.archiveDigest ?? '') ||
+      !hex(upload.feedDigest) || canonicalDigest(upload.archiveDigest) === null ||
       !Array.isArray(jobs) || !Array.isArray(artifacts)) return unknown;
-  const expectedName = `feed-${identity.runId}-${identity.attempt}`;
+  const expectedName = `feed-${identity.runId}-${identity.attempt}.json`;
   const job = jobs.find(x => x.id === identity.jobId);
   const matching = artifacts.filter(x => x.name === expectedName);
   const step = job?.steps?.find(x => x.name === 'Transfer only approved traffic within this run');
@@ -112,12 +113,12 @@ export function bindFeedArtifact({ identity, upload, jobs, artifacts }) {
       job.name !== 'collect' || step?.conclusion !== 'success' ||
       matching.length !== 1 || artifact.id !== upload.artifactId ||
       artifact.workflow_run?.id !== identity.runId ||
-      artifact.digest !== upload.archiveDigest || artifact.expired !== false ||
+      canonicalDigest(artifact.digest) !== canonicalDigest(upload.archiveDigest) || artifact.expired !== false ||
       upload.runId !== identity.runId || upload.attempt !== identity.attempt ||
       started === null || finished === null || created === null ||
       started > finished || created < started || created > finished + 60000) return unknown;
   return { consistent: true, verified: false, artifactId: artifact.id,
-    feedDigest: upload.feedDigest, archiveDigest: artifact.digest };
+    feedDigest: upload.feedDigest, archiveDigest: canonicalDigest(artifact.digest) };
 }
 
 if (import.meta.main && ['capture', 'corroborate'].includes(process.argv[2])) {
@@ -126,12 +127,13 @@ if (import.meta.main && ['capture', 'corroborate'].includes(process.argv[2])) {
     feedDigest: env.FEED_DIGEST, runId: Number(env.GITHUB_RUN_ID),
     attempt: Number(env.GITHUB_RUN_ATTEMPT) };
   if (!positive(upload.artifactId) || !positive(upload.runId) || !positive(upload.attempt) ||
-      !hex(upload.feedDigest) || !/^sha256:[a-f0-9]{64}$/.test(upload.archiveDigest ?? '') ||
+      !hex(upload.feedDigest) || canonicalDigest(upload.archiveDigest) === null ||
       env.GITHUB_REPOSITORY !== 'abinadwan/RepoPulse') process.exitCode = 1;
   else {
     try {
       if (process.argv[2] === 'capture') await writeFile(join(env.RUNNER_TEMP, 'feed-upload-linkage.json'),
-        JSON.stringify({ ...upload, producerRecorded: true, verified: false }) + '\n',
+        JSON.stringify({ ...upload, archiveDigest: canonicalDigest(upload.archiveDigest),
+          producerRecorded: true, verified: false }) + '\n',
         { flag: 'wx', mode: 0o600 });
       else {
         const identity = await resolveCollectionIdentity({ repository: env.GITHUB_REPOSITORY,

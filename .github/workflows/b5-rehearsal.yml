@@ -1,9 +1,9 @@
 name: RepoPulse B5 Synthetic Rehearsal
+# Retired after the accepted task-branch rehearsal; no push/scheduled trigger.
+# Manual dispatch remains restricted by the CLI to the task branch and may be
+# unavailable while this workflow is absent from the repository default branch.
 
 on:
-  push:
-    branches: [p03-02-operational-adapter]
-    paths: [.github/workflows/b5-rehearsal.yml]
   workflow_dispatch:
 
 permissions: {}
