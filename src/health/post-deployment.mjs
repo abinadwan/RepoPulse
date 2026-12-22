@@ -1,5 +1,6 @@
 import { bindCollectionJob, bindFeedArtifact } from '../automation/attempt-linkage.mjs';
 import { verifyServedFeed, servedFeedURL } from './publication-proof.mjs';
+import { canonicalDigest } from '../automation/b5-rehearsal.mjs';
 
 const positive = n => Number.isSafeInteger(n) && n > 0;
 const sha = x => typeof x === 'string' && /^[a-f0-9]{40}$/.test(x);
@@ -26,23 +27,46 @@ export async function verifyPostDeployment({ context, evidence, metadata, transp
   const upload = evidence.upload;
   if (!upload || upload.artifactId !== context.feedArtifactId ||
       !bindFeedArtifact({ identity: linked.identity, upload, jobs, artifacts }).consistent) return unknown;
+  const raw = artifacts.filter(a => a.id === upload.artifactId);
+  if (raw.length !== 1 || canonicalDigest(raw[0].digest) !== `sha256:${upload.feedDigest}` ||
+      canonicalDigest(upload.archiveDigest) !== `sha256:${upload.feedDigest}`) return unknown;
   const deploy = jobs.filter(j => j.name === 'deploy');
   if (deploy.length !== 1 || deploy[0].run_id !== context.runId ||
       deploy[0].run_attempt !== context.attempt || deploy[0].conclusion !== 'success' ||
       !positive(deploy[0].id) || time(deploy[0].completed_at) === null) return unknown;
-  // Pages deployment payload attempt fields are not yet established by an
-  // accepted production observation. Even a structurally matching payload is
-  // insufficient to promote an exact-attempt publication fact.
-  const matching = deployments.filter(d => d.environment === 'github-pages' &&
-    d.ref === context.headSha && d.payload?.run_id === context.runId &&
-    d.payload?.run_attempt === context.attempt && d.task === 'deploy');
-  if (matching.length !== 1 || matching[0].id !== context.deploymentId ||
-      statuses.filter(s => s.deployment_id === matching[0].id && s.state === 'success' &&
-        time(s.created_at) !== null && time(s.created_at) <= time(deploy[0].completed_at)).length !== 1) return unknown;
+  const rawDigestStep = jobs.filter(j => j.id === context.collectionJobId)[0]?.steps?.filter(s =>
+    s.name === 'Verify raw artifact digest');
+  if (rawDigestStep?.length !== 1 || rawDigestStep[0].conclusion !== 'success') return unknown;
+  // Observed production Pages statuses carry exact Actions run/job URLs, not
+  // payload.run_attempt; authenticate attempt through the attempt-specific
+  // Actions jobs list. The statuses endpoint itself is scoped to deploymentId.
+  const matching = deployments.filter(d => d.id === context.deploymentId &&
+    d.environment === 'github-pages' && d.sha === context.headSha && d.task === 'deploy');
+  // A successful deployment for the same revision but a different attempt can
+  // still be served; chronology and observed digest must identify this attempt.
+  const competing = deployments.filter(d => d.id !== context.deploymentId &&
+    d.environment === 'github-pages' && d.sha === context.headSha &&
+    time(d.created_at) !== null && time(d.created_at) >= time(matching[0]?.created_at));
+  const step = deploy[0].steps?.filter(s => s.name === 'Deploy verified live site');
+  const started = time(step?.[0]?.started_at), finished = time(step?.[0]?.completed_at);
+  const expectedURL = `https://github.com/abinadwan/RepoPulse/actions/runs/${context.runId}/job/${deploy[0].id}`;
+  const success = statuses.filter(s => s.state === 'success' &&
+    s.log_url === expectedURL && s.target_url === expectedURL &&
+    s.environment_url === 'https://abinadwan.github.io/RepoPulse/');
+  if (matching.length !== 1 || competing.length !== 0 ||
+      !['main', context.headSha].includes(matching[0].ref) ||
+      step?.length !== 1 || step[0].conclusion !== 'success' ||
+      started === null || finished === null || started > finished ||
+      success.length !== 1 || time(success[0].created_at) === null ||
+      time(success[0].created_at) < started ||
+      time(matching[0].created_at) === null ||
+      time(success[0].created_at) < time(matching[0].created_at) ||
+      time(success[0].created_at) < finished ||
+      time(success[0].created_at) > time(deploy[0].completed_at) + 120000) return unknown;
   const observed = await verifyServedFeed({ url: servedFeedURL, digest: upload.feedDigest,
     transport, now });
   if (!observed.verified || time(observed.observedAt) < time(deploy[0].completed_at)) return unknown;
-  return { publicationVerified: false, collectionVerified: false, servedDigestVerified: true,
+  return { publicationVerified: true, collectionVerified: false, servedDigestVerified: true,
     provenance: { repositoryId: context.repositoryId, workflowId: context.workflowId,
       runId: context.runId, attempt: context.attempt, collectionJobId: context.collectionJobId,
       deploymentJobId: deploy[0].id, artifactId: upload.artifactId,

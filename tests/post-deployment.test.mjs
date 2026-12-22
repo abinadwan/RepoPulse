@@ -20,18 +20,25 @@ const evidence = JSON.parse(packEvidence({ context: { ...context, jobId: 991 }, 
   corroboration: { ...upload, consistent: true } }));
 const collect = { id: 991, name: 'collect', run_id: 101, run_attempt: 2,
   steps: [{ name: 'Transfer only approved traffic within this run', conclusion: 'success',
-    started_at: '2026-12-22T10:00:02Z', completed_at: '2026-12-22T10:00:20Z' }] };
+    started_at: '2026-12-22T10:00:02Z', completed_at: '2026-12-22T10:00:20Z' },
+  { name: 'Verify raw artifact digest', conclusion: 'success',
+    started_at: '2026-12-22T10:00:20Z', completed_at: '2026-12-22T10:00:21Z' }] };
 const deploy = { id: 992, name: 'deploy', run_id: 101, run_attempt: 2,
-  conclusion: 'success', completed_at: '2026-12-22T10:02:00Z' };
+  conclusion: 'success', completed_at: '2026-12-22T10:02:00Z', steps: [
+    { name: 'Deploy verified live site', conclusion: 'success',
+      started_at: '2026-12-22T10:01:40Z', completed_at: '2026-12-22T10:01:55Z' }] };
 const metadata = { repository: { id: 21, full_name: 'abinadwan/RepoPulse' },
   workflow: { id: 81, path: '.github/workflows/live-pages.yml' },
   run: { id: 101, workflow_id: 81, repository: { id: 21 }, run_attempt: 2,
     head_sha: headSha, path: '.github/workflows/live-pages.yml', head_branch: 'main', event: 'schedule' },
   jobs: [collect, deploy], artifacts: [{ id: 777, name: 'feed-101-2.json', digest: upload.archiveDigest,
     expired: false, created_at: '2026-12-22T10:00:10Z', workflow_run: { id: 101 } }],
-  deployments: [{ id: 800, environment: 'github-pages', ref: headSha, task: 'deploy',
-    payload: { run_id: 101, run_attempt: 2 } }],
-  statuses: [{ deployment_id: 800, state: 'success', created_at: '2026-12-22T10:01:59Z' }] };
+  deployments: [{ id: 800, environment: 'github-pages', ref: 'main', sha: headSha,
+    task: 'deploy', created_at: '2026-12-22T10:01:35Z', payload: {} }],
+  statuses: [{ state: 'success', created_at: '2026-12-22T10:01:59Z',
+    log_url: 'https://github.com/abinadwan/RepoPulse/actions/runs/101/job/992',
+    target_url: 'https://github.com/abinadwan/RepoPulse/actions/runs/101/job/992',
+    environment_url: 'https://abinadwan.github.io/RepoPulse/' }] };
 const transport = async (url, options) => {
   assert.equal(url, 'https://abinadwan.github.io/RepoPulse/feed.json');
   assert.equal(options.redirect, 'error');
@@ -40,9 +47,9 @@ const transport = async (url, options) => {
 const verify = (overrides = {}) => verifyPostDeployment({ context, evidence, metadata,
   transport, now: () => Date.parse('2026-12-22T10:04:00Z'), ...overrides });
 
-test('matching metadata and served bytes support digest observation, not deployment proof', async () => {
+test('actual-shaped deployment status links exact attempt job and served digest', async () => {
   const result = await verify();
-  assert.equal(result.publicationVerified, false);
+  assert.equal(result.publicationVerified, true);
   assert.equal(result.servedDigestVerified, true);
   assert.equal(result.collectionVerified, false);
   assert.equal(result.provenance.deploymentId, 800);
@@ -51,8 +58,12 @@ test('matching metadata and served bytes support digest observation, not deploym
 
 test('mismatched deployment and ambiguous reruns remain unknown', async () => {
   for (const altered of [
-    { ...metadata, deployments: [{ ...metadata.deployments[0], payload: { run_id: 101, run_attempt: 1 } }] },
-    { ...metadata, deployments: [...metadata.deployments, { ...metadata.deployments[0], id: 801 }] },
+    { ...metadata, artifacts: [{ ...metadata.artifacts[0], digest: `sha256:${'a'.repeat(64)}` }] },
+    { ...metadata, statuses: [{ ...metadata.statuses[0], log_url: 'https://github.com/abinadwan/RepoPulse/actions/runs/101/job/993' }] },
+    { ...metadata, deployments: [{ ...metadata.deployments[0], sha: 'f'.repeat(40) }] },
+    { ...metadata, deployments: [...metadata.deployments,
+      { ...metadata.deployments[0], id: 801, created_at: '2026-12-22T10:03:00Z' }] },
+    { ...metadata, statuses: [...metadata.statuses, metadata.statuses[0]] },
     { ...metadata, jobs: [...metadata.jobs, { ...deploy, id: 993 }] },
     { ...metadata, jobs: [{ ...collect, run_attempt: 1 }, deploy] }
   ]) assert.equal((await verify({ metadata: altered })).publicationVerified, false);
