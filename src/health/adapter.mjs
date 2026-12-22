@@ -99,6 +99,35 @@ export async function acquireSyntheticHealth({ transport, reconcileTransport = t
   const bindings = new Map();
   const acquireResource = async (route, sender = transport) => (await acquirePages({ transport: sender, initial: route,
     allowPrefixes: [route.split('?')[0]], clock, schedule, budgets, shared })).records;
+  // A separately pinned synthetic historical record can stand in for the
+  // temporary artifact only after its original verification is fully bound.
+  const preservedPublication = (run, attempt, proof) => {
+    const h = references.historicalPublication;
+    if (!h || !proof) return false;
+    const instant = value => typeof value === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(value) &&
+      Number.isFinite(Date.parse(value)) && new Date(value).toISOString() === value ? Date.parse(value) : null;
+    const times = [proof.persistence[0]?.readbackAt, attempt.collection?.completedAt, h.generatedAt,
+      h.uploadedAt, h.verifiedAt, h.deployedAt, h.publishedAt, h.servedAt].map(instant);
+    const expiry = instant(h.expiresAt), validFrom = h.validFrom === undefined ? null : instant(h.validFrom);
+    return h.purpose === 'publication' && canonical(h.source) === canonical(expected) &&
+      h.runId === run.id && h.attempt === attempt.number && h.collectionJobId === proof.jobs[0]?.id &&
+      h.deploymentJobId === proof.jobs[1]?.id && proof.jobs[0]?.stage === 'collection' &&
+      proof.jobs[0]?.conclusion === 'success' && proof.jobs[1]?.stage === 'deployment' &&
+      proof.jobs[1]?.conclusion === 'success' && h.revision === proof.persistence[0]?.revision &&
+      h.revision === proof.persistence[0]?.readbackRevision &&
+      h.revision === proof.deployment[0]?.revision && h.artifactId === attempt.deployment?.publication?.artifactId &&
+      h.uploadedArtifactId === attempt.deployment?.publication?.uploadedArtifactId &&
+      h.digest === attempt.deployment?.publication?.generated && h.digest === proof.deployment[0]?.deployed &&
+      h.deploymentId === proof.deployment[0]?.deploymentId &&
+      h.deploymentId === attempt.deployment?.publication?.deploymentId &&
+      h.servedId === proof.served[0]?.id && proof.served[0]?.historical === true &&
+      h.digest === proof.served[0]?.digest && h.servedAt === proof.served[0]?.observedAt &&
+      h.publishedAt === attempt.deployment?.completedAt &&
+      times.every(time => time !== null) && expiry !== null &&
+      (h.validFrom === undefined || validFrom !== null && validFrom <= times[4]) && times[4] < expiry &&
+      times.every((time, index) => index === 0 || times[index - 1] <= time) &&
+      times[7] <= Date.parse(observationEndedAt) && times[7] <= Date.parse(evaluationAt);
+  };
   const observed = {};
   try {
     for (const run of first.records) {
@@ -110,6 +139,12 @@ export async function acquireSyntheticHealth({ transport, reconcileTransport = t
         const attemptRoutes = resourceRoutes(run.id, attempt.number);
         perAttempt[attempt.number] = {};
         for (const family of ['jobs', 'persistence', 'artifacts', 'deployment', 'served']) {
+          if (family === 'artifacts' &&
+              references.historicalPublication !== undefined &&
+              Array.isArray(references.resources?.[run.id]?.perAttempt?.[attempt.number]?.artifacts) &&
+              references.resources[run.id].perAttempt[attempt.number].artifacts.length === 0) {
+            perAttempt[attempt.number].artifacts = []; continue;
+          }
           perAttempt[attempt.number][family] = await acquireResource(attemptRoutes[family]);
         }
       }
@@ -167,7 +202,8 @@ export async function acquireSyntheticHealth({ transport, reconcileTransport = t
       Date.parse(attempt.startedAt) <= Date.parse(persistence.persistedAt) &&
       Date.parse(persistence.persistedAt) <= Date.parse(persistence.readbackAt) &&
       Date.parse(persistence.readbackAt) <= Date.parse(attempt.collection.completedAt);
-    const deployment = linked && collection && deploymentJob?.conclusion === 'success' && attempt.deployment?.conclusion === 'success' &&
+    const historicalDeployment = collection && !artifact && preservedPublication(run, attempt, proof);
+    const deployment = historicalDeployment || linked && collection && deploymentJob?.conclusion === 'success' && attempt.deployment?.conclusion === 'success' &&
       artifact.generated === attempt.deployment?.publication?.generated &&
       artifact.artifactId === attempt.deployment?.publication?.artifactId &&
       artifact.uploadedArtifactId === attempt.deployment?.publication?.uploadedArtifactId &&

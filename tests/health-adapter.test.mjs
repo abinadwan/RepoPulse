@@ -586,6 +586,71 @@ test('C03-05 C03-06 C03-07 C03-08 C03-15 semantic publication validation', async
     'C03-08 one millisecond before expiry remains valid after evaluation-time expiry');
 });
 
+test('C03-08 independently preserved historical publication survives absent temporary artifact', async () => {
+  const evaluation = T, id = 'preserved';
+  const expected = { installation: 'install-1', repository: 'repo-1', workflow: 'RepoPulse',
+    path: '.github/workflows/collect.yml', ref: 'refs/heads/main' };
+  const item = run(id, { installation: expected.installation, repository: expected.repository, path: expected.path });
+  const a = item.attempts[0];
+  a.collection.persistence.persistedAt = ago(2.5); a.collection.persistence.readbackAt = ago(2.25);
+  a.jobs = [{ id: 'collect', runId: id, attempt: 1, stage: 'collection', conclusion: 'success' },
+    { id: 'deploy', runId: id, attempt: 1, stage: 'deployment', conclusion: 'success' }];
+  const historicalProof = { source: structuredClone(expected), runId: id, attempt: 1,
+    collectionJobId: 'collect', deploymentJobId: 'deploy', revision: 'state-a', artifactId: 'artifact-a',
+    uploadedArtifactId: 'artifact-a', digest: 'feed', deploymentId: 'deploy-a', servedId: 'served',
+    generatedAt: ago(1.9), uploadedAt: ago(1.7), verifiedAt: ago(1.5), expiresAt: ago(0.8),
+    deployedAt: ago(1.2), publishedAt: ago(1), servedAt: ago(0.75), purpose: 'publication' };
+  const resources = { [id]: { attempts: [{ id: 'attempt', runId: id, number: 1, status: a.status,
+    startedAt: a.startedAt, completedAt: a.completedAt }], dispatch: [{ id, mode: item.mode, event: item.event }], perAttempt: { 1: {
+    jobs: structuredClone(a.jobs), persistence: [{ id: 'state', runId: id, attempt: 1, revision: 'state-a',
+      readbackRevision: 'state-a', persistedAt: ago(2.5), readbackAt: ago(2.25) }],
+    artifacts: [], deployment: [{ id: 'deployment', runId: id, attempt: 1, revision: 'state-a',
+      deploymentId: 'deploy-a', deployed: 'feed' }],
+    served: [{ id: 'served', runId: id, attempt: 1, digest: 'feed', historical: true, observedAt: ago(0.75) }]
+  } } } };
+  const fixture = { runs: [structuredClone(item)], resources: structuredClone(resources),
+    historicalPublication: structuredClone(historicalProof), asOf: true,
+    evaluationAt: evaluation, observationStartedAt: ago(1), observationEndedAt: evaluation };
+  const unchanged = structuredClone(fixture), adapter = configureSyntheticAdapter({ trustedFixture: fixture, expected });
+  const input = { clock: () => Date.parse(evaluation), schedule: async () => {}, evaluationAt: evaluation,
+    observationStartedAt: ago(1), observationEndedAt: evaluation };
+  const acquire = async proofResources => {
+    const transport = async route => { const parts = route.split('?')[0].split('/');
+      if (parts[5] === 'artifacts') assert.fail('temporary artifact must not be fetched for preserved proof');
+      return { status: 200, data: { records: parts.length === 2 ? [item] : parts.length === 4 ? proofResources[id][parts[3]] :
+        proofResources[id].perAttempt[1][parts[5]], next: null } }; };
+    return calculateHealth(await adapter.acquire({ ...input, transport }), evaluation);
+  };
+  const preserved = await acquire(resources);
+  assert.deepEqual(preserved.rates.collection, { eligible: 1, successful: 1 });
+  assert.deepEqual(preserved.rates.deployment, { eligible: 1, successful: 1 });
+  assert.deepEqual(preserved.rates.pipeline, { eligible: 1, successful: 1 });
+  assert.equal(preserved.latest.deployment, 'success');
+  assert.deepEqual(fixture, unchanged, 'trusted preserved proof and timestamps unchanged');
+  for (const [name, change] of [
+    ['missing historical record', x => { x.historicalPublication = null; }],
+    ['missing served corroboration', x => { x.historicalPublication.servedId = ''; }],
+    ['contradictory revision', x => { x.historicalPublication.revision = 'other'; }],
+    ['contradictory artifact', x => { x.historicalPublication.artifactId = 'other'; }],
+    ['contradictory deployment', x => { x.historicalPublication.deploymentId = 'other'; }],
+    ['expired at original verification', x => { x.historicalPublication.expiresAt = x.historicalPublication.verifiedAt; }]
+  ]) {
+    const negative = structuredClone(fixture);
+    change(negative);
+    const negativeAdapter = configureSyntheticAdapter({ trustedFixture: negative, expected });
+    const transport = async route => { const parts = route.split('?')[0].split('/');
+      if (parts[5] === 'artifacts') return { status: 404 };
+      return { status: 200, data: { records: parts.length === 2 ? [item] : parts.length === 4 ? resources[id][parts[3]] :
+        resources[id].perAttempt[1][parts[5]], next: null } }; };
+    const result = calculateHealth(await negativeAdapter.acquire({ ...input, transport }), evaluation);
+    assert.deepEqual(result.rates.collection, { eligible: 1, successful: 1 }, `${name} preserves independent collection`);
+    assert.equal(result.rates.deployment, null, name);
+    assert.equal(result.rates.pipeline, null, name);
+    assert.equal(result.latest.deployment, 'unknown', name);
+    assert.equal(result.latest.pipeline, 'unknown', name);
+  }
+});
+
 test('frozen C03-01 through C03-18 fixed-authority publication ledger', async () => {
   const item = run('linked', { installation: 'install-1', repository: 'repo-1', path: '.github/workflows/collect.yml' });
   item.attempts[0].collection.persistence.persistedAt = ago(2.5);
