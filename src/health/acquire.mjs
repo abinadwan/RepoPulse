@@ -8,11 +8,14 @@ function authorizedRoute(route, families) {
   const parsed = new URL(route, 'https://synthetic.invalid');
   if (parsed.origin !== 'https://synthetic.invalid' || parsed.pathname + parsed.search !== route) return false;
   const segments = parsed.pathname.split('/').slice(1);
-  if (!families.some(family => family === '/runs' || family === '/runs?' ? parsed.pathname === '/runs' : false)) return false;
+  const resource = /^\/runs\/([a-z0-9-]+)\/(attempts|dispatch)$/.exec(parsed.pathname) ||
+    /^\/runs\/([a-z0-9-]+)\/attempts\/([1-9]\d*)\/(jobs|persistence|artifacts|deployment|served)$/.exec(parsed.pathname);
+  if (!families.some(family => (family === '/runs' || family === '/runs?') && parsed.pathname === '/runs' ||
+      family === parsed.pathname && resource !== null)) return false;
   if (segments.some(segment => !/^[a-z0-9-]+$/.test(segment))) return false;
   const keys = [...parsed.searchParams.keys()];
   if (new Set(keys).size !== keys.length || keys.some(key => !['page', 'start', 'end'].includes(key)) ||
-      !(keys.length === 1 && keys[0] === 'page' || keys.length === 2 && keys[0] === 'start' && keys[1] === 'end')) return false;
+      !(keys.length === 1 && keys[0] === 'page' || parsed.pathname === '/runs' && keys.length === 2 && keys[0] === 'start' && keys[1] === 'end')) return false;
   if ([...parsed.searchParams.values()].some(value => !/^(0|[1-9]\d*)$/.test(value))) return false;
   return !parsed.search || parsed.search === `?${[...parsed.searchParams].map(([key, value]) => `${key}=${value}`).join('&')}`;
 }
@@ -80,11 +83,11 @@ export async function acquirePages({ transport, initial, allowPrefixes, clock, s
 
 // A capped interval is discarded and replaced by two disjoint half-open intervals.
 // The same state object enforces budgets across all children and ancestors.
-export async function acquireWindow({ transport, start, end, clock, schedule, budgets = {}, family = '/runs' }) {
+export async function acquireWindow({ transport, start, end, clock, schedule, budgets = {}, family = '/runs', shared: budgetState }) {
   if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start >= end || family !== '/runs') throw new AcquisitionError('invalid_window');
   const maxDepth = budgets.maxDepth ?? 12, minWindowMs = budgets.minWindowMs ?? 1;
   if (!Number.isSafeInteger(maxDepth) || maxDepth < 0 || maxDepth > 20 || !Number.isSafeInteger(minWindowMs) || minWindowMs < 1) throw new AcquisitionError('invalid_budget');
-  const shared = { start: typeof clock === 'function' ? clock() : NaN, pages: 0, requests: 0, bytes: 0 };
+  const shared = budgetState ?? { start: typeof clock === 'function' ? clock() : NaN, pages: 0, requests: 0, bytes: 0 };
   const records = new Map();
   const visit = async (from, to, depth) => {
     const route = `${family}?start=${from}&end=${to}`;
