@@ -9,6 +9,7 @@ import { checkDestination, parseJson, parseTargets } from './targets.mjs';
 import { exportLiveFeed, matchRepository } from './export-live-feed.mjs';
 import { buildLivePages } from './pages.mjs';
 import { recordCollectionPersistence, recordStateReadback } from './collection-persistence.mjs';
+import { resolveCollectionIdentity } from './attempt-linkage.mjs';
 
 const requireValid = condition => { if (!condition) throw new Error('RepoPulse validation failed'); };
 const hash = value => createHash('sha256').update(value).digest('hex');
@@ -148,10 +149,14 @@ if (import.meta.main) {
       requireValid(command === 'run' && ['schedule', 'workflow_dispatch'].includes(env.GITHUB_EVENT_NAME));
       requireValid(env.REPOPULSE_TARGETS_JSON && Buffer.byteLength(env.REPOPULSE_TARGETS_JSON) <= 48 * 1024);
       requireValid(token !== env.REPOPULSE_GITHUB_TOKEN);
-      const repositoryId = env.GITHUB_REPOSITORY_ID;
-      requireValid(sha(env.GITHUB_SHA));
-      const store = stateStore({ repository, repositoryId, token, expectedMain: env.GITHUB_SHA });
-       const result = await run({ mode, store, repository, repositoryId,
+       const repositoryId = env.GITHUB_REPOSITORY_ID;
+       requireValid(sha(env.GITHUB_SHA));
+       const store = stateStore({ repository, repositoryId, token, expectedMain: env.GITHUB_SHA });
+       const collectionIdentity = mode === 'collect' ? await resolveCollectionIdentity({
+         repository, repositoryId: Number(repositoryId), runId: Number(env.GITHUB_RUN_ID),
+         attempt: Number(env.GITHUB_RUN_ATTEMPT), workflowRef: env.GITHUB_WORKFLOW_REF,
+         jobName: env.GITHUB_JOB, token }) : null;
+       const result = await run({ mode, store, repository, repositoryId, collectionIdentity,
          onPersistence: evidence => writeFile(join(env.RUNNER_TEMP, 'collection-persistence.json'),
            JSON.stringify(evidence) + '\n', { flag: 'wx', mode: 0o600 }),
          config: parseJson(env.REPOPULSE_TARGETS_JSON), token: env.REPOPULSE_GITHUB_TOKEN });

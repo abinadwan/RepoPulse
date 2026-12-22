@@ -24,11 +24,14 @@ jobs:
     environment: repopulse
     permissions:
       contents: write
+      actions: read
     outputs:
       revision: ${{ steps.collect.outputs.revision }}
       digest: ${{ steps.collect.outputs.digest }}
       proof: ${{ steps.collect.outputs.proof }}
       artifact: ${{ steps.upload.outputs.artifact-id }}
+      archive-digest: ${{ steps.upload.outputs.artifact-digest }}
+      linkage: ${{ steps.linkage.outputs.consistent }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -44,12 +47,14 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           REPOPULSE_TARGETS_JSON: ${{ secrets.REPOPULSE_TARGETS_JSON }}
           REPOPULSE_GITHUB_TOKEN: ${{ secrets.REPOPULSE_GITHUB_TOKEN }}
+          GITHUB_WORKFLOW_REF: ${{ github.workflow_ref }}
         run: node src/automation/run.mjs run
       - name: Transfer only approved traffic within this run
         id: upload
         if: inputs.mode != 'initialize'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
+          name: feed-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/feed.json
           archive: false
           if-no-files-found: error
@@ -60,14 +65,32 @@ jobs:
           LOCAL: ${{ steps.collect.outputs.digest }}
           UPLOADED: ${{ steps.upload.outputs.artifact-digest }}
         run: test -n "$LOCAL" && test "$LOCAL" = "$UPLOADED"
+      - name: Capture upload boundary identities without feed contents
+        if: inputs.mode != 'initialize'
+        env:
+          ARTIFACT_ID: ${{ steps.upload.outputs.artifact-id }}
+          ARCHIVE_DIGEST: ${{ steps.upload.outputs.artifact-digest }}
+          FEED_DIGEST: ${{ steps.collect.outputs.digest }}
+        run: node src/automation/attempt-linkage.mjs capture
+      - name: Corroborate exact attempt feed artifact
+        id: linkage
+        if: inputs.mode != 'initialize'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          ARTIFACT_ID: ${{ steps.upload.outputs.artifact-id }}
+          ARCHIVE_DIGEST: ${{ steps.upload.outputs.artifact-digest }}
+          FEED_DIGEST: ${{ steps.collect.outputs.digest }}
+          GITHUB_WORKFLOW_REF: ${{ github.workflow_ref }}
+        run: node src/automation/attempt-linkage.mjs corroborate
 
   deploy:
     needs: collect
-    if: github.ref == 'refs/heads/main' && inputs.mode != 'initialize' && vars.REPOPULSE_ENABLED == 'true' && needs.collect.outputs.artifact != ''
+    if: github.ref == 'refs/heads/main' && inputs.mode != 'initialize' && vars.REPOPULSE_ENABLED == 'true' && needs.collect.outputs.artifact != '' && needs.collect.outputs.linkage == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
       contents: read
+      actions: read
       pages: write
       id-token: write
     environment:
