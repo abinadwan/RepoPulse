@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { canonicalDigest } from './b5-rehearsal.mjs';
 import { checkCollectionPersistence } from './collection-persistence.mjs';
 import { verifyPostDeployment } from '../health/post-deployment.mjs';
+import { calculateOperationalHealth } from '../health/operational-integration.mjs';
 
 const positive = x => Number.isSafeInteger(x) && x > 0;
 const sha = x => typeof x === 'string' && /^[a-f0-9]{40}$/.test(x);
@@ -170,6 +171,11 @@ if (import.meta.main) {
       const verdict = await verifyPostDeployment({ context: contextForCheck, evidence,
         metadata: { repository, run, workflow, jobs: jobsPage.jobs,
           artifacts: artifactsPage.artifacts, deployments, statuses }, transport: fetch });
+      const internal = calculateOperationalHealth({ context: contextForCheck, evidence,
+        metadata: { repository, run, workflow, jobs: jobsPage.jobs, artifacts: artifactsPage.artifacts },
+        publication: verdict, evaluationAt: new Date().toISOString() });
+      await writeFile(join(env.RUNNER_TEMP, 'internal-health.json'),
+        JSON.stringify(internal) + '\n', { flag: 'wx', mode: 0o600 });
       if (verdict.servedDigestVerified) await writeFile(join(env.RUNNER_TEMP, 'prospective-publication.json'),
         JSON.stringify(verdict) + '\n', { flag: 'wx', mode: 0o600 });
     }
