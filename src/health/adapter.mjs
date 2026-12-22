@@ -124,11 +124,14 @@ export async function acquireSyntheticHealth({ transport, reconcileTransport = t
       h.deploymentId === proof.deployment[0]?.deploymentId &&
       h.deploymentId === attempt.deployment?.publication?.deploymentId &&
       h.servedId === proof.served[0]?.id && proof.served[0]?.historical === true &&
+      (proof.deployment[0]?.purpose === undefined || proof.deployment[0].purpose === 'publication') &&
+      (proof.served[0]?.purpose === undefined || proof.served[0].purpose === 'publication') &&
       h.digest === proof.served[0]?.digest && h.servedAt === proof.served[0]?.observedAt &&
       h.publishedAt === attempt.deployment?.completedAt &&
       times.every(time => time !== null) && expiry !== null &&
       (h.validFrom === undefined || validFrom !== null && validFrom <= times[4]) && times[4] < expiry &&
       times.every((time, index) => index === 0 || times[index - 1] <= time) &&
+      Date.parse(observationStartedAt) <= times[7] &&
       times[7] <= Date.parse(observationEndedAt) && times[7] <= Date.parse(evaluationAt);
   };
   const observed = {};

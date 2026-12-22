@@ -667,6 +667,22 @@ test('C03-08 independently preserved historical publication survives absent temp
     assert.equal(result.rates.deployment, null, name);
     assert.equal(result.rates.pipeline, null, name);
   }
+  for (const [name, editProof] of [
+    ['served before observation interval', x => { x.historicalPublication.servedAt = ago(1.1); x.observationStartedAt = ago(0.9); }],
+    ['deployment wrong purpose', x => { x.resources[id].perAttempt[1].deployment[0].purpose = 'collection'; }],
+    ['served wrong purpose', x => { x.resources[id].perAttempt[1].served[0].purpose = 'collection'; }]
+  ]) {
+    const negative = structuredClone(fixture);
+    editProof(negative);
+    if (name === 'served before observation interval') negative.resources[id].perAttempt[1].served[0].observedAt = ago(1.1);
+    const authority = configureSyntheticAdapter({ expected, trustedFixture: negative });
+    const transport = async route => { const parts = route.split('?')[0].split('/');
+      return { status: 200, data: { records: parts.length === 2 ? [item] : parts.length === 4 ? negative.resources[id][parts[3]] :
+        negative.resources[id].perAttempt[1][parts[5]], next: null } }; };
+    const result = calculateHealth(await authority.acquire({ ...input, observationStartedAt: negative.observationStartedAt, transport }), evaluation);
+    assert.equal(result.rates.deployment, null, name);
+    assert.equal(result.latest.deployment, 'unknown', name);
+  }
 });
 
 test('frozen C03-01 through C03-18 fixed-authority publication ledger', async () => {
