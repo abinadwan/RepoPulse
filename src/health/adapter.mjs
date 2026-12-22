@@ -60,7 +60,25 @@ export async function acquireSyntheticHealth({ transport, reconcileTransport = t
   const shared = { start: clock(), pages: 0, requests: 0, bytes: 0 };
   const references = configured.get(verifier);
   const trusted = compositions.get(composition) === verifier;
-  const historical = trusted ? historicalFact(references, expected, evaluationAt, observationEndedAt) : null;
+  let historical = trusted ? historicalFact(references, expected, evaluationAt, observationEndedAt) : null;
+  if (historical !== null && references.historicalResources !== undefined) {
+    try {
+      const h = references.historicalCollection;
+      const routes = resourceRoutes(h.runId, h.attempt);
+      const jobs = (await acquirePages({ transport, initial: routes.jobs, allowPrefixes: [routes.jobs.split('?')[0]],
+        clock, schedule, budgets, shared })).records;
+      const persistence = (await acquirePages({ transport, initial: routes.persistence,
+        allowPrefixes: [routes.persistence.split('?')[0]], clock, schedule, budgets, shared })).records;
+      const collection = jobs.find(job => job.id === h.jobId && job.runId === h.runId && job.attempt === h.attempt &&
+        job.stage === 'collection' && job.conclusion === 'success' && job.completedAt === h.completedAt);
+      const readback = persistence.find(record => record.runId === h.runId && record.attempt === h.attempt &&
+        record.revision === h.revision && record.readbackRevision === h.revision &&
+        record.persistedAt === h.persistedAt && record.readbackAt === h.readbackAt);
+      if (canonical(jobs) !== canonical(references.historicalResources.jobs) ||
+          canonical(persistence) !== canonical(references.historicalResources.persistence) || !collection || !readback)
+        historical = null;
+    } catch { historical = null; }
+  }
   let first;
   try { first = await collect(transport); }
   catch { return withheld([], observationStartedAt, observationEndedAt, historical); }

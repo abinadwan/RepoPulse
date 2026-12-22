@@ -236,6 +236,43 @@ test('frozen C01-01 through C01-08 historical acceptance ledger', async () => {
   }
 });
 
+test('C01-02 C01-03 C01-04 fixed historical identity rejects observed resource substitutions', async () => {
+  const expected = { installation: 'install-1', repository: 'repo-1', workflow: 'RepoPulse',
+    path: '.github/workflows/collect.yml', ref: 'refs/heads/main' };
+  const historicalCollection = { runId: 'past', attempt: 1, jobId: 'collect-past', revision: 'state-a',
+    readbackRevision: 'state-a', persistedAt: ago(31), readbackAt: ago(30.5), completedAt: ago(30),
+    installation: expected.installation, repository: expected.repository, workflow: expected.workflow, ref: expected.ref };
+  const trustedResources = { jobs: [{ id: 'collect-past', runId: 'past', attempt: 1, stage: 'collection', conclusion: 'success',
+    completedAt: ago(30) }], persistence: [{ id: 'state-past', runId: 'past', attempt: 1, revision: 'state-a',
+    readbackRevision: 'state-a', persistedAt: ago(31), readbackAt: ago(30.5) }] };
+  const fixture = { runs: [], resources: {}, asOf: true, evaluationAt: T, observationStartedAt: ago(1), observationEndedAt: T,
+    historicalCollection: structuredClone(historicalCollection), historicalResources: structuredClone(trustedResources) };
+  const unchanged = structuredClone(fixture);
+  const adapter = configureSyntheticAdapter({ trustedFixture: fixture, expected });
+  const acquire = async observed => {
+    const transport = async route => ({ status: 200, data: { records: route.includes('/jobs?') ? observed.jobs :
+      route.includes('/persistence?') ? observed.persistence : [], next: null } });
+    return calculateHealth(await adapter.acquire({ transport, reconcileTransport: null, clock: () => Date.parse(T),
+      schedule: async () => {}, evaluationAt: T, observationStartedAt: ago(1), observationEndedAt: T }), T);
+  };
+  const positive = await acquire(structuredClone(trustedResources));
+  assert.equal(positive.freshness.status, 'fresh', 'positive control');
+  assert.equal(positive.freshness.ageHours, 30, 'original completion');
+  const cases = [
+    ['C01-02 logical run', observed => { observed.jobs[0].runId = 'other-run'; }],
+    ['C01-03 attempt', observed => { observed.jobs[0].attempt = 2; }],
+    ['C01-04 collection job', observed => { observed.jobs[0].id = 'other-job'; }]
+  ];
+  for (const [name, mutate] of cases) {
+    const observed = structuredClone(trustedResources);
+    mutate(observed);
+    const result = await acquire(observed);
+    assert.equal(result.freshness.status, 'unknown', name);
+    assert.equal(result.rates.collection, null, name);
+    assert.deepEqual(fixture, unchanged, `${name}: original trusted fixture unchanged`);
+  }
+});
+
 test('configured adapter subdivides capped windows and shares budgets with reconciliation', async () => {
   const expected = { installation: 'install-1', repository: 'repo-1', workflow: 'RepoPulse',
     path: '.github/workflows/collect.yml', ref: 'refs/heads/main' };
