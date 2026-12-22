@@ -157,6 +157,8 @@ if (import.meta.main) {
          repository, repositoryId: Number(repositoryId), runId: Number(env.GITHUB_RUN_ID),
          attempt: Number(env.GITHUB_RUN_ATTEMPT), workflowRef: env.GITHUB_WORKFLOW_REF,
          jobName: env.GITHUB_JOB, token }) : null;
+       if (collectionIdentity) await appendFile(env.GITHUB_OUTPUT,
+         `collection-job-id=${collectionIdentity.jobId}\nworkflow-id=${collectionIdentity.workflowId}\n`);
        const result = await run({ mode, store, repository, repositoryId, collectionIdentity,
          onPersistence: evidence => writeFile(join(env.RUNNER_TEMP, 'collection-persistence.json'),
            JSON.stringify(evidence) + '\n', { flag: 'wx', mode: 0o600 }),

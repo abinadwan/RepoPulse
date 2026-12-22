@@ -1,0 +1,137 @@
+import { createHash } from 'node:crypto';
+import { readFile, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { canonicalDigest } from './b5-rehearsal.mjs';
+import { checkCollectionPersistence } from './collection-persistence.mjs';
+
+const positive = x => Number.isSafeInteger(x) && x > 0;
+const sha = x => typeof x === 'string' && /^[a-f0-9]{40}$/.test(x);
+const digest = x => typeof x === 'string' && /^[a-f0-9]{64}$/.test(x);
+const keys = (x, expected) => x && typeof x === 'object' && !Array.isArray(x) &&
+  Object.keys(x).sort().join(',') === [...expected].sort().join(',');
+export const evidenceFilename = (runId, attempt) => {
+  if (!positive(runId) || !positive(attempt)) throw Error('Invalid attempt');
+  return `collection-evidence-${runId}-${attempt}.json`;
+};
+
+export function packEvidence({ context, persistence, upload, corroboration }) {
+  if (!context || !persistence) throw Error('Missing producer evidence');
+  const identity = { repository: persistence.repository, repositoryId: persistence.repositoryId,
+    workflowId: persistence.workflowId, runId: persistence.runId, attempt: persistence.attempt,
+    jobName: persistence.jobName, jobId: persistence.jobId, wrote: persistence.wrote,
+    revision: persistence.revision, readbackRevision: persistence.readbackRevision,
+    persistedAt: persistence.persistedAt, readbackAt: persistence.readbackAt,
+    producerRecorded: persistence.producerRecorded, verified: false };
+  const transfer = upload && { runId: upload.runId, attempt: upload.attempt,
+    artifactId: upload.artifactId, feedDigest: upload.feedDigest,
+    archiveDigest: canonicalDigest(upload.archiveDigest), producerRecorded: upload.producerRecorded,
+    verified: false };
+  const bound = corroboration && { runId: corroboration.runId, attempt: corroboration.attempt,
+    artifactId: corroboration.artifactId, feedDigest: corroboration.feedDigest,
+    archiveDigest: canonicalDigest(corroboration.archiveDigest), consistent: corroboration.consistent,
+    verified: false };
+  const evidence = { schemaVersion: 1, purpose: 'prospective-collection',
+    repositoryId: context.repositoryId, workflowId: context.workflowId,
+    runId: context.runId, attempt: context.attempt, collectionJobId: context.jobId,
+    persistence: identity, upload: transfer, corroboration: bound };
+  const bytes = JSON.stringify(evidence) + '\n';
+  if (Buffer.byteLength(bytes) > 8192 || !validateEvidence(bytes, context).consistent)
+    throw Error('Invalid producer evidence');
+  return bytes;
+}
+
+export function validateEvidence(bytes, context) {
+  const unknown = { consistent: false, verified: false };
+  if (!context || typeof bytes !== 'string' || Buffer.byteLength(bytes) > 8192) return unknown;
+  try {
+    const e = JSON.parse(bytes);
+    if (!keys(e, ['schemaVersion', 'purpose', 'repositoryId', 'workflowId', 'runId', 'attempt',
+      'collectionJobId', 'persistence', 'upload', 'corroboration']) || e.schemaVersion !== 1 ||
+      e.purpose !== 'prospective-collection' || e.repositoryId !== context.repositoryId ||
+      e.workflowId !== context.workflowId || e.runId !== context.runId || e.attempt !== context.attempt ||
+      e.collectionJobId !== context.jobId || !positive(e.runId) || !positive(e.attempt) ||
+      !positive(e.collectionJobId) || !positive(e.repositoryId) || !positive(e.workflowId) ||
+      !keys(e.persistence, ['repository', 'repositoryId', 'workflowId', 'runId', 'attempt',
+        'jobName', 'jobId', 'wrote', 'revision', 'readbackRevision', 'persistedAt',
+        'readbackAt', 'producerRecorded', 'verified']) ||
+      !checkCollectionPersistence(e.persistence, { repository: 'abinadwan/RepoPulse',
+        repositoryId: e.repositoryId, workflowId: e.workflowId, runId: e.runId,
+        attempt: e.attempt, jobName: 'collect', jobId: e.collectionJobId }).consistent ||
+      context.revision != null && e.persistence.revision !== context.revision ||
+      !sha(e.persistence.revision)) return unknown;
+    const upload = e.upload;
+    if (upload !== null && (!keys(upload, ['runId', 'attempt', 'artifactId', 'feedDigest',
+      'archiveDigest', 'producerRecorded', 'verified']) || upload.runId !== e.runId ||
+      upload.attempt !== e.attempt || !positive(upload.artifactId) ||
+      context.feedArtifactId != null && upload.artifactId !== context.feedArtifactId ||
+      !digest(upload.feedDigest) || context.feedDigest != null && upload.feedDigest !== context.feedDigest ||
+      canonicalDigest(upload.archiveDigest) !== upload.archiveDigest ||
+      upload.producerRecorded !== true || upload.verified !== false)) return unknown;
+    const link = e.corroboration;
+    if (link !== null && (!upload || !keys(link, ['runId', 'attempt', 'artifactId',
+      'feedDigest', 'archiveDigest', 'consistent', 'verified']) || link.runId !== upload.runId ||
+      link.attempt !== upload.attempt || link.artifactId !== upload.artifactId ||
+      link.feedDigest !== upload.feedDigest || link.archiveDigest !== upload.archiveDigest ||
+      link.consistent !== true || link.verified !== false)) return unknown;
+    if (JSON.stringify(e) + '\n' !== bytes) return unknown;
+    return { consistent: true, verified: false };
+  } catch { return unknown; }
+}
+
+export async function verifyEvidenceHandoff({ bytes, context, artifactId, artifactDigest, metadata }) {
+  const unknown = { accepted: false, verified: false };
+  if (!context || !positive(context.runId) || !positive(context.attempt) ||
+      typeof bytes !== 'string' || !positive(artifactId) ||
+      canonicalDigest(artifactDigest) === null || metadata?.id !== artifactId ||
+      metadata.name !== evidenceFilename(context.runId, context.attempt) ||
+      metadata.workflow_run?.id !== context.runId || metadata.expired !== false ||
+      canonicalDigest(metadata.digest) !== canonicalDigest(artifactDigest) ||
+      createHash('sha256').update(bytes).digest('hex') !== canonicalDigest(artifactDigest).slice(7) ||
+      !validateEvidence(bytes, context).consistent) return unknown;
+  return { accepted: true, verified: false };
+}
+
+if (import.meta.main) {
+  const env = process.env, stage = process.argv[2];
+  try {
+    if (env.GITHUB_REPOSITORY !== 'abinadwan/RepoPulse' ||
+        env.GITHUB_REF !== 'refs/heads/main' || !['pack', 'inspect'].includes(stage)) throw Error('Scope');
+    const context = { repositoryId: Number(env.GITHUB_REPOSITORY_ID), workflowId: Number(env.WORKFLOW_ID),
+      runId: Number(env.GITHUB_RUN_ID), attempt: Number(env.GITHUB_RUN_ATTEMPT),
+      jobId: Number(env.COLLECTION_JOB_ID), revision: env.STATE_REVISION,
+      feedDigest: env.FEED_DIGEST, feedArtifactId: Number(env.FEED_ARTIFACT_ID) };
+    if (stage === 'pack') {
+      const read = async file => {
+        try { return JSON.parse(await readFile(join(env.RUNNER_TEMP, file), 'utf8')); }
+        catch { return null; }
+      };
+      const persistence = await read('collection-persistence.json');
+      const upload = await read('feed-upload-linkage.json');
+      const corroboration = await read('feed-artifact-corroboration.json');
+      const bytes = packEvidence({ context, persistence, upload, corroboration });
+      await writeFile(join(env.RUNNER_TEMP, evidenceFilename(context.runId, context.attempt)), bytes,
+        { flag: 'wx', mode: 0o600 });
+    } else {
+      const artifactId = Number(env.EVIDENCE_ARTIFACT_ID);
+      if (!positive(artifactId) || typeof env.GITHUB_TOKEN !== 'string' || !env.GITHUB_TOKEN)
+        throw Error('Missing authenticated evidence identity');
+      const response = await fetch(`https://api.github.com/repos/abinadwan/RepoPulse/actions/artifacts/${artifactId}`,
+        { redirect: 'error', signal: AbortSignal.timeout(10000), headers: {
+          authorization: `Bearer ${env.GITHUB_TOKEN}`, accept: 'application/vnd.github+json',
+          'x-github-api-version': '2026-03-10' } });
+      if (response.status !== 200 || response.redirected) throw Error('Evidence metadata unavailable');
+      let size = 0; const chunks = [];
+      for await (const chunk of response.body) {
+        size += chunk.byteLength;
+        if (size > 16384) throw Error('Evidence metadata oversized');
+        chunks.push(chunk);
+      }
+      const metadata = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+      const bytes = await readFile(join(env.RUNNER_TEMP, 'evidence-input',
+        evidenceFilename(context.runId, context.attempt)), 'utf8');
+      const result = await verifyEvidenceHandoff({ bytes, context, artifactId,
+        artifactDigest: env.EVIDENCE_DIGEST, metadata });
+      if (!result.accepted) throw Error('Evidence handoff unavailable');
+    }
+  } catch { process.exitCode = 1; }
+}
