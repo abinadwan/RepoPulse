@@ -3,6 +3,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { canonicalDigest } from './b5-rehearsal.mjs';
 import { checkCollectionPersistence } from './collection-persistence.mjs';
+import { verifyPostDeployment } from '../health/post-deployment.mjs';
 
 const positive = x => Number.isSafeInteger(x) && x > 0;
 const sha = x => typeof x === 'string' && /^[a-f0-9]{40}$/.test(x);
@@ -95,7 +96,7 @@ if (import.meta.main) {
   const env = process.env, stage = process.argv[2];
   try {
     if (env.GITHUB_REPOSITORY !== 'abinadwan/RepoPulse' ||
-        env.GITHUB_REF !== 'refs/heads/main' || !['pack', 'inspect'].includes(stage)) throw Error('Scope');
+        env.GITHUB_REF !== 'refs/heads/main' || !['pack', 'inspect', 'publish-check'].includes(stage)) throw Error('Scope');
     const context = { repositoryId: Number(env.GITHUB_REPOSITORY_ID), workflowId: Number(env.WORKFLOW_ID),
       runId: Number(env.GITHUB_RUN_ID), attempt: Number(env.GITHUB_RUN_ATTEMPT),
       jobId: Number(env.COLLECTION_JOB_ID), revision: env.STATE_REVISION,
@@ -111,7 +112,7 @@ if (import.meta.main) {
       const bytes = packEvidence({ context, persistence, upload, corroboration });
       await writeFile(join(env.RUNNER_TEMP, evidenceFilename(context.runId, context.attempt)), bytes,
         { flag: 'wx', mode: 0o600 });
-    } else {
+    } else if (stage === 'inspect') {
       const artifactId = Number(env.EVIDENCE_ARTIFACT_ID);
       if (!positive(artifactId) || typeof env.GITHUB_TOKEN !== 'string' || !env.GITHUB_TOKEN)
         throw Error('Missing authenticated evidence identity');
@@ -132,6 +133,45 @@ if (import.meta.main) {
       const result = await verifyEvidenceHandoff({ bytes, context, artifactId,
         artifactDigest: env.EVIDENCE_DIGEST, metadata });
       if (!result.accepted) throw Error('Evidence handoff unavailable');
+    } else {
+      const contextForCheck = { ...context, collectionJobId: context.jobId,
+        deploymentId: Number(env.DEPLOYMENT_ID), headSha: env.GITHUB_SHA };
+      const bytes = await readFile(join(env.RUNNER_TEMP, 'evidence-input',
+        evidenceFilename(context.runId, context.attempt)), 'utf8');
+      if (!validateEvidence(bytes, context).consistent) throw Error('Evidence unavailable');
+      const evidence = JSON.parse(bytes);
+      const base = 'https://api.github.com/repos/abinadwan/RepoPulse';
+      const get = async suffix => {
+        const response = await fetch(base + suffix, { redirect: 'error', signal: AbortSignal.timeout(10000),
+          headers: { authorization: `Bearer ${env.GITHUB_TOKEN}`, accept: 'application/vnd.github+json',
+            'x-github-api-version': '2026-03-10' } });
+        if (response.status !== 200 || response.redirected) throw Error('Actions metadata unavailable');
+        let size = 0; const chunks = [];
+        for await (const chunk of response.body) {
+          size += chunk.byteLength;
+          if (size > 262144) throw Error('Actions metadata oversized');
+          chunks.push(chunk);
+        }
+        return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+      };
+      if (!positive(Number(env.DEPLOYMENT_ID))) throw Error('Deployment identity unavailable');
+      const [repository, run, workflow, jobsPage, artifactsPage, deployments, statuses] = await Promise.all([
+        get(''), get(`/actions/runs/${context.runId}/attempts/${context.attempt}`),
+        get(`/actions/workflows/${context.workflowId}`),
+        get(`/actions/runs/${context.runId}/attempts/${context.attempt}/jobs?per_page=100&page=1`),
+        get(`/actions/runs/${context.runId}/artifacts?per_page=100&page=1`),
+        get(`/deployments?environment=github-pages&per_page=100&page=1`),
+        get(`/deployments/${Number(env.DEPLOYMENT_ID)}/statuses?per_page=100&page=1`)
+      ]);
+      if (jobsPage.total_count !== jobsPage.jobs?.length || jobsPage.total_count > 100 ||
+          artifactsPage.total_count !== artifactsPage.artifacts?.length || artifactsPage.total_count > 100 ||
+          !Array.isArray(deployments) || deployments.length >= 100 ||
+          !Array.isArray(statuses) || statuses.length >= 100) throw Error('Ambiguous metadata inventory');
+      const verdict = await verifyPostDeployment({ context: contextForCheck, evidence,
+        metadata: { repository, run, workflow, jobs: jobsPage.jobs,
+          artifacts: artifactsPage.artifacts, deployments, statuses }, transport: fetch });
+      if (verdict.servedDigestVerified) await writeFile(join(env.RUNNER_TEMP, 'prospective-publication.json'),
+        JSON.stringify(verdict) + '\n', { flag: 'wx', mode: 0o600 });
     }
   } catch { process.exitCode = 1; }
 }

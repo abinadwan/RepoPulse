@@ -112,6 +112,8 @@ jobs:
     if: github.ref == 'refs/heads/main' && inputs.mode != 'initialize' && vars.REPOPULSE_ENABLED == 'true' && needs.collect.outputs.artifact != ''
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    outputs:
+      deployment-id: ${{ steps.deployment.outputs.deployment_id }}
     permissions:
       contents: read
       pages: write
@@ -151,8 +153,9 @@ jobs:
           artifact_name: github-pages-${{ github.run_attempt }}
 
   inspect-evidence:
-    needs: collect
+    needs: [collect, deploy]
     if: always() && github.ref == 'refs/heads/main' && vars.REPOPULSE_ENABLED == 'true' && needs.collect.outputs.evidence-id != ''
+    continue-on-error: true
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -183,3 +186,22 @@ jobs:
           FEED_DIGEST: ${{ needs.collect.outputs.digest }}
           FEED_ARTIFACT_ID: ${{ needs.collect.outputs.artifact }}
         run: node src/automation/evidence-handoff.mjs inspect
+      - name: Independently inspect publication after deployment
+        if: needs.deploy.result == 'success' && needs.collect.outputs.artifact != ''
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          WORKFLOW_ID: ${{ needs.collect.outputs.workflow-id }}
+          COLLECTION_JOB_ID: ${{ needs.collect.outputs.collection-job-id }}
+          STATE_REVISION: ${{ needs.collect.outputs.revision }}
+          FEED_DIGEST: ${{ needs.collect.outputs.digest }}
+          FEED_ARTIFACT_ID: ${{ needs.collect.outputs.artifact }}
+          DEPLOYMENT_ID: ${{ needs.deploy.outputs.deployment-id }}
+        run: node src/automation/evidence-handoff.mjs publish-check
+      - name: Retain minimal independently observed publication fact
+        if: always() && needs.deploy.result == 'success'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: prospective-publication-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/prospective-publication.json
+          if-no-files-found: warn
+          retention-days: 45
