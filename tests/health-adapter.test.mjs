@@ -521,6 +521,69 @@ test('configured publication reference remains fixed across mutated observed pro
   }
 });
 
+test('C03-05 C03-06 C03-07 C03-08 C03-15 semantic publication validation', async () => {
+  const item = run('semantic', { installation: 'install-1', repository: 'repo-1', path: '.github/workflows/collect.yml' });
+  const a = item.attempts[0], id = item.id;
+  a.collection.persistence.persistedAt = ago(2.5);
+  a.collection.persistence.readbackAt = ago(2.25);
+  a.jobs = [{ id: 'collect', runId: id, attempt: 1, stage: 'collection', conclusion: 'success' },
+    { id: 'deploy', runId: id, attempt: 1, stage: 'deployment', conclusion: 'success' }];
+  const resources = { [id]: { attempts: [{ id: 'attempt', runId: id, number: 1, status: a.status,
+    startedAt: a.startedAt, completedAt: a.completedAt }], dispatch: [{ id, mode: item.mode, event: item.event }], perAttempt: { 1: {
+    jobs: structuredClone(a.jobs), persistence: [{ id: 'state', runId: id, attempt: 1, revision: 'state-a',
+      readbackRevision: 'state-a', persistedAt: ago(2.5), readbackAt: ago(2.25) }],
+    artifacts: [{ id: 'artifact', runId: id, attempt: 1, revision: 'state-a', artifactId: 'artifact-a',
+      uploadedArtifactId: 'artifact-a', generated: 'feed', uploaded: 'feed', generatedAt: ago(1.9),
+      uploadedAt: ago(1.7), validFrom: ago(2), expiresAt: ago(0.8), verifiedAt: ago(1.5), purpose: 'publication' }],
+    deployment: [{ id: 'deployment', runId: id, attempt: 1, revision: 'state-a', deploymentId: 'deploy-a',
+      deployed: 'feed', deployedAt: ago(1.2), purpose: 'publication' }],
+    served: [{ id: 'served', runId: id, attempt: 1, digest: 'feed', historical: true, observedAt: ago(0.75),
+      purpose: 'publication' }]
+  } } } };
+  const expected = { installation: 'install-1', repository: 'repo-1', workflow: 'RepoPulse',
+    path: '.github/workflows/collect.yml', ref: 'refs/heads/main' };
+  const evaluate = async proof => {
+    // A separate internally coherent trusted composition reaches the semantic validator;
+    // ordinary observed mutations against a fixed reference remain tested above.
+    const authority = configureSyntheticAdapter({ expected, trustedFixture: { runs: [structuredClone(item)],
+      resources: structuredClone(proof), asOf: true, observationStartedAt: ago(1), observationEndedAt: T, evaluationAt: T } });
+    const transport = async route => { const parts = route.split('?')[0].split('/');
+      return { status: 200, data: { records: parts.length === 2 ? [item] : parts.length === 4 ? proof[id][parts[3]] :
+        proof[id].perAttempt[1][parts[5]], next: null } }; };
+    return calculateHealth(await authority.acquire({ transport, clock: () => Date.parse(T), schedule: async () => {},
+      evaluationAt: T, observationStartedAt: ago(1), observationEndedAt: T }), T);
+  };
+  const positive = await evaluate(resources);
+  for (const field of ['collection', 'deployment', 'pipeline']) {
+    assert.deepEqual(positive.rates[field], { eligible: 1, successful: 1 }, `positive ${field}`);
+    assert.equal(positive.latest[field], 'success', `positive latest ${field}`);
+  }
+  const cases = [
+    ['C03-05 generation before readback', p => { p.artifacts[0].generatedAt = ago(2.4); }],
+    ['C03-06 upload before generation', p => { p.artifacts[0].uploadedAt = ago(2.1); }],
+    ['C03-07 deployment before upload', p => { p.deployment[0].deployedAt = ago(1.8); }],
+    ['C03-08 exactly at expiration', p => { p.artifacts[0].expiresAt = ago(1.5); }],
+    ['C03-08 after expiration', p => { p.artifacts[0].expiresAt = new Date(Date.parse(ago(1.5)) - 1).toISOString(); }],
+    ['C03-08 missing expiration', p => { delete p.artifacts[0].expiresAt; }],
+    ['C03-08 contradictory validity', p => { p.artifacts[0].validFrom = ago(1); }],
+    ['C03-15 cross-purpose replay', p => { p.artifacts[0].purpose = 'collection'; }]
+  ];
+  for (const [name, mutate] of cases) {
+    const proof = structuredClone(resources);
+    mutate(proof[id].perAttempt[1]);
+    const result = await evaluate(proof);
+    assert.deepEqual(result.rates.collection, { eligible: 1, successful: 1 }, `${name} unrelated collection`);
+    assert.equal(result.rates.deployment, null, name);
+    assert.equal(result.rates.pipeline, null, name);
+    assert.equal(result.latest.deployment, 'unknown', name);
+    assert.equal(result.latest.pipeline, 'unknown', name);
+  }
+  const before = structuredClone(resources);
+  before[id].perAttempt[1].artifacts[0].expiresAt = new Date(Date.parse(ago(1.5)) + 1).toISOString();
+  assert.deepEqual((await evaluate(before)).rates.pipeline, { eligible: 1, successful: 1 },
+    'C03-08 one millisecond before expiry remains valid after evaluation-time expiry');
+});
+
 test('frozen C03-01 through C03-18 fixed-authority publication ledger', async () => {
   const item = run('linked', { installation: 'install-1', repository: 'repo-1', path: '.github/workflows/collect.yml' });
   item.attempts[0].collection.persistence.persistedAt = ago(2.5);

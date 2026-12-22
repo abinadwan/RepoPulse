@@ -118,6 +118,24 @@ export async function acquireSyntheticHealth({ transport, reconcileTransport = t
   } catch { return withheld(first.records, observationStartedAt, observationEndedAt); }
   if (canonical(references.resources) !== canonical(observed)) return withheld(first.records, observationStartedAt, observationEndedAt);
   const exact = (items, id, value) => Array.isArray(items) && items.length === 1 && items[0]?.[id] === value ? items[0] : null;
+  // Optional synthetic publication event metadata is established by the trusted
+  // composition and corroborated by a distinct resource, never raw flags alone.
+  const publicationTimeline = (artifact, publication, served, persistence, attempt) => {
+    const fields = [artifact?.generatedAt, artifact?.uploadedAt, artifact?.expiresAt,
+      artifact?.verifiedAt, publication?.deployedAt, artifact?.purpose, publication?.purpose, served?.purpose];
+    if (fields.every(value => value === undefined)) return true; // Earlier trusted fixtures retain their contract.
+    const instant = value => typeof value === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(value) &&
+      Number.isFinite(Date.parse(value)) && new Date(value).toISOString() === value ? Date.parse(value) : null;
+    const [generated, uploaded, expiry, verified, deployed] = fields.slice(0, 5).map(instant);
+    const validFrom = artifact.validFrom === undefined ? null : instant(artifact.validFrom);
+    const readback = instant(persistence?.readbackAt), collection = instant(attempt.collection?.completedAt);
+    const deployment = instant(attempt.deployment?.completedAt), observed = instant(served?.observedAt);
+    return [generated, uploaded, expiry, verified, deployed, readback, collection, deployment, observed].every(x => x !== null) &&
+      (artifact.validFrom === undefined || validFrom !== null && validFrom <= verified) && verified < expiry &&
+      readback <= collection && collection <= generated && generated <= uploaded && uploaded <= verified &&
+      verified <= deployed && deployed <= deployment && deployment <= observed &&
+      artifact.purpose === 'publication' && publication.purpose === 'publication' && served.purpose === 'publication';
+  };
   for (const run of first.records) {
     const evidence = observed[run.id];
     const dispatch = exact(evidence.dispatch, 'id', run.id);
@@ -159,6 +177,7 @@ export async function acquireSyntheticHealth({ transport, reconcileTransport = t
       artifact.uploadedArtifactId === artifact.artifactId && publication.deploymentId &&
       artifact.generated && artifact.generated === artifact.uploaded && artifact.uploaded === publication.deployed &&
       publication.deployed === served.digest && served.historical === true &&
+      publicationTimeline(artifact, publication, served, persistence, attempt) &&
       Number.isFinite(Date.parse(served.observedAt)) &&
       Date.parse(attempt.deployment.completedAt) <= Date.parse(served.observedAt) &&
       Date.parse(observationStartedAt) <= Date.parse(served.observedAt) &&
