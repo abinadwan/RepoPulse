@@ -1,0 +1,31 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { projectPublicHealth, validatePublicHealth } from '../src/health/public-projection.mjs';
+
+const base = { latest: { collection: 'success', deployment: 'success', pipeline: 'success' },
+  freshness: { status: 'fresh' }, lastSuccessfulCollectionAt: '2026-01-06T01:00:00.000Z',
+  lastSuccessfulDeploymentAt: '2026-01-06T02:00:00.000Z', rates: {
+    collection: { successful: 4, eligible: 5 }, deployment: { successful: 4, eligible: 5 }, pipeline: { successful: 4, eligible: 5 } } };
+
+test('public health projection is minimal and preserves bounded states', () => {
+  const result = projectPublicHealth({ health: base, publishedRepositoryCount: 2 });
+  assert.equal(result.overall, 'healthy');
+  assert.equal(result.publishedRepositoryCount, 2);
+  assert.deepEqual(Object.keys(result).sort(), ['freshness', 'lastSuccessfulCollectionAt', 'lastSuccessfulDeploymentAt', 'latest', 'overall', 'publishedRepositoryCount', 'rates']);
+  assert.equal(validatePublicHealth(result), result);
+});
+
+test('failed, stale and unknown health never becomes healthy', () => {
+  for (const [latest, freshness, expected] of [
+    [{ collection: 'failed', deployment: 'success', pipeline: 'failed' }, 'fresh', 'critical'],
+    [{ collection: 'success', deployment: 'success', pipeline: 'success' }, 'stale', 'degraded'],
+    [{ collection: 'unknown', deployment: 'unknown', pipeline: 'unknown' }, 'unknown', 'unknown']
+  ]) assert.equal(projectPublicHealth({ health: { ...base, latest, freshness: { status: freshness } } }).overall, expected);
+});
+
+test('projection omits internal evidence and invalid timestamps', () => {
+  const result = projectPublicHealth({ health: { ...base, token: 'secret', evidence: { raw: true }, lastSuccessfulCollectionAt: 'bad' } });
+  assert.equal(result.lastSuccessfulCollectionAt, null);
+  assert.equal('evidence' in result, false);
+  assert.throws(() => validatePublicHealth({ ...result, secret: 'x' }));
+});

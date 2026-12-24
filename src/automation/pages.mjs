@@ -5,7 +5,7 @@ import { validateLiveFeed } from '../history/live-feed-schema.mjs';
 import { liveFeedBytes } from './export-live-feed.mjs';
 const publicationMaxAge = 48 * 60 * 60 * 1000;
 
-const syntheticDigest = 'e90b2701eb8e707888c8e8e5ffd56a6041d4f2480a205415c63532be49b0a305';
+const syntheticDigest = '9ca8eaa913296111bf8c82e81ee6ce5713ca9931c1c21d6ac9747ef361c9aca6';
 
 export async function buildSyntheticPages(output) {
   const [html, feed, license] = await Promise.all(['dashboard/index.html', 'dashboard/feed.json', 'LICENSE'].map(file => readFile(new URL(`../../${file}`, import.meta.url))));
