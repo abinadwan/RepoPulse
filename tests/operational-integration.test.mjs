@@ -159,7 +159,8 @@ test('historical revalidation retains collection completion time rather than eva
 });
 
 test('job-scoped internal calculation consumes reconciled history without promoting non-atomic rates', () => {
-  const inventory = { complete: true, asOfVerified: false, runs: [{ id: 202,
+  const inventory = { complete: true, reconciledListing: true, atomicSnapshot: false,
+    evaluationAt: T, windowStart: new Date(Date.parse(T) - 30 * 86400000).toISOString(), runs: [{ id: 202,
     repositoryId: 21, workflowId: 81, headSha: 'e'.repeat(40), headBranch: 'main',
     event: 'schedule', createdAt: '2026-12-21T09:00:00.000Z', attempts: [{
       number: 1, status: 'completed', startedAt: '2026-12-21T09:01:00.000Z',
@@ -171,8 +172,8 @@ test('job-scoped internal calculation consumes reconciled history without promot
   const result = run({ inventory, collectionProofs: new Map([['202:1', proof]]),
     observationStartedAt: '2026-12-22T11:59:00.000Z', observationEndedAt: T,
     handoff: { accepted: true } });
-  assert.equal(result.health.rates.collection, null);
-  assert.equal(result.health.latest.collection, 'unknown');
+  assert.deepEqual(result.health.rates.collection, { successful: 1, eligible: 1 });
+  assert.equal(result.health.latest.collection, 'success');
   assert.equal(result.health.freshness.status, 'fresh');
   assert.equal(result.execution.collection, 'success');
   assert.equal(result.health.served.ageHours, 1);

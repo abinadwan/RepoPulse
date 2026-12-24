@@ -9,7 +9,8 @@ const attempt = (number = 1, changes = {}) => ({ number, status: 'completed', st
   jobs: [{ name: 'collect', status: 'completed', conclusion: 'success', completedAt: time(2) },
     { name: 'deploy', status: 'completed', conclusion: 'success', completedAt: time(1) }], ...changes });
 const run = (changes = {}) => ({ id: 41, workflowId: 81, headSha: 'a'.repeat(40), runAttempt: 1, headBranch: 'main', event: 'schedule', createdAt: time(24), attempts: [attempt()], ...changes });
-const inventory = (runs = [run()]) => ({ complete: true, asOfVerified: true, runs });
+const inventory = (runs = [run()]) => ({ complete: true, reconciledListing: true, atomicSnapshot: false,
+  evaluationAt: at, windowStart: new Date(Date.parse(at) - 30 * 86400000).toISOString(), runs });
 const collection = { verified: true, revisionMatches: true, readback: true, persistedAt: time(2.5),
   readbackAt: time(2.25), completeness: 'partial', metrics: { views: { state: 'available', value: 0 }, clones: { state: 'missing', value: null } } };
 const publication = { verified: true, generated: 'digest', uploaded: 'digest', deployed: 'digest', served: 'digest',
@@ -67,8 +68,8 @@ test('manual mode requires verified evidence, and incomplete inventory cannot at
   assert.equal(adapt({ inventory: manual, manualModes: new Map([['41:1', { ...mode, attempt: 1, headSha: 'b'.repeat(40) }]]) }).runs[0].mode, null);
   const incomplete = adapt({ inventory: { ...manual, complete: false }, manualModes: new Map([['41:1', { ...mode, attempt: 1 }]]) });
   assert.equal(calculateHealth(incomplete, at).latest.collection, 'unknown');
-  const reconciledOnly = adapt({ inventory: { ...manual, asOfVerified: false } });
-  assert.equal(calculateHealth(reconciledOnly, at).rates.collection, null);
+  const reconciled = adapt({ inventory: manual });
+  assert.equal(calculateHealth(reconciled, at).rates.collection, null);
 });
 
 test('collection chronology outside job end rejects verified status', () => {

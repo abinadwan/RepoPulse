@@ -18,9 +18,11 @@ export function adaptOperationalHistory({ inventory, evaluationAt, observationSt
       !timestamp(observationStartedAt) || !timestamp(observationEndedAt)) throw new TypeError('Invalid operational history boundary');
   // A reconciled read interval is not an atomic point-in-time snapshot.
   // Only an explicitly established as-of witness can enable current rates.
+  const windowStart = new Date(Date.parse(evaluationAt) - 30 * 86400000).toISOString();
   const observed = Date.parse(observationStartedAt) <= Date.parse(observationEndedAt) &&
     Date.parse(observationEndedAt) <= Date.parse(evaluationAt) && inventory.complete === true &&
-    inventory.asOfVerified === true;
+    inventory.reconciledListing === true && inventory.atomicSnapshot === false &&
+    inventory.windowStart === windowStart && inventory.evaluationAt === evaluationAt;
   const inventoryIdentityValid = inventory.runs.every(run =>
     (expectedWorkflowId === null || run.workflowId === expectedWorkflowId) &&
     (expectedRepositoryId === null || run.repositoryId === expectedRepositoryId));
@@ -90,6 +92,9 @@ export function adaptOperationalHistory({ inventory, evaluationAt, observationSt
     Date.parse(lastVerifiedCollectionAt.completedAt) <= Date.parse(observationEndedAt) ?
     lastVerifiedCollectionAt.completedAt : null;
   return { runs, snapshotAt: observationEndedAt, observationStartedAt, observationEndedAt,
-    asOfVerified: observed, inventoryComplete: observed, servedAt: null,
+    asOfVerified: false, observationModel: observed ? 'reconciled' : null,
+    atomicSnapshot: false,
+    inventoryComplete: inventory.complete === true,
+    servedAt: null,
     lastVerifiedCollectionAt: prior };
 }

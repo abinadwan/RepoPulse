@@ -38,6 +38,24 @@ artifact retention is temporary and not immutable historical custody. This
 decision does not authorize public health publication or a complete 30-day
 inventory.
 
+**Approved reconciled observation model (owner decision, 2026-12-24):** A
+bounded two-pass Actions observation is accepted as the operational inventory
+consistency boundary when both passes agree on repository/workflow/ref and
+half-open UTC window, complete pagination, logical-run identities, latest
+attempts, relevant job identities/outcomes/times, and authenticated manual
+`collect` versus `initialize` mode evidence. `reconciledListing:true` means
+the required observations agreed; it does not mean GitHub supplied an atomic
+snapshot. The model retains `observationStartedAt` and `observationEndedAt`
+and explicitly retains `atomicSnapshot:false` and never reclassifies it as an as-of snapshot. Incomplete pagination,
+contradictory passes, ambiguous manual mode, missing job timestamps or missing
+historical proof leave the affected indicator `unknown`; they are not silently
+converted to success. Inventory completeness and historical collection or
+publication evidence completeness are separate facts. Rates and latest
+statuses may be calculated only from a complete reconciled observation whose
+interval is valid; accepted producer collection freshness and independently
+verified served age remain usable even when historical publication artifacts
+are absent.
+
 | Signal | Trustworthy evidence, timestamp | Interpretation and unknown/stale handling | Operator action |
 | --- | --- | --- | --- |
 | Data freshness | Verified last successful collection timestamp from Actions collection job and matching persisted state evidence; public feed `updatedAt` is not a substitute | Age since that collection is fresh at ≤30 hours, stale at >30 and ≤48 hours, critical at >48 hours, unknown without trustworthy evidence. Negative/future ages are unknown. Per-target/day completeness is separate. Current dashboard's feed-update 48-hour wording is inherited and must not be mistaken for this policy. | Inspect run, state revision and target observations before retrying; do not substitute a fresh feed timestamp for missing measurements. |

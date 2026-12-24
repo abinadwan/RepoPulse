@@ -70,7 +70,7 @@ export function calculateHealth(evidence, evaluationAt) {
   // There is no approved public expiration threshold. An older snapshot is retained only
   // as diagnostic history; it cannot attest to current health or current collection age.
   const observationValid = observationStart !== null && observationEnd !== null && observationStart <= observationEnd && observationEnd <= at &&
-    observationEnd === snapshotInstant && evidence.asOfVerified === true;
+    observationEnd === snapshotInstant && (evidence.asOfVerified === true || evidence.observationModel === 'reconciled' && evidence.atomicSnapshot === false);
   const current = snapshotAge === 0 && observationValid;
   const start = new Date(at - 30 * day).toISOString();
   const candidates = evidence.runs.filter(r => object(r) && r.workflow === 'RepoPulse' && r.ref === 'refs/heads/main' &&
