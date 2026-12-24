@@ -26,8 +26,7 @@ export function projectPublicHealth({ health } = {}) {
     collection === 'unknown' || deployment === 'unknown' || pipeline === 'unknown' || freshnessStatus === 'unknown' ? 'unknown' : 'degraded';
   const result = {
     overall, freshness: freshnessStatus,
-    lastSuccessfulCollectionAt: stamp(health.lastSuccessfulCollectionAt) ? health.lastSuccessfulCollectionAt :
-      stamp(latest.completedAt) ? latest.completedAt : null,
+    lastSuccessfulCollectionAt: stamp(health.lastSuccessfulCollectionAt) && latest.collection === 'success' ? health.lastSuccessfulCollectionAt : null,
     lastSuccessfulDeploymentAt: stamp(health.lastSuccessfulDeploymentAt) ? health.lastSuccessfulDeploymentAt : null,
     latest: { collection, deployment, pipeline },
     rates: { collection: rate(rates.collection), deployment: rate(rates.deployment), pipeline: rate(rates.pipeline) }

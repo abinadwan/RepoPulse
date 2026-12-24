@@ -30,3 +30,10 @@ test('projection omits internal evidence and invalid timestamps', () => {
   assert.equal('publishedRepositoryCount' in result, false);
   assert.throws(() => validatePublicHealth({ ...result, secret: 'x' }));
 });
+
+test('failed latest attempt cannot masquerade as successful collection', () => {
+  const result = projectPublicHealth({ health: { ...base,
+    latest: { collection: 'failed', deployment: 'unknown', pipeline: 'unknown' },
+    lastSuccessfulCollectionAt: '2026-01-06T01:00:00.000Z' } });
+  assert.equal(result.lastSuccessfulCollectionAt, null);
+});
