@@ -5,6 +5,7 @@ import { canonicalDigest } from './b5-rehearsal.mjs';
 import { checkCollectionPersistence } from './collection-persistence.mjs';
 import { verifyPostDeployment } from '../health/post-deployment.mjs';
 import { calculateOperationalHealth } from '../health/operational-integration.mjs';
+import { acquireOperationalInventory } from '../health/operational-inventory.mjs';
 
 const positive = x => Number.isSafeInteger(x) && x > 0;
 const sha = x => typeof x === 'string' && /^[a-f0-9]{40}$/.test(x);
@@ -174,12 +175,33 @@ if (import.meta.main) {
       const handoff = await verifyEvidenceHandoff({ bytes, context, artifactId: evidenceArtifactId,
         artifactDigest: env.EVIDENCE_DIGEST, metadata: evidenceArtifact });
       if (!handoff.accepted) throw Error('Evidence handoff unavailable');
+      const inventoryStartedAt = new Date().toISOString();
+      const inventory = await acquireOperationalInventory({
+        workflowId: context.workflowId, evaluationAt: new Date().toISOString(), token: env.GITHUB_TOKEN,
+        transport: async (route, options) => {
+          const response = await fetch(`https://api.github.com${route}`, { redirect: 'error', signal: options.signal,
+            headers: { authorization: `Bearer ${env.GITHUB_TOKEN}`, accept: 'application/vnd.github+json',
+              'x-github-api-version': '2026-03-10' } });
+          if (response.status !== 200 || response.redirected) return { status: response.status };
+          let size = 0; const chunks = [];
+          for await (const chunk of response.body) {
+            size += chunk.byteLength;
+            if (size > 1048576) return { status: 413 };
+            chunks.push(chunk);
+          }
+          return { status: 200, body: Buffer.concat(chunks).toString('utf8') };
+        }
+      });
+      inventory.asOfVerified = false;
+      const inventoryEndedAt = new Date().toISOString();
       const verdict = await verifyPostDeployment({ context: contextForCheck, evidence,
         metadata: { repository, run, workflow, jobs: jobsPage.jobs,
           artifacts: artifactsPage.artifacts, deployments, statuses }, transport: fetch });
       const internal = calculateOperationalHealth({ context: contextForCheck, evidence,
         metadata: { repository, run, workflow, jobs: jobsPage.jobs, artifacts: artifactsPage.artifacts },
-        publication: verdict, handoff, evaluationAt: new Date().toISOString() });
+        publication: verdict, handoff, inventory,
+        observationStartedAt: inventoryStartedAt, observationEndedAt: inventoryEndedAt,
+        evaluationAt: inventoryEndedAt });
       await writeFile(join(env.RUNNER_TEMP, 'internal-health.json'),
         JSON.stringify(internal) + '\n', { flag: 'wx', mode: 0o600 });
       if (verdict.servedDigestVerified) await writeFile(join(env.RUNNER_TEMP, 'prospective-publication.json'),

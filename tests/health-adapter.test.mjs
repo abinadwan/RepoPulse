@@ -10,7 +10,8 @@ const T = '2026-01-31T12:00:00.000Z';
 const ago = hours => new Date(Date.parse(T) - hours * 3600000).toISOString();
 const run = (id, more = {}) => ({ id, workflow: 'RepoPulse', ref: 'refs/heads/main', event: 'schedule', mode: 'collect', createdAt: ago(24),
   attempts: [{ number: 1, status: 'completed', startedAt: ago(3), completedAt: ago(0.5),
-    collection: { conclusion: 'success', completedAt: ago(2), persistence: { revision: 'state-a', readbackRevision: 'state-a', revisionMatches: true, readback: true } },
+    collection: { conclusion: 'success', completedAt: ago(2), persistence: { revision: 'state-a', readbackRevision: 'state-a', revisionMatches: true, readback: true,
+      persistedAt: ago(2.5), readbackAt: ago(2.25) } },
     deployment: { conclusion: 'success', completedAt: ago(1), publication: { generated: 'feed', uploaded: 'feed', deployed: 'feed', served: 'feed', deploymentSucceeded: true, revisionMatches: true, deploymentIdMatches: true, servedVerified: true, revision: 'state-a', artifactId: 'artifact-a', uploadedArtifactId: 'artifact-a', deploymentId: 'deploy-a', servedObservationAt: ago(0.75), historical: true } } }], ...more });
 const attestPublicationTimeline = resources => {
   for (const entry of Object.values(resources)) for (const proof of Object.values(entry.perAttempt)) {

@@ -32,8 +32,9 @@ function classify(attempt, at, snapshotAt, inventoryComplete) {
   const completion = stamp(attempt.collection?.completedAt);
   const persisted = persistence?.persistedAt === undefined ? null : stamp(persistence.persistedAt);
   const readback = persistence?.readbackAt === undefined ? null : stamp(persistence.readbackAt);
-  const proofChronology = (persistence?.persistedAt === undefined && persistence?.readbackAt === undefined) ||
-    persisted !== null && readback !== null && persisted >= stamp(attempt.startedAt) && persisted <= readback && readback <= completion;
+  const proofChronology = readback !== null && readback >= stamp(attempt.startedAt) && readback <= completion &&
+    (persistence?.wrote === false && persistence.persistedAt === null ||
+      persistence?.wrote !== false && persisted !== null && persisted >= stamp(attempt.startedAt) && persisted <= readback);
   const collectionVerified = collection === 'success' && persistence?.revisionMatches === true && persistence.readback === true && proofChronology;
   const c = collection === 'success' && !collectionVerified ? 'unknown' : collection;
   const deploymentStage = stage(attempt.deployment, stamp(attempt.startedAt), Math.min(at, snapshotAt, stamp(attempt.completedAt)), attempt, inventoryComplete);

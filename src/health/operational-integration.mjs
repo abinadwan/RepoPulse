@@ -1,6 +1,7 @@
 import { calculateHealth } from './calculate.mjs';
 import { bindCollectionJob } from '../automation/attempt-linkage.mjs';
 import { checkCollectionPersistence } from '../automation/collection-persistence.mjs';
+import { adaptOperationalHistory } from './operational-history.mjs';
 
 const stamp = value => typeof value === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(value) &&
   Number.isFinite(Date.parse(value)) && new Date(value).toISOString() === value ? Date.parse(value) : null;
@@ -72,7 +73,9 @@ export function observeAttemptExecution({ context, metadata, evaluationAt }) {
 // Consumes results from the authenticated fixed-route reader and bounded
 // served-byte verifier, not self-declared producer success flags. A single
 // prospective observation is never a complete 30-day inventory or as-of proof.
-export function calculateOperationalHealth({ context, evidence, metadata, publication, handoff, evaluationAt }) {
+export function calculateOperationalHealth({ context, evidence, metadata, publication, handoff,
+  inventory, collectionProofs, publicationProofs, manualModes,
+  observationStartedAt, observationEndedAt, lastVerifiedCollectionAt, evaluationAt }) {
   const at = stamp(evaluationAt);
   if (at === null) throw new TypeError('Invalid evaluation time');
   const identity = { repository: 'abinadwan/RepoPulse', repositoryId: context?.repositoryId,
@@ -103,10 +106,18 @@ export function calculateOperationalHealth({ context, evidence, metadata, public
     p.collectionJobId === identity.jobId && p.artifactId === context.feedArtifactId &&
     p.deploymentId === context.deploymentId && p.feedDigest === context.feedDigest &&
     positive(p.deploymentJobId) && stamp(p.servedAt) !== null && stamp(p.servedAt) <= at;
-  const normalized = { runs: [], snapshotAt: evaluationAt, observationStartedAt: evaluationAt,
+  const historical = inventory && observationStartedAt && observationEndedAt ? adaptOperationalHistory({
+    inventory, evaluationAt, observationStartedAt, observationEndedAt,
+    collectionProofs, publicationProofs, manualModes, lastVerifiedCollectionAt,
+    expectedWorkflowId: context?.workflowId, expectedRepositoryId: context?.repositoryId }) : null;
+  const normalized = historical ?? { runs: [], snapshotAt: evaluationAt, observationStartedAt: evaluationAt,
     observationEndedAt: evaluationAt, asOfVerified: false, inventoryComplete: false,
-    lastVerifiedCollectionAt: collection ? new Date(end).toISOString() : null,
-    servedAt: publicationSupported ? p.servedAt : null };
+    lastVerifiedCollectionAt: null, servedAt: null };
+  const historicalTime = stamp(normalized.lastVerifiedCollectionAt);
+  const currentTime = collection ? end : null;
+  normalized.lastVerifiedCollectionAt = [historicalTime, currentTime].filter(x => x !== null && x <= at)
+    .sort((a, b) => b - a).map(x => new Date(x).toISOString())[0] ?? null;
+  normalized.servedAt = publicationSupported ? p.servedAt : null;
   return { execution: observeAttemptExecution({ context, metadata, evaluationAt }),
     facts: { collectionVerified: collection, publicationVerified: publicationSupported,
     collectionCompletedAt: collection ? new Date(end).toISOString() : null,

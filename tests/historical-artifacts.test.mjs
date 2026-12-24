@@ -1,0 +1,57 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { acquireHistoricalEvidenceArtifact, extractEvidenceZip } from '../src/health/historical-artifacts.mjs';
+
+const filename = 'collection-evidence-42-2.json';
+const sha = bytes => `sha256:${createHash('sha256').update(bytes).digest('hex')}`;
+function zip(text) {
+  const body = Buffer.from(text), name = Buffer.from(filename);
+  let crc = 0xffffffff;
+  for (const byte of body) { crc ^= byte; for (let i = 0; i < 8; i++) crc = (crc >>> 1) ^ (crc & 1 ? 0xedb88320 : 0); }
+  crc = (crc ^ 0xffffffff) >>> 0;
+  const local = Buffer.alloc(30), central = Buffer.alloc(46), end = Buffer.alloc(22);
+  local.writeUInt32LE(0x04034b50, 0); local.writeUInt16LE(20, 4);
+  local.writeUInt32LE(crc, 14); local.writeUInt32LE(body.length, 18);
+  local.writeUInt32LE(body.length, 22); local.writeUInt16LE(name.length, 26);
+  const centralAt = local.length + name.length + body.length;
+  central.writeUInt32LE(0x02014b50, 0); central.writeUInt16LE(20, 4);
+  central.writeUInt16LE(20, 6); central.writeUInt32LE(crc, 16);
+  central.writeUInt32LE(body.length, 20); central.writeUInt32LE(body.length, 24);
+  central.writeUInt16LE(name.length, 28);
+  end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(1, 8); end.writeUInt16LE(1, 10);
+  end.writeUInt32LE(central.length + name.length, 12); end.writeUInt32LE(centralAt, 16);
+  return Buffer.concat([local, name, body, central, name, end]);
+}
+
+test('single bounded stored JSON ZIP is extracted, malformed archive refused', () => {
+  const archive = zip('{"synthetic":true}\n');
+  assert.equal(extractEvidenceZip(archive, filename), '{"synthetic":true}\n');
+  assert.equal(extractEvidenceZip(Buffer.concat([archive, archive]), filename), null);
+  const corrupt = Buffer.from(archive); corrupt[30 + filename.length] ^= 1;
+  assert.equal(extractEvidenceZip(corrupt, filename), null);
+  assert.equal(extractEvidenceZip(archive, '../evil.json'), null);
+});
+
+test('authenticated exact artifact metadata and archive preserve partial evidence, not verified success', async () => {
+  const archive = zip('{"synthetic":true}\n');
+  const route = '/repos/abinadwan/RepoPulse/actions/artifacts/77';
+  const metadata = { id: 77, name: filename, workflow_run: { id: 42 }, expired: false,
+    size_in_bytes: archive.length, digest: sha(archive) };
+  const calls = [];
+  const transport = async path => { calls.push(path); return path === route ? { status: 200, data: metadata } :
+    path === `${route}/zip` ? { status: 200, body: archive } : { status: 404 }; };
+  const args = { source: { owner: 'abinadwan', repo: 'RepoPulse' }, context: { runId: 42, attempt: 2 },
+    artifactId: 77, transport };
+  const result = await acquireHistoricalEvidenceArtifact(args);
+  assert.deepEqual(calls, [route, `${route}/zip`]);
+  assert.equal(result.state, 'partial');
+  assert.equal(result.archiveVerified, true);
+  assert.equal(result.evidence, null);
+  assert.equal(result.handoff.accepted, false);
+  assert.equal((await acquireHistoricalEvidenceArtifact({ ...args, transport: async () => ({ status: 404 }) })).state, 'unknown');
+  assert.equal((await acquireHistoricalEvidenceArtifact({ ...args, transport: async path =>
+    path === route ? { status: 200, data: { ...metadata, name: 'wrong' } } : { status: 200, body: archive } })).state, 'unknown');
+  assert.equal((await acquireHistoricalEvidenceArtifact({ ...args, transport: async path =>
+    path === route ? { status: 200, data: metadata } : { status: 200, body: Buffer.alloc(archive.length) } })).state, 'unknown');
+});
