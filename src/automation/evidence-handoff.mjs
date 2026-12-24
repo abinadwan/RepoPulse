@@ -222,8 +222,13 @@ if (import.meta.main) {
         publication: verdict, handoff, inventory,
         observationStartedAt: inventoryStartedAt, observationEndedAt: inventoryEndedAt, manualModes,
         evaluationAt: inventoryEndedAt });
-      await writeFile(join(env.RUNNER_TEMP, 'internal-health.json'),
-        JSON.stringify(internal) + '\n', { flag: 'wx', mode: 0o600 });
+       const envelope = { schemaVersion: 1, purpose: 'verified-operational-health',
+         context: { repository: 'abinadwan/RepoPulse', repositoryId: contextForCheck.repositoryId,
+           workflowId: contextForCheck.workflowId, runId: contextForCheck.runId, attempt: contextForCheck.attempt,
+           headSha: contextForCheck.headSha },
+         observation: { startedAt: inventoryStartedAt, endedAt: inventoryEndedAt }, health: internal.health };
+       await writeFile(join(env.RUNNER_TEMP, 'internal-health.json'),
+         JSON.stringify(envelope) + '\n', { flag: 'wx', mode: 0o600 });
       if (verdict.servedDigestVerified) await writeFile(join(env.RUNNER_TEMP, 'prospective-publication.json'),
         JSON.stringify(verdict) + '\n', { flag: 'wx', mode: 0o600 });
     }

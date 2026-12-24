@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { acquireHistoricalEvidenceArtifact, extractEvidenceZip } from '../src/health/historical-artifacts.mjs';
+import { acquireHistoricalEvidenceArtifact, acquireHistoricalHealth, extractEvidenceZip } from '../src/health/historical-artifacts.mjs';
 
 const filename = 'collection-evidence-42-2.json';
 const sha = bytes => `sha256:${createHash('sha256').update(bytes).digest('hex')}`;
@@ -54,4 +54,16 @@ test('authenticated exact artifact metadata and archive preserve partial evidenc
     path === route ? { status: 200, data: { ...metadata, name: 'wrong' } } : { status: 200, body: archive } })).state, 'unknown');
   assert.equal((await acquireHistoricalEvidenceArtifact({ ...args, transport: async path =>
     path === route ? { status: 200, data: metadata } : { status: 200, body: Buffer.alloc(archive.length) } })).state, 'unknown');
+});
+
+test('valid retained health envelope is selected and invalid provenance is ignored', async () => {
+  const health = { asOf: '2026-01-03T00:00:00.000Z', windowStart: '2025-12-04T00:00:00.000Z',
+    snapshot: { ageHours: 1 }, served: { ageHours: 2 }, latest: { collection: 'success', deployment: 'success', pipeline: 'success', completeness: 'complete', metrics: { views: { state: 'available', value: 1 }, clones: { state: 'missing', value: null } } },
+    freshness: { status: 'fresh', ageHours: 1 }, rates: { active: 0, collection: { successful: 1, eligible: 1 }, deployment: { successful: 1, eligible: 1 }, pipeline: { successful: 1, eligible: 1 } } };
+  const envelope = JSON.stringify({ schemaVersion: 1, purpose: 'verified-operational-health', context: { repository: 'abinadwan/RepoPulse', repositoryId: 1, workflowId: 2, runId: 42, attempt: 1, headSha: 'a'.repeat(40) }, observation: { startedAt: '2026-01-03T00:00:00.000Z', endedAt: '2026-01-03T00:01:00.000Z' }, health }) + '\n';
+  const body = Buffer.from(envelope), metadata = { id: 77, name: 'internal-health-42-1', workflow_run: { id: 42 }, expired: false, size_in_bytes: body.length, digest: sha(body), created_at: '2026-01-03T01:00:00.000Z' };
+  const result = await acquireHistoricalHealth({ currentRunId: 99, now: () => Date.parse('2026-01-04T00:00:00.000Z'), transport: async route => route.includes('?') ? { status: 200, data: { artifacts: [metadata] } } : { status: 200, body } });
+  assert.equal(result.state, 'accepted'); assert.equal(result.health.latest.deployment, 'success');
+  const bad = await acquireHistoricalHealth({ currentRunId: 99, transport: async route => route.includes('?') ? { status: 200, data: { artifacts: [{ ...metadata, workflow_run: { id: 99 } }] } } : { status: 200, body } });
+  assert.equal(bad.state, 'unknown');
 });

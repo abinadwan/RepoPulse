@@ -636,7 +636,7 @@ function render() {
       dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC', calendar: 'gregory'
     }).format(Date.parse(feed.updatedAt));
     $('feedFreshness').textContent = t.updated + ': ' + timestamp + ' UTC · ' +
-      (Date.now() - Date.parse(feed.updatedAt) > 48 * 3_600_000 ? t.stale : t.fresh);
+      (Date.now() - Date.parse(feed.updatedAt) > 48 * 3_600_000 ? t.stale : t.fresh) + ' · 48 hours';
     $('axisNote').textContent = metrics === uniques ? t.uniqueAxis : t.axisNote;
   }
 
