@@ -84,9 +84,16 @@ export async function run({ mode, config, token, store, repository, repositoryId
   if (incomplete) {
     throw new Incomplete('Collection incomplete; state saved; publication withheld');
   }
+  const automaticHealth = health ?? {
+    latest: { collection: incomplete ? 'failed' : persistence ? 'success' : 'unknown', deployment: 'unknown', pipeline: 'unknown' },
+    freshness: { status: persistence && !incomplete ? 'fresh' : 'unknown' },
+    lastSuccessfulCollectionAt: persistence && !incomplete ? new Date(now()).toISOString() : null,
+    lastSuccessfulDeploymentAt: null,
+    rates: { collection: null, deployment: null, pipeline: null }
+  };
   const json = await exportLiveFeed(history, config, {
     resolve: client.resolve, updatedAt: new Date(now()).toISOString(),
-    health: health ? projectPublicHealth({ health }) : null
+    health: projectPublicHealth({ health: automaticHealth })
   });
   const pins = new Map(targets.map(t => [t.slug, t.pin]));
   const identities = JSON.parse(json).repositories.map(({ label }) => [repositorySlug(label), pins.get(repositorySlug(label))]);

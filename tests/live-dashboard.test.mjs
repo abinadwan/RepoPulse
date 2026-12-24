@@ -9,6 +9,7 @@ import { emptyPublic } from '../src/automation/public-history.mjs';
 import { validateLiveFeed } from '../src/history/live-feed-schema.mjs';
 import { exportLiveFeed, liveFeedBytes } from '../src/automation/export-live-feed.mjs';
 import { buildLivePages, readLiveFeed } from '../src/automation/pages.mjs';
+import { projectPublicHealth } from '../src/health/public-projection.mjs';
 
 const updatedAt = '2026-01-04T02:00:00.000Z';
 const day1 = '2026-01-02', day2 = '2026-01-04';
@@ -63,6 +64,17 @@ test('approved health projection is carried without internal evidence or traffic
   assert.deepEqual(value.health, health);
   assert.equal(/evidence|token|runId|repositoryId/i.test(json), false);
   assert.equal(value.repositories[0].daily[0].views, 12);
+});
+
+test('automatic collection fallback is conservative when no post-deployment evidence exists', () => {
+  const projected = projectPublicHealth({ health: {
+    latest: { collection: 'success', deployment: 'unknown', pipeline: 'unknown' },
+    freshness: { status: 'fresh' }, lastSuccessfulCollectionAt: updatedAt,
+    lastSuccessfulDeploymentAt: null, rates: { collection: null, deployment: null, pipeline: null }
+  } });
+  assert.equal(projected.overall, 'unknown');
+  assert.equal(projected.latest.deployment, 'unknown');
+  assert.equal(projected.rates.collection, null);
 });
 
 test('identity mismatch, unknown visibility, malformed configuration and infrastructure failures abort', async () => {
