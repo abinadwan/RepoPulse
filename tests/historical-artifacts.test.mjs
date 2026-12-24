@@ -5,8 +5,8 @@ import { acquireHistoricalEvidenceArtifact, acquireHistoricalHealth, extractEvid
 
 const filename = 'collection-evidence-42-2.json';
 const sha = bytes => `sha256:${createHash('sha256').update(bytes).digest('hex')}`;
-function zip(text) {
-  const body = Buffer.from(text), name = Buffer.from(filename);
+function zip(text, entry = filename) {
+  const body = Buffer.from(text), name = Buffer.from(entry);
   let crc = 0xffffffff;
   for (const byte of body) { crc ^= byte; for (let i = 0; i < 8; i++) crc = (crc >>> 1) ^ (crc & 1 ? 0xedb88320 : 0); }
   crc = (crc ^ 0xffffffff) >>> 0;
@@ -66,4 +66,12 @@ test('valid retained health envelope is selected and invalid provenance is ignor
   assert.equal(result.state, 'accepted'); assert.equal(result.health.latest.deployment, 'success');
   const bad = await acquireHistoricalHealth({ currentRunId: 99, transport: async route => route.includes('?') ? { status: 200, data: { artifacts: [{ ...metadata, workflow_run: { id: 99 } }] } } : { status: 200, body } });
   assert.equal(bad.state, 'unknown');
+});
+
+test('retained health ZIP uses the uploaded internal-health.json entry name', async () => {
+  const health = { asOf: '2026-01-03T00:00:00.000Z', windowStart: '2025-12-04T00:00:00.000Z', snapshot: { ageHours: 1 }, served: { ageHours: 2 }, latest: { collection: 'success', deployment: 'success', pipeline: 'success', completeness: 'complete', metrics: { views: { state: 'available', value: 1 }, clones: { state: 'missing', value: null } } }, freshness: { status: 'fresh', ageHours: 1 }, rates: { active: 0, collection: { successful: 1, eligible: 1 }, deployment: { successful: 1, eligible: 1 }, pipeline: { successful: 1, eligible: 1 } } };
+  const envelope = JSON.stringify({ schemaVersion: 1, purpose: 'verified-operational-health', context: { repository: 'abinadwan/RepoPulse', repositoryId: 1, workflowId: 2, runId: 42, attempt: 1, headSha: 'a'.repeat(40) }, observation: { startedAt: '2026-01-03T00:00:00.000Z', endedAt: '2026-01-03T00:01:00.000Z' }, health }) + '\n';
+  const archive = zip(envelope, 'internal-health.json'), metadata = { id: 78, name: 'internal-health-42-1', workflow_run: { id: 42 }, expired: false, size_in_bytes: archive.length, digest: sha(archive), created_at: '2026-01-03T01:00:00.000Z' };
+  const result = await acquireHistoricalHealth({ currentRunId: 99, now: () => Date.parse('2026-01-04T00:00:00.000Z'), transport: async route => route.includes('?') ? { status: 200, data: { artifacts: [metadata] } } : { status: 200, body: archive } });
+  assert.equal(result.state, 'accepted');
 });

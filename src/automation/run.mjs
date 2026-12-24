@@ -94,7 +94,7 @@ export async function run({ mode, config, token, store, repository, repositoryId
   };
   const json = await exportLiveFeed(history, config, {
     resolve: client.resolve, updatedAt: new Date(now()).toISOString(),
-    health: projectPublicHealth({ health: automaticHealth })
+    health: projectPublicHealth({ health: automaticHealth, asOf: new Date(now()).toISOString() })
   });
   const pins = new Map(targets.map(t => [t.slug, t.pin]));
   const identities = JSON.parse(json).repositories.map(({ label }) => [repositorySlug(label), pins.get(repositorySlug(label))]);

@@ -37,3 +37,8 @@ test('failed latest attempt cannot masquerade as successful collection', () => {
     lastSuccessfulCollectionAt: '2026-01-06T01:00:00.000Z' } });
   assert.equal(result.lastSuccessfulCollectionAt, null);
 });
+
+test('historical collection freshness is rebased at publication time', () => {
+  const result = projectPublicHealth({ health: { ...base, lastSuccessfulCollectionAt: '2026-01-01T00:00:00.000Z' }, asOf: '2026-01-04T00:00:00.000Z' });
+  assert.equal(result.freshness, 'critical');
+});

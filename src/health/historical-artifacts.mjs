@@ -99,6 +99,7 @@ export async function acquireHistoricalHealth({ currentRunId, transport, now = D
   const unknown = { state: 'unknown', health: null };
   if (!positive(currentRunId) || typeof transport !== 'function') return unknown;
   const maxBytes = budgets.maxBytes ?? 65536;
+  if (!positive(maxBytes) || maxBytes > 1048576) return unknown;
   try {
     const listed = await transport('/repos/abinadwan/RepoPulse/actions/artifacts?per_page=100&page=1');
     const artifacts = listed?.status === 200 ? listed.data?.artifacts : null;
@@ -113,7 +114,7 @@ export async function acquireHistoricalHealth({ currentRunId, transport, now = D
       const response = await transport(`${route}/zip`);
       if (response?.status !== 200 || !Buffer.isBuffer(response.body) || response.body.length !== metadata.size_in_bytes ||
           hash(response.body) !== canonicalDigest(metadata.digest)) continue;
-      const filename = metadata.name + '.json';
+      const filename = 'internal-health.json';
       const text = response.body[0] === 0x7b ? response.body.toString('utf8') : extractEvidenceZip(response.body, filename, maxBytes);
       if (typeof text !== 'string') continue;
       let envelope;
