@@ -9,20 +9,30 @@ const record = { repository: 'abinadwan/RepoPulse', repositoryId: 21, workflowId
   runId: 101, attempt: 2, jobName: 'collect', jobId: 991, wrote: true,
   revision, readbackRevision: revision, persistedAt: '2026-12-22T10:00:00.000Z',
   readbackAt: '2026-12-22T10:00:01.000Z', producerRecorded: true, verified: false };
-const metadata = { jobs: [{ id: 991, name: 'collect', run_id: 101, run_attempt: 2,
-  conclusion: 'success', started_at: '2026-12-22T09:59:00Z', completed_at: '2026-12-22T10:01:00Z' }] };
+const metadata = { repository: { id: 21, full_name: 'abinadwan/RepoPulse' },
+  workflow: { id: 81, path: '.github/workflows/live-pages.yml' },
+  run: { id: 101, run_attempt: 2, workflow_id: 81, repository: { id: 21 },
+    path: '.github/workflows/live-pages.yml', head_branch: 'main', event: 'schedule',
+    head_sha: 'e'.repeat(40), status: 'completed' },
+  jobs: [{ id: 991, name: 'collect', run_id: 101, run_attempt: 2,
+    status: 'completed', conclusion: 'success', started_at: '2026-12-22T09:59:00Z',
+    completed_at: '2026-12-22T10:01:00Z' },
+  { id: 992, name: 'deploy', run_id: 101, run_attempt: 2,
+    status: 'completed', conclusion: 'success', started_at: '2026-12-22T10:01:01Z',
+    completed_at: '2026-12-22T10:02:00Z' }] };
 const stateRef = { ref: 'refs/heads/repopulse-state', object: { type: 'commit', sha: revision } };
 const publication = { publicationVerified: true, servedDigestVerified: true, provenance: {
   source: 'authenticated-actions-metadata-and-served-bytes', repositoryId: 21, workflowId: 81,
   runId: 101, attempt: 2, collectionJobId: 991, artifactId: 777, deploymentId: 800,
   deploymentJobId: 992, feedDigest: digest, servedAt: '2026-12-22T11:00:00.000Z' } };
-const run = (change = {}) => calculateOperationalHealth({ context, evidence: { persistence: record },
+const run = (change = {}) => calculateOperationalHealth({ context: { ...context, headSha: 'e'.repeat(40) }, evidence: { persistence: record },
   metadata, stateRef, publication, evaluationAt: T, ...change });
 
 test('independently authenticated prospective facts reach calculator without invented inventory', () => {
   const result = run();
   assert.equal(result.facts.collectionVerified, false);
   assert.equal(result.facts.publicationVerified, true);
+  assert.deepEqual(result.execution, { collection: 'success', deployment: 'success', pipeline: 'success', active: false });
   assert.equal(result.health.served.ageHours, 1);
   assert.equal(result.health.freshness.status, 'unknown');
   assert.equal(result.health.latest.collection, 'unknown');
@@ -31,6 +41,53 @@ test('independently authenticated prospective facts reach calculator without inv
   assert.equal(result.health.rates.collection, null);
   assert.equal(result.health.rates.deployment, null);
   assert.equal(result.health.rates.pipeline, null);
+});
+
+test('authenticated failures and interruptions remain visible without data-health success', () => {
+  for (const [collection, deployment, pipeline] of [
+    ['failure', 'skipped', 'failed'], ['cancelled', 'skipped', 'cancelled'],
+    ['timed_out', 'skipped', 'timed_out'], ['success', 'failure', 'failed'],
+    ['success', 'cancelled', 'cancelled']
+  ]) {
+    const jobs = metadata.jobs.map(j => ({ ...j, conclusion: j.name === 'collect' ? collection : deployment }));
+    const result = run({ metadata: { ...metadata, jobs }, publication: null });
+    assert.equal(result.execution.collection, collection === 'failure' ? 'failed' : collection);
+    assert.equal(result.execution.deployment, deployment === 'failure' ? 'failed' : deployment);
+    assert.equal(result.execution.pipeline, pipeline);
+    assert.equal(result.facts.collectionVerified, false);
+    assert.equal(result.facts.publicationVerified, false);
+    assert.equal(result.health.latest.pipeline, 'unknown');
+  }
+});
+
+test('active and mismatched attempts never manufacture completed status', () => {
+  const active = run({ metadata: { ...metadata, run: { ...metadata.run, status: 'in_progress' },
+    jobs: [{ ...metadata.jobs[0], status: 'in_progress', completed_at: null, conclusion: null }, metadata.jobs[1]] }, publication: null });
+  assert.equal(active.execution.active, true);
+  assert.equal(active.execution.collection, 'active');
+  const wrong = run({ metadata: { ...metadata, jobs: [{ ...metadata.jobs[0], run_attempt: 1 }, metadata.jobs[1]] } });
+  assert.equal(wrong.execution.collection, 'unknown');
+  assert.equal(wrong.execution.pipeline, 'unknown');
+  const substituted = run({ metadata: { ...metadata, run: { ...metadata.run, workflow_id: 82 } } });
+  assert.equal(substituted.execution.collection, 'unknown');
+  const incomplete = run({ metadata: { ...metadata, jobs: [metadata.jobs[0]] }, publication: null });
+  assert.equal(incomplete.execution.collection, 'success');
+  assert.equal(incomplete.execution.deployment, 'unknown');
+  assert.equal(incomplete.execution.pipeline, 'unknown');
+  assert.equal(incomplete.health.latest.collection, 'unknown');
+  const queued = run({ metadata: { ...metadata, run: { ...metadata.run, status: 'in_progress' },
+    jobs: [{ ...metadata.jobs[0], status: 'queued', started_at: null, completed_at: null,
+      conclusion: null }, metadata.jobs[1]] }, publication: null });
+  assert.equal(queued.execution.collection, 'active');
+  const skipped = run({ metadata: { ...metadata, jobs: [metadata.jobs[0],
+    { ...metadata.jobs[1], started_at: null, completed_at: null, conclusion: 'skipped' }] }, publication: null });
+  assert.equal(skipped.execution.deployment, 'skipped');
+  assert.equal(skipped.execution.pipeline, 'skipped');
+  const contradicted = run({ metadata: { ...metadata,
+    jobs: [{ ...metadata.jobs[0], status: 'in_progress', conclusion: null }, metadata.jobs[1]] } });
+  assert.equal(contradicted.execution.collection, 'unknown');
+  const staleActive = run({ metadata: { ...metadata, run: { ...metadata.run, status: 'in_progress' } } });
+  assert.equal(staleActive.execution.pipeline, 'unknown');
 });
 
 test('collection contradiction cannot erase independently supported publication age', () => {
