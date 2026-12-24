@@ -122,6 +122,8 @@ export async function acquireHistoricalHealth({ currentRunId, transport, now = D
       const context = envelope?.context, interval = envelope?.observation;
       const producer = metadata.workflow_run;
       if (envelope?.schemaVersion !== 1 || envelope.purpose !== 'verified-operational-health' ||
+          metadata.name !== `internal-health-${context?.runId}-${context?.attempt}` ||
+          producer?.run_attempt !== context?.attempt ||
           context?.repository !== 'abinadwan/RepoPulse' || !positive(context.runId) || !positive(context.attempt) ||
           context.runId !== producer?.id || context.repositoryId !== producer?.repository_id ||
           context.workflowId !== producer?.workflow_id || context.headSha !== producer?.head_sha ||
