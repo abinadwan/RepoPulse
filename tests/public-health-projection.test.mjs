@@ -8,10 +8,9 @@ const base = { latest: { collection: 'success', deployment: 'success', pipeline:
     collection: { successful: 4, eligible: 5 }, deployment: { successful: 4, eligible: 5 }, pipeline: { successful: 4, eligible: 5 } } };
 
 test('public health projection is minimal and preserves bounded states', () => {
-  const result = projectPublicHealth({ health: base, publishedRepositoryCount: 2 });
+  const result = projectPublicHealth({ health: base });
   assert.equal(result.overall, 'healthy');
-  assert.equal(result.publishedRepositoryCount, 2);
-  assert.deepEqual(Object.keys(result).sort(), ['freshness', 'lastSuccessfulCollectionAt', 'lastSuccessfulDeploymentAt', 'latest', 'overall', 'publishedRepositoryCount', 'rates']);
+  assert.deepEqual(Object.keys(result).sort(), ['freshness', 'lastSuccessfulCollectionAt', 'lastSuccessfulDeploymentAt', 'latest', 'overall', 'rates']);
   assert.equal(validatePublicHealth(result), result);
 });
 
@@ -27,5 +26,7 @@ test('projection omits internal evidence and invalid timestamps', () => {
   const result = projectPublicHealth({ health: { ...base, token: 'secret', evidence: { raw: true }, lastSuccessfulCollectionAt: 'bad' } });
   assert.equal(result.lastSuccessfulCollectionAt, null);
   assert.equal('evidence' in result, false);
+  assert.equal('coverage' in result, false);
+  assert.equal('publishedRepositoryCount' in result, false);
   assert.throws(() => validatePublicHealth({ ...result, secret: 'x' }));
 });

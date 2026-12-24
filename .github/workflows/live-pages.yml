@@ -49,7 +49,8 @@ jobs:
           MODE: ${{ inputs.mode }}
           GITHUB_TOKEN: ${{ github.token }}
           REPOPULSE_TARGETS_JSON: ${{ secrets.REPOPULSE_TARGETS_JSON }}
-          REPOPULSE_GITHUB_TOKEN: ${{ secrets.REPOPULSE_GITHUB_TOKEN }}
+           REPOPULSE_GITHUB_TOKEN: ${{ secrets.REPOPULSE_GITHUB_TOKEN }}
+           REPOPULSE_PUBLIC_HEALTH_JSON: ${{ vars.REPOPULSE_PUBLIC_HEALTH_JSON }}
           GITHUB_WORKFLOW_REF: ${{ github.workflow_ref }}
         run: node src/automation/run.mjs run
       - name: Transfer only approved traffic within this run

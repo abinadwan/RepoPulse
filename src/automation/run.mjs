@@ -10,6 +10,7 @@ import { exportLiveFeed, matchRepository } from './export-live-feed.mjs';
 import { buildLivePages } from './pages.mjs';
 import { recordCollectionPersistence, recordStateReadback } from './collection-persistence.mjs';
 import { resolveCollectionIdentity } from './attempt-linkage.mjs';
+import { projectPublicHealth } from '../health/public-projection.mjs';
 
 const requireValid = condition => { if (!condition) throw new Error('RepoPulse validation failed'); };
 const hash = value => createHash('sha256').update(value).digest('hex');
@@ -52,7 +53,7 @@ async function sample(targets, client, now) {
 }
 
 export async function run({ mode, config, token, store, repository, repositoryId, collectionIdentity,
-  onPersistence, transport = fetch, now = Date.now }) {
+  onPersistence, health = null, transport = fetch, now = Date.now }) {
   const targets = parseTargets(config).filter(target => target.enabled);
   requireValid(targets.length && validToken(token));
   await store.checkMain();
@@ -84,7 +85,8 @@ export async function run({ mode, config, token, store, repository, repositoryId
     throw new Incomplete('Collection incomplete; state saved; publication withheld');
   }
   const json = await exportLiveFeed(history, config, {
-    resolve: client.resolve, updatedAt: new Date(now()).toISOString()
+    resolve: client.resolve, updatedAt: new Date(now()).toISOString(),
+    health: health ? projectPublicHealth({ health }) : null
   });
   const pins = new Map(targets.map(t => [t.slug, t.pin]));
   const identities = JSON.parse(json).repositories.map(({ label }) => [repositorySlug(label), pins.get(repositorySlug(label))]);
@@ -159,7 +161,8 @@ if (import.meta.main) {
          jobName: env.GITHUB_JOB, token }) : null;
        if (collectionIdentity) await appendFile(env.GITHUB_OUTPUT,
          `collection-job-id=${collectionIdentity.jobId}\nworkflow-id=${collectionIdentity.workflowId}\n`);
-       const result = await run({ mode, store, repository, repositoryId, collectionIdentity,
+       const publicHealth = env.REPOPULSE_PUBLIC_HEALTH_JSON ? JSON.parse(env.REPOPULSE_PUBLIC_HEALTH_JSON) : null;
+       const result = await run({ mode, store, repository, repositoryId, collectionIdentity, health: publicHealth,
          onPersistence: evidence => writeFile(join(env.RUNNER_TEMP, 'collection-persistence.json'),
            JSON.stringify(evidence) + '\n', { flag: 'wx', mode: 0o600 }),
          config: parseJson(env.REPOPULSE_TARGETS_JSON), token: env.REPOPULSE_GITHUB_TOKEN });

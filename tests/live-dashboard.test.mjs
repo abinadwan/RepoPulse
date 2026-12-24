@@ -53,6 +53,18 @@ test('current metadata, configuration and pinned identities govern publication a
   assert.deepEqual(JSON.parse(revoked).repositories, []);
 });
 
+test('approved health projection is carried without internal evidence or traffic changes', async () => {
+  const health = { overall: 'degraded', freshness: 'stale', latest: { collection: 'success', deployment: 'unknown', pipeline: 'unknown' },
+    rates: { collection: { successful: 1, eligible: 2 }, deployment: null, pipeline: null },
+    lastSuccessfulCollectionAt: '2026-01-04T01:00:00.000Z', lastSuccessfulDeploymentAt: null };
+  const json = await exportLiveFeed(history, configuration(target('old-name', 1)), { updatedAt,
+    health, resolve: async () => meta('old-name', 1) });
+  const value = JSON.parse(json);
+  assert.deepEqual(value.health, health);
+  assert.equal(/evidence|token|runId|repositoryId/i.test(json), false);
+  assert.equal(value.repositories[0].daily[0].views, 12);
+});
+
 test('identity mismatch, unknown visibility, malformed configuration and infrastructure failures abort', async () => {
   const cfg = configuration(target('old-name', 1));
   for (const resolve of [

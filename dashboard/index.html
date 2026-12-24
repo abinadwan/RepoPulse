@@ -216,7 +216,7 @@ footer { border-block-start: 1px solid var(--border); padding-block: var(--s4) v
     <div><h1 id="pageTitle"></h1><p id="selectedRepo"><bdi></bdi></p></div>
     <div class="status-row"><p id="status" role="status"></p><button id="retry" type="button" hidden></button></div>
   </div>
-  <section class="panel health-panel" id="health" aria-labelledby="healthTitle"><div class="panel-head"><h2 id="healthTitle"></h2></div><div id="healthGrid" class="health-grid" role="list"></div><p class="subtle" id="healthHelp"></p></section>
+  <section class="panel health-panel" id="health" aria-labelledby="healthTitle"><div class="panel-head"><h2 id="healthTitle"></h2></div><div id="healthGrid" class="health-grid" role="list" aria-live="polite"></div><p class="subtle" id="healthHelp"></p></section>
   <section class="panel filters" id="filters" aria-label="Filters" hidden>
     <label><span id="repoLabel"></span><select id="repo"></select></label>
     <label><span id="compareLabel"></span><select id="compare"><option value=""></option></select></label>

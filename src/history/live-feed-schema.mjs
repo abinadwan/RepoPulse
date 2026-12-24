@@ -22,7 +22,7 @@ export function validateLiveFeed(feed) {
         !object(feed.health.latest, ['collection', 'deployment', 'pipeline']) ||
         !['collection', 'deployment', 'pipeline'].every(key => ['success', 'failed', 'cancelled', 'timed_out', 'skipped', 'unknown'].includes(feed.health.latest[key])) ||
         !object(feed.health.rates, ['collection', 'deployment', 'pipeline']) ||
-        !['collection', 'deployment', 'pipeline'].every(key => feed.health.rates[key] === null || object(feed.health.rates[key]) && Number.isSafeInteger(feed.health.rates[key].successful) && Number.isSafeInteger(feed.health.rates[key].eligible) && feed.health.rates[key].eligible > 0 && feed.health.rates[key].successful >= 0 && feed.health.rates[key].successful <= feed.health.rates[key].eligible) ||
+        !['collection', 'deployment', 'pipeline'].every(key => feed.health.rates[key] === null || feed.health.rates[key] !== undefined && typeof feed.health.rates[key] === 'object' && !Array.isArray(feed.health.rates[key]) && Object.keys(feed.health.rates[key]).length === 2 && Number.isSafeInteger(feed.health.rates[key].successful) && Number.isSafeInteger(feed.health.rates[key].eligible) && feed.health.rates[key].eligible > 0 && feed.health.rates[key].successful >= 0 && feed.health.rates[key].successful <= feed.health.rates[key].eligible) ||
         (feed.health.lastSuccessfulCollectionAt !== null && !Date.parse(feed.health.lastSuccessfulCollectionAt)) ||
         (feed.health.lastSuccessfulDeploymentAt !== null && !Date.parse(feed.health.lastSuccessfulDeploymentAt))) reject();
   }
