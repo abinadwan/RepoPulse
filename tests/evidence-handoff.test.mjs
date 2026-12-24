@@ -57,3 +57,10 @@ test('partial collection persists isolated readback without a feed artifact or s
   assert.equal(JSON.parse(bytes).upload, null);
   assert.equal(JSON.parse(bytes).corroboration, null);
 });
+
+test('unchanged readback crosses the same allowlisted evidence artifact boundary', () => {
+  const unchanged = { ...persistence, wrote: false, persistedAt: null };
+  const bytes = packEvidence({ context, persistence: unchanged, upload, corroboration });
+  assert.equal(validateEvidence(bytes, context).consistent, true);
+  assert.equal(JSON.parse(bytes).persistence.persistedAt, null);
+});

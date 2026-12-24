@@ -54,4 +54,9 @@ test('producer records exact state event without inventing numeric Actions job I
   assert.equal(unchanged.wrote, false);
   assert.equal(unchanged.persistedAt, null);
   assert.equal(unchanged.verified, false);
+  const identified = await recordCollectionPersistence({ store, identity, history: next,
+    previousRevision: db.head });
+  assert.equal(identified.wrote, false);
+  assert.equal(identified.persistedAt, null);
+  assert.equal(checkCollectionPersistence(identified, identity).consistent, true);
 });

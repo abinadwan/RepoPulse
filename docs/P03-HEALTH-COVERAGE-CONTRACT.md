@@ -19,6 +19,25 @@ The existing CSV and JSON remain row-based: inclusive filters, null CSV cells, n
 
 ## Health evidence and state model
 
+**Approved collection trust boundary (owner decision, 2026-12-24):** For internal
+operational freshness, the authorized collection workflow's validated
+producer-origin persistence/readback record may be trusted after the isolated
+consumer checks exact repository/workflow/run/attempt/job identity against
+authenticated Actions metadata, exact evidence-artifact ID/bytes/digest,
+matching state revision, and producer timestamps within the authenticated job
+interval. This is *not* an independently attested historical readback: Actions
+timestamps bound the job, not each internal state read. A successful unchanged
+state readback has `wrote:false`, `persistedAt:null` and a readback timestamp;
+it can count as successful collection without inventing a write. A partial
+collection can preserve evidence but must not refresh last successful
+collection. Revalidating an old record retains its original job completion
+time, not the verification time. Current ref alone, job success alone, or an
+artifact digest alone does not establish freshness. The trust assumption
+requires controlling the trusted workflow and avoiding untrusted producer code;
+artifact retention is temporary and not immutable historical custody. This
+decision does not authorize public health publication or a complete 30-day
+inventory.
+
 | Signal | Trustworthy evidence, timestamp | Interpretation and unknown/stale handling | Operator action |
 | --- | --- | --- | --- |
 | Data freshness | Verified last successful collection timestamp from Actions collection job and matching persisted state evidence; public feed `updatedAt` is not a substitute | Age since that collection is fresh at ≤30 hours, stale at >30 and ≤48 hours, critical at >48 hours, unknown without trustworthy evidence. Negative/future ages are unknown. Per-target/day completeness is separate. Current dashboard's feed-update 48-hour wording is inherited and must not be mistaken for this policy. | Inspect run, state revision and target observations before retrying; do not substitute a fresh feed timestamp for missing measurements. |

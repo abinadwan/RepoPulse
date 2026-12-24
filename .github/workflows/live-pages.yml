@@ -195,6 +195,8 @@ jobs:
           STATE_REVISION: ${{ needs.collect.outputs.revision }}
           FEED_DIGEST: ${{ needs.collect.outputs.digest }}
           FEED_ARTIFACT_ID: ${{ needs.collect.outputs.artifact }}
+          EVIDENCE_ARTIFACT_ID: ${{ needs.collect.outputs.evidence-id }}
+          EVIDENCE_DIGEST: ${{ needs.collect.outputs.evidence-digest }}
           DEPLOYMENT_ID: ${{ needs.deploy.outputs.deployment-id }}
         run: node src/automation/evidence-handoff.mjs publish-check
       - name: Retain minimal independently observed publication fact

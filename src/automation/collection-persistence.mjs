@@ -11,13 +11,14 @@ const validIdentity = x => x && typeof x.repository === 'string' && x.repository
 export async function recordCollectionPersistence({ store, identity, history, previousRevision }) {
   if (!validIdentity(identity) || typeof store?.saveObserved !== 'function') throw new Error('Invalid collection identity');
   const result = await store.saveObserved(history, previousRevision);
-  if (result.wrote !== true || !sha(result.revision) || result.readbackRevision !== result.revision ||
-      !Number.isFinite(Date.parse(result.persistedAt)) ||
+  if (result.wrote !== true && result.wrote !== false || !sha(result.revision) || result.readbackRevision !== result.revision ||
+      result.wrote === false && result.persistedAt !== null ||
+      result.wrote === true && !Number.isFinite(Date.parse(result.persistedAt)) ||
       !Number.isFinite(Date.parse(result.readbackAt)) ||
-      Date.parse(result.persistedAt) > Date.parse(result.readbackAt)) throw new Error('Persistence readback unavailable');
+      result.wrote === true && Date.parse(result.persistedAt) > Date.parse(result.readbackAt)) throw new Error('Persistence readback unavailable');
   const { repository, repositoryId, workflowId, runId, attempt, jobName, jobId } = identity;
   return { repository, repositoryId, workflowId, runId, attempt, jobName, jobId,
-    wrote: true, revision: result.revision, readbackRevision: result.readbackRevision,
+    wrote: result.wrote, revision: result.revision, readbackRevision: result.readbackRevision,
     persistedAt: result.persistedAt, readbackAt: result.readbackAt,
     producerRecorded: true, verified: false };
 }
@@ -39,11 +40,13 @@ export async function recordStateReadback({ store, history, previousRevision }) 
 
 export function checkCollectionPersistence(record, expected) {
   const unknown = { consistent: false, verified: false };
-  if (!validIdentity(expected) || !record || record.producerRecorded !== true || record.wrote !== true ||
+  if (!validIdentity(expected) || !record || record.producerRecorded !== true ||
+      record.wrote !== true && record.wrote !== false ||
       record.verified !== false || !sha(record.revision) || record.readbackRevision !== record.revision ||
-      !Number.isFinite(Date.parse(record.persistedAt)) ||
+      record.wrote === false && record.persistedAt !== null ||
+      record.wrote === true && !Number.isFinite(Date.parse(record.persistedAt)) ||
       !Number.isFinite(Date.parse(record.readbackAt)) ||
-      Date.parse(record.persistedAt) > Date.parse(record.readbackAt) ||
+      record.wrote === true && Date.parse(record.persistedAt) > Date.parse(record.readbackAt) ||
       ['repository', 'repositoryId', 'workflowId', 'runId', 'attempt', 'jobName', 'jobId']
         .some(key => record[key] !== expected[key])) return unknown;
   return { consistent: true, verified: false };

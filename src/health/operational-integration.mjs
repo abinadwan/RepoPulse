@@ -1,4 +1,6 @@
 import { calculateHealth } from './calculate.mjs';
+import { bindCollectionJob } from '../automation/attempt-linkage.mjs';
+import { checkCollectionPersistence } from '../automation/collection-persistence.mjs';
 
 const stamp = value => typeof value === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(value) &&
   Number.isFinite(Date.parse(value)) && new Date(value).toISOString() === value ? Date.parse(value) : null;
@@ -70,16 +72,29 @@ export function observeAttemptExecution({ context, metadata, evaluationAt }) {
 // Consumes results from the authenticated fixed-route reader and bounded
 // served-byte verifier, not self-declared producer success flags. A single
 // prospective observation is never a complete 30-day inventory or as-of proof.
-export function calculateOperationalHealth({ context, evidence, metadata, publication, evaluationAt }) {
+export function calculateOperationalHealth({ context, evidence, metadata, publication, handoff, evaluationAt }) {
   const at = stamp(evaluationAt);
   if (at === null) throw new TypeError('Invalid evaluation time');
   const identity = { repository: 'abinadwan/RepoPulse', repositoryId: context?.repositoryId,
     workflowId: context?.workflowId, runId: context?.runId, attempt: context?.attempt,
     jobName: 'collect', jobId: context?.collectionJobId };
-  // A current state ref and producer timestamps cannot independently attest
-  // that the producer read back that revision at its claimed historical time.
-  // This path has no trusted readback witness; collection/freshness stay unknown.
-  const collection = false;
+  const job = Array.isArray(metadata?.jobs) ? metadata.jobs.filter(j => j.name === 'collect') : [];
+  const record = evidence?.persistence;
+  const start = actionTime(job[0]?.started_at), end = actionTime(job[0]?.completed_at);
+  const persisted = stamp(record?.persistedAt), readback = stamp(record?.readbackAt);
+  const collection = handoff?.accepted === true && job.length === 1 &&
+    job[0].status === 'completed' && job[0].conclusion === 'success' &&
+    metadata?.run?.status === 'completed' && metadata.run.run_attempt === identity.attempt &&
+    metadata.run.head_sha === context?.headSha && metadata.run.head_branch === 'main' &&
+    ['schedule', 'workflow_dispatch'].includes(metadata.run.event) &&
+    bindCollectionJob({ context: identity, repository: metadata.repository,
+      workflow: metadata.workflow, run: metadata.run, jobs: metadata.jobs }).consistent &&
+    checkCollectionPersistence(record, identity).consistent &&
+    record.revision === context?.revision &&
+    start !== null && end !== null && readback !== null &&
+    start <= readback && readback <= end && end <= at &&
+    (record.wrote === true && persisted !== null && start <= persisted && persisted <= readback ||
+      record.wrote === false && record.persistedAt === null);
   const p = publication?.provenance;
   const publicationSupported = publication?.publicationVerified === true &&
     publication.servedDigestVerified === true && p?.source === 'authenticated-actions-metadata-and-served-bytes' &&
@@ -90,11 +105,11 @@ export function calculateOperationalHealth({ context, evidence, metadata, public
     positive(p.deploymentJobId) && stamp(p.servedAt) !== null && stamp(p.servedAt) <= at;
   const normalized = { runs: [], snapshotAt: evaluationAt, observationStartedAt: evaluationAt,
     observationEndedAt: evaluationAt, asOfVerified: false, inventoryComplete: false,
-    lastVerifiedCollectionAt: null,
+    lastVerifiedCollectionAt: collection ? new Date(end).toISOString() : null,
     servedAt: publicationSupported ? p.servedAt : null };
   return { execution: observeAttemptExecution({ context, metadata, evaluationAt }),
     facts: { collectionVerified: collection, publicationVerified: publicationSupported,
-    collectionCompletedAt: null,
+    collectionCompletedAt: collection ? new Date(end).toISOString() : null,
     servedAt: publicationSupported ? p.servedAt : null },
   health: calculateHealth(normalized, evaluationAt) };
 }

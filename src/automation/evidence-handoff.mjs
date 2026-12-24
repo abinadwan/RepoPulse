@@ -137,6 +137,8 @@ if (import.meta.main) {
     } else {
       const contextForCheck = { ...context, collectionJobId: context.jobId,
         deploymentId: Number(env.DEPLOYMENT_ID), headSha: env.GITHUB_SHA };
+      const evidenceArtifactId = Number(env.EVIDENCE_ARTIFACT_ID);
+      if (!positive(evidenceArtifactId)) throw Error('Evidence artifact identity unavailable');
       const bytes = await readFile(join(env.RUNNER_TEMP, 'evidence-input',
         evidenceFilename(context.runId, context.attempt)), 'utf8');
       if (!validateEvidence(bytes, context).consistent) throw Error('Evidence unavailable');
@@ -156,24 +158,28 @@ if (import.meta.main) {
         return JSON.parse(Buffer.concat(chunks).toString('utf8'));
       };
       if (!positive(Number(env.DEPLOYMENT_ID))) throw Error('Deployment identity unavailable');
-      const [repository, run, workflow, jobsPage, artifactsPage, deployments, statuses] = await Promise.all([
+      const [repository, run, workflow, jobsPage, artifactsPage, deployments, statuses, evidenceArtifact] = await Promise.all([
         get(''), get(`/actions/runs/${context.runId}/attempts/${context.attempt}`),
         get(`/actions/workflows/${context.workflowId}`),
         get(`/actions/runs/${context.runId}/attempts/${context.attempt}/jobs?per_page=100&page=1`),
         get(`/actions/runs/${context.runId}/artifacts?per_page=100&page=1`),
         get(`/deployments?environment=github-pages&per_page=100&page=1`),
-        get(`/deployments/${Number(env.DEPLOYMENT_ID)}/statuses?per_page=100&page=1`)
+        get(`/deployments/${Number(env.DEPLOYMENT_ID)}/statuses?per_page=100&page=1`),
+        get(`/actions/artifacts/${evidenceArtifactId}`)
       ]);
       if (jobsPage.total_count !== jobsPage.jobs?.length || jobsPage.total_count > 100 ||
           artifactsPage.total_count !== artifactsPage.artifacts?.length || artifactsPage.total_count > 100 ||
           !Array.isArray(deployments) || deployments.length >= 100 ||
           !Array.isArray(statuses) || statuses.length >= 100) throw Error('Ambiguous metadata inventory');
+      const handoff = await verifyEvidenceHandoff({ bytes, context, artifactId: evidenceArtifactId,
+        artifactDigest: env.EVIDENCE_DIGEST, metadata: evidenceArtifact });
+      if (!handoff.accepted) throw Error('Evidence handoff unavailable');
       const verdict = await verifyPostDeployment({ context: contextForCheck, evidence,
         metadata: { repository, run, workflow, jobs: jobsPage.jobs,
           artifacts: artifactsPage.artifacts, deployments, statuses }, transport: fetch });
       const internal = calculateOperationalHealth({ context: contextForCheck, evidence,
         metadata: { repository, run, workflow, jobs: jobsPage.jobs, artifacts: artifactsPage.artifacts },
-        publication: verdict, evaluationAt: new Date().toISOString() });
+        publication: verdict, handoff, evaluationAt: new Date().toISOString() });
       await writeFile(join(env.RUNNER_TEMP, 'internal-health.json'),
         JSON.stringify(internal) + '\n', { flag: 'wx', mode: 0o600 });
       if (verdict.servedDigestVerified) await writeFile(join(env.RUNNER_TEMP, 'prospective-publication.json'),

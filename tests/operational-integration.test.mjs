@@ -114,3 +114,46 @@ test('producer-only flags and unbound chronology remain unknown', () => {
   assert.equal(result.health.freshness.status, 'unknown');
   assert.equal(result.health.served.ageHours, null);
 });
+
+test('approved producer readback and accepted artifact support changed collection freshness', () => {
+  const result = run({ handoff: { accepted: true, verified: false } });
+  assert.equal(result.facts.collectionVerified, true);
+  assert.equal(result.facts.collectionCompletedAt, '2026-12-22T10:01:00.000Z');
+  assert.equal(result.health.freshness.status, 'fresh');
+  assert.equal(result.health.freshness.ageHours, 119 / 60);
+  assert.equal(result.health.served.ageHours, 1);
+  assert.equal(result.health.rates.collection, null);
+});
+
+test('unchanged state readback supports freshness without a fabricated write time', () => {
+  const result = run({ handoff: { accepted: true }, evidence: { persistence: {
+    ...record, wrote: false, persistedAt: null } } });
+  assert.equal(result.facts.collectionVerified, true);
+  assert.equal(result.health.freshness.status, 'fresh');
+});
+
+test('partial, failed, missing and contradictory collection cannot refresh freshness', () => {
+  for (const changed of [
+    { metadata: { ...metadata, jobs: [{ ...metadata.jobs[0], conclusion: 'failure' }, metadata.jobs[1]] } },
+    { metadata: { ...metadata, jobs: [{ ...metadata.jobs[0], conclusion: 'cancelled' }, metadata.jobs[1]] } },
+    { metadata: { ...metadata, jobs: [{ ...metadata.jobs[0], conclusion: 'timed_out' }, metadata.jobs[1]] } },
+    { evidence: { persistence: { ...record, readbackRevision: 'c'.repeat(40) } } },
+    { evidence: { persistence: { ...record, readbackAt: '2026-12-22T10:02:00.000Z' } } },
+    { evidence: { persistence: { ...record, attempt: 1 } } },
+    { evidence: { persistence: { ...record, revision: 'c'.repeat(40), readbackRevision: 'c'.repeat(40) } } },
+    { metadata: { ...metadata, run: { ...metadata.run, run_attempt: 3 } } },
+    { handoff: null }
+  ]) {
+    const result = run({ handoff: { accepted: true }, publication: null, ...changed });
+    assert.equal(result.facts.collectionVerified, false);
+    assert.equal(result.health.freshness.status, 'unknown');
+  }
+});
+
+test('historical revalidation retains collection completion time rather than evaluation time', () => {
+  const later = '2026-12-23T12:00:00.000Z';
+  const result = run({ handoff: { accepted: true }, evaluationAt: later });
+  assert.equal(result.facts.collectionCompletedAt, '2026-12-22T10:01:00.000Z');
+  assert.equal(result.health.freshness.ageHours, 1559 / 60);
+  assert.equal(result.health.served.ageHours, 25);
+});
