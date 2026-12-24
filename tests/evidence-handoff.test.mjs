@@ -13,7 +13,7 @@ const upload = { runId: 101, attempt: 2, artifactId: 777, feedDigest, archiveDig
   producerRecorded: true, verified: false, privateMetric: 456 };
 const corroboration = { runId: 101, attempt: 2, artifactId: 777, feedDigest,
   archiveDigest, consistent: true, verified: false, token: 'never serialize' };
-const context = { ...identity, revision, feedDigest, feedArtifactId: 777 };
+const context = { ...identity, revision, headSha: 'e'.repeat(40), feedDigest, feedArtifactId: 777 };
 
 test('producer packs strict allowlisted attempt evidence and consumer accepts exact artifact bytes', async () => {
   const bytes = packEvidence({ context, persistence, upload, corroboration });
@@ -63,4 +63,29 @@ test('unchanged readback crosses the same allowlisted evidence artifact boundary
   const bytes = packEvidence({ context, persistence: unchanged, upload, corroboration });
   assert.equal(validateEvidence(bytes, context).consistent, true);
   assert.equal(JSON.parse(bytes).persistence.persistedAt, null);
+});
+
+test('manual mode evidence is attempt/job/revision bound and rejects replay or invalid mode', () => {
+  const mode = { repository: 'abinadwan/RepoPulse', repositoryId: 21, workflowId: 81,
+    headSha: 'e'.repeat(40), runId: 101, attempt: 2, jobId: 991,
+    event: 'workflow_dispatch', mode: 'collect', producerRecorded: true };
+  const bytes = packEvidence({ context: { ...context, headSha: mode.headSha, jobId: mode.jobId },
+    persistence, upload, corroboration, modeEvidence: mode });
+  assert.equal(JSON.parse(bytes).mode.mode, 'collect');
+  assert.equal(validateEvidence(bytes, { ...context, headSha: mode.headSha, jobId: mode.jobId }).consistent, true);
+  for (const changed of [
+    { mode: { ...mode, mode: 'initialize' } },
+    { mode: { ...mode, attempt: 1 } },
+    { mode: { ...mode, jobId: 992 } },
+    { mode: { ...mode, headSha: 'f'.repeat(40) } }
+  ]) {
+    if (changed.mode.mode === 'initialize') {
+      const valid = packEvidence({ context: { ...context, headSha: mode.headSha, jobId: mode.jobId },
+        persistence, upload, corroboration, modeEvidence: changed.mode });
+      assert.equal(validateEvidence(valid, { ...context, headSha: mode.headSha, jobId: mode.jobId }).consistent, true);
+    } else {
+      assert.throws(() => packEvidence({ context: { ...context, headSha: mode.headSha, jobId: mode.jobId },
+        persistence, upload, corroboration, modeEvidence: changed.mode }));
+    }
+  }
 });

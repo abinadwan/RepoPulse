@@ -17,7 +17,7 @@ export const evidenceFilename = (runId, attempt) => {
   return `collection-evidence-${runId}-${attempt}.json`;
 };
 
-export function packEvidence({ context, persistence, upload, corroboration }) {
+export function packEvidence({ context, persistence, upload, corroboration, modeEvidence = null }) {
   if (!context || !persistence) throw Error('Missing producer evidence');
   const identity = { repository: persistence.repository, repositoryId: persistence.repositoryId,
     workflowId: persistence.workflowId, runId: persistence.runId, attempt: persistence.attempt,
@@ -33,10 +33,14 @@ export function packEvidence({ context, persistence, upload, corroboration }) {
     artifactId: corroboration.artifactId, feedDigest: corroboration.feedDigest,
     archiveDigest: canonicalDigest(corroboration.archiveDigest), consistent: corroboration.consistent,
     verified: false };
+  const mode = modeEvidence && { repository: modeEvidence.repository, repositoryId: modeEvidence.repositoryId,
+    workflowId: modeEvidence.workflowId, headSha: modeEvidence.headSha, runId: modeEvidence.runId,
+    attempt: modeEvidence.attempt, jobId: modeEvidence.jobId, event: modeEvidence.event, mode: modeEvidence.mode,
+    producerRecorded: modeEvidence.producerRecorded, verified: false };
   const evidence = { schemaVersion: 1, purpose: 'prospective-collection',
     repositoryId: context.repositoryId, workflowId: context.workflowId,
     runId: context.runId, attempt: context.attempt, collectionJobId: context.jobId,
-    persistence: identity, upload: transfer, corroboration: bound };
+    persistence: identity, upload: transfer, corroboration: bound, mode };
   const bytes = JSON.stringify(evidence) + '\n';
   if (Buffer.byteLength(bytes) > 8192 || !validateEvidence(bytes, context).consistent)
     throw Error('Invalid producer evidence');
@@ -49,11 +53,18 @@ export function validateEvidence(bytes, context) {
   try {
     const e = JSON.parse(bytes);
     if (!keys(e, ['schemaVersion', 'purpose', 'repositoryId', 'workflowId', 'runId', 'attempt',
-      'collectionJobId', 'persistence', 'upload', 'corroboration']) || e.schemaVersion !== 1 ||
+      'collectionJobId', 'persistence', 'upload', 'corroboration', 'mode']) || e.schemaVersion !== 1 ||
       e.purpose !== 'prospective-collection' || e.repositoryId !== context.repositoryId ||
       e.workflowId !== context.workflowId || e.runId !== context.runId || e.attempt !== context.attempt ||
       e.collectionJobId !== context.jobId || !positive(e.runId) || !positive(e.attempt) ||
-      !positive(e.collectionJobId) || !positive(e.repositoryId) || !positive(e.workflowId) ||
+       !positive(e.collectionJobId) || !positive(e.repositoryId) || !positive(e.workflowId) ||
+       e.mode !== null && (!keys(e.mode, ['repository', 'repositoryId', 'workflowId', 'headSha', 'runId', 'attempt', 'jobId', 'event', 'mode', 'producerRecorded', 'verified']) ||
+         e.mode.repository !== 'abinadwan/RepoPulse' || e.mode.repositoryId !== e.repositoryId ||
+         e.mode.runId !== e.runId || e.mode.attempt !== e.attempt || e.mode.workflowId !== e.workflowId ||
+         e.mode.headSha !== context.headSha || e.mode.jobId !== e.collectionJobId ||
+         !sha(e.mode.headSha) ||
+         e.mode.event !== 'workflow_dispatch' || !['collect', 'initialize'].includes(e.mode.mode) ||
+         e.mode.producerRecorded !== true || e.mode.verified !== false) ||
       !keys(e.persistence, ['repository', 'repositoryId', 'workflowId', 'runId', 'attempt',
         'jobName', 'jobId', 'wrote', 'revision', 'readbackRevision', 'persistedAt',
         'readbackAt', 'producerRecorded', 'verified']) ||
@@ -102,7 +113,7 @@ if (import.meta.main) {
     const context = { repositoryId: Number(env.GITHUB_REPOSITORY_ID), workflowId: Number(env.WORKFLOW_ID),
       runId: Number(env.GITHUB_RUN_ID), attempt: Number(env.GITHUB_RUN_ATTEMPT),
       jobId: Number(env.COLLECTION_JOB_ID), revision: env.STATE_REVISION,
-      feedDigest: env.FEED_DIGEST, feedArtifactId: Number(env.FEED_ARTIFACT_ID) };
+      feedDigest: env.FEED_DIGEST, feedArtifactId: Number(env.FEED_ARTIFACT_ID), headSha: env.GITHUB_SHA };
     if (stage === 'pack') {
       const read = async file => {
         try { return JSON.parse(await readFile(join(env.RUNNER_TEMP, file), 'utf8')); }
@@ -110,8 +121,13 @@ if (import.meta.main) {
       };
       const persistence = await read('collection-persistence.json');
       const upload = await read('feed-upload-linkage.json');
-      const corroboration = await read('feed-artifact-corroboration.json');
-      const bytes = packEvidence({ context, persistence, upload, corroboration });
+       const corroboration = await read('feed-artifact-corroboration.json');
+       const modeEvidence = env.GITHUB_EVENT_NAME === 'workflow_dispatch' ? {
+         repository: env.GITHUB_REPOSITORY, repositoryId: Number(env.GITHUB_REPOSITORY_ID),
+         runId: context.runId, attempt: context.attempt, workflowId: context.workflowId,
+         headSha: env.GITHUB_SHA, jobId: context.jobId,
+         event: env.GITHUB_EVENT_NAME, mode: env.MODE, producerRecorded: true } : null;
+       const bytes = packEvidence({ context, persistence, upload, corroboration, modeEvidence });
       await writeFile(join(env.RUNNER_TEMP, evidenceFilename(context.runId, context.attempt)), bytes,
         { flag: 'wx', mode: 0o600 });
     } else if (stage === 'inspect') {
@@ -144,6 +160,10 @@ if (import.meta.main) {
         evidenceFilename(context.runId, context.attempt)), 'utf8');
       if (!validateEvidence(bytes, context).consistent) throw Error('Evidence unavailable');
       const evidence = JSON.parse(bytes);
+      const manualModes = evidence.mode ? new Map([[`${evidence.mode.runId}:${evidence.mode.attempt}`, {
+        verified: true, mode: evidence.mode.mode, runId: evidence.mode.runId,
+        attempt: evidence.mode.attempt, workflowId: evidence.mode.workflowId, headSha: evidence.mode.headSha
+      }]]) : new Map();
       const base = 'https://api.github.com/repos/abinadwan/RepoPulse';
       const get = async suffix => {
         const response = await fetch(base + suffix, { redirect: 'error', signal: AbortSignal.timeout(10000),
@@ -200,7 +220,7 @@ if (import.meta.main) {
       const internal = calculateOperationalHealth({ context: contextForCheck, evidence,
         metadata: { repository, run, workflow, jobs: jobsPage.jobs, artifacts: artifactsPage.artifacts },
         publication: verdict, handoff, inventory,
-        observationStartedAt: inventoryStartedAt, observationEndedAt: inventoryEndedAt,
+        observationStartedAt: inventoryStartedAt, observationEndedAt: inventoryEndedAt, manualModes,
         evaluationAt: inventoryEndedAt });
       await writeFile(join(env.RUNNER_TEMP, 'internal-health.json'),
         JSON.stringify(internal) + '\n', { flag: 'wx', mode: 0o600 });

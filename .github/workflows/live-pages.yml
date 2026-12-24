@@ -94,6 +94,8 @@ jobs:
           STATE_REVISION: ${{ steps.collect.outputs.revision }}
           FEED_DIGEST: ${{ steps.collect.outputs.digest }}
           FEED_ARTIFACT_ID: ${{ steps.upload.outputs.artifact-id }}
+          MODE: ${{ inputs.mode }}
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
         run: node src/automation/evidence-handoff.mjs pack
       - name: Transfer minimal attempt evidence within this run
         id: evidence
