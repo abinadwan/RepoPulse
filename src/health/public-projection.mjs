@@ -15,11 +15,14 @@ const metric = value => object(value) && ['available', 'partial', 'missing', 'un
   (value.value === null || Number.isSafeInteger(value.value) && value.value >= 0) ?
   { state: value.state, value: value.value } : { state: 'unknown', value: null };
 
-export function projectPublicHealth({ health } = {}) {
+export function projectPublicHealth({ health, asOf = null } = {}) {
   if (!object(health)) throw new TypeError('Invalid health result');
   const latest = object(health.latest) ? health.latest : {};
   const rates = object(health.rates) ? health.rates : {};
-  const freshnessStatus = freshness.has(health.freshness?.status) ? health.freshness.status : 'unknown';
+  const observed = stamp(health.lastSuccessfulCollectionAt);
+  const now = stamp(asOf) ? Date.parse(asOf) : null;
+  const ageHours = observed && now !== null && now >= Date.parse(health.lastSuccessfulCollectionAt) ? (now - Date.parse(health.lastSuccessfulCollectionAt)) / 3600000 : null;
+  const freshnessStatus = ageHours === null ? (freshness.has(health.freshness?.status) ? health.freshness.status : 'unknown') : ageHours <= 30 ? 'fresh' : ageHours <= 48 ? 'stale' : 'critical';
   const collection = status(latest.collection), deployment = status(latest.deployment), pipeline = status(latest.pipeline);
   const overall = pipeline === 'success' && freshnessStatus === 'fresh' ? 'healthy' :
     [collection, deployment, pipeline, freshnessStatus].some(value => ['failed', 'cancelled', 'timed_out', 'critical'].includes(value)) ? 'critical' :
