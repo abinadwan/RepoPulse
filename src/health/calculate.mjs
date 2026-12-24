@@ -32,8 +32,9 @@ function classify(attempt, at, snapshotAt, inventoryComplete) {
   const completion = stamp(attempt.collection?.completedAt);
   const persisted = persistence?.persistedAt === undefined ? null : stamp(persistence.persistedAt);
   const readback = persistence?.readbackAt === undefined ? null : stamp(persistence.readbackAt);
-  const proofChronology = (persistence?.persistedAt === undefined && persistence?.readbackAt === undefined) ||
-    persisted !== null && readback !== null && persisted >= stamp(attempt.startedAt) && persisted <= readback && readback <= completion;
+  const proofChronology = readback !== null && readback >= stamp(attempt.startedAt) && readback <= completion &&
+    (persistence?.wrote === false && persistence.persistedAt === null ||
+      persistence?.wrote !== false && persisted !== null && persisted >= stamp(attempt.startedAt) && persisted <= readback);
   const collectionVerified = collection === 'success' && persistence?.revisionMatches === true && persistence.readback === true && proofChronology;
   const c = collection === 'success' && !collectionVerified ? 'unknown' : collection;
   const deploymentStage = stage(attempt.deployment, stamp(attempt.startedAt), Math.min(at, snapshotAt, stamp(attempt.completedAt)), attempt, inventoryComplete);
@@ -69,7 +70,7 @@ export function calculateHealth(evidence, evaluationAt) {
   // There is no approved public expiration threshold. An older snapshot is retained only
   // as diagnostic history; it cannot attest to current health or current collection age.
   const observationValid = observationStart !== null && observationEnd !== null && observationStart <= observationEnd && observationEnd <= at &&
-    observationEnd === snapshotInstant && evidence.asOfVerified === true;
+    observationEnd === snapshotInstant && (evidence.asOfVerified === true || evidence.observationModel === 'reconciled' && evidence.atomicSnapshot === false);
   const current = snapshotAge === 0 && observationValid;
   const start = new Date(at - 30 * day).toISOString();
   const candidates = evidence.runs.filter(r => object(r) && r.workflow === 'RepoPulse' && r.ref === 'refs/heads/main' &&

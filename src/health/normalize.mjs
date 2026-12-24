@@ -11,7 +11,10 @@ export function normalizeEvidence(input, verification) {
       const collection = a.collection && { conclusion: a.collection.conclusion, completedAt: a.collection.completedAt,
         completeness: a.collection.completeness, metrics: { views: { state: 'unknown', value: null }, clones: { state: 'unknown', value: null } },
         persistence: { revisionMatches: verdict.collection === true && verdict.stateRevision === a.collection?.persistence?.revision,
-          readback: verdict.collection === true && verdict.stateRevision === a.collection?.persistence?.readbackRevision },
+          readback: verdict.collection === true && verdict.stateRevision === a.collection?.persistence?.readbackRevision,
+          wrote: a.collection?.persistence?.wrote === false ? false : true,
+          persistedAt: a.collection?.persistence?.persistedAt ?? null,
+          readbackAt: a.collection?.persistence?.readbackAt ?? null },
         terminalObserved: verdict.skippedCollection === true, inventoryComplete: verdict.skippedCollection === true };
       const linked = verdict.deployment === true && verdict.publicationIdentity === a.deployment?.publication?.generated;
       const deployment = a.deployment && { conclusion: a.deployment.conclusion, completedAt: a.deployment.completedAt,

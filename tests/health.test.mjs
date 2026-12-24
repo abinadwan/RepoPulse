@@ -4,7 +4,8 @@ import { calculateHealth, validateHealthResult } from '../src/health/calculate.m
 
 const T = '2026-01-31T12:00:00.000Z';
 const ago = hours => new Date(Date.parse(T) - hours * 3600000).toISOString();
-const proof = { revisionMatches: true, readback: true };
+const proof = { revisionMatches: true, readback: true, wrote: true,
+  persistedAt: ago(2.8), readbackAt: ago(2.7) };
 const publication = { generated: 'feed-a', uploaded: 'feed-a', deployed: 'feed-a', served: 'feed-a', deploymentSucceeded: true,
   revisionMatches: true, deploymentIdMatches: true, servedVerified: true };
 const attempt = (number = 1, overrides = {}) => ({ number, status: 'completed', startedAt: ago(3), completedAt: ago(0.5), collection: { conclusion: 'success', completedAt: ago(2), persistence: proof, completeness: 'complete', metrics: { views: { state: 'available', value: 0 }, clones: { state: 'missing', value: null } } }, deployment: { conclusion: 'success', completedAt: ago(1), publication }, ...overrides });
@@ -16,7 +17,8 @@ test('freshness exact boundaries and missing, invalid and future collection time
   for (const [h, expected] of [[30, 'fresh'], [30 + 1 / 3600000, 'stale'], [48, 'stale'], [48 + 1 / 3600000, 'critical']]) {
     const a = attempt(1, { startedAt: ago(h + 1), completedAt: ago(Math.min(h, 0.5)),
       deployment: { ...attempt().deployment, completedAt: ago(Math.min(h, 1)) },
-      collection: { ...attempt().collection, completedAt: ago(h) } });
+      collection: { ...attempt().collection, completedAt: ago(h), persistence: { ...proof,
+        persistedAt: ago(h + 0.8), readbackAt: ago(h + 0.7) } } });
     assert.equal(health(evidence([run('run-a', [a], { createdAt: ago(h + 2) })])).freshness.status, expected);
   }
   for (const timestamp of [null, 'bad', new Date(Date.parse(T) + 1).toISOString()]) {
@@ -254,7 +256,7 @@ test('unknown potentially eligible dispatch invalidates rates without excluding 
 });
 
 test('bounded observation allows verified historical facts but not unsupported current claims', () => {
-  const historicalAttempt = attempt(1, { startedAt: ago(4), completedAt: ago(1.5), collection: { ...attempt().collection, completedAt: ago(3) }, deployment: { ...attempt().deployment, completedAt: ago(2) } });
+  const historicalAttempt = attempt(1, { startedAt: ago(4), completedAt: ago(1.5), collection: { ...attempt().collection, completedAt: ago(3), persistence: { ...proof, persistedAt: ago(3.8), readbackAt: ago(3.7) } }, deployment: { ...attempt().deployment, completedAt: ago(2) } });
   const observed = evidence([run('observed', [historicalAttempt])], { snapshotAt: ago(1), observationStartedAt: ago(2), observationEndedAt: ago(1), asOfVerified: true });
   const result = health(observed);
   assert.equal(result.rates.collection, null);
@@ -274,7 +276,7 @@ test('bounded observation allows verified historical facts but not unsupported c
 
 test('latest operation follows verified attempt start, not logical run creation', () => {
   const older = run('older', [attempt(1, { startedAt: ago(20), completedAt: ago(19) }), attempt(2, { startedAt: ago(1), completedAt: ago(0.5), collection: { ...attempt().collection, completedAt: ago(0.8), conclusion: 'failure' }, deployment: { conclusion: 'skipped', completedAt: ago(0.7) } })], { createdAt: ago(25) });
-  const newer = run('newer', [attempt(1, { startedAt: ago(10), completedAt: ago(9), collection: { ...attempt().collection, completedAt: ago(9.5) }, deployment: { ...attempt().deployment, completedAt: ago(9.2) } })], { createdAt: ago(12) });
+  const newer = run('newer', [attempt(1, { startedAt: ago(10), completedAt: ago(9), collection: { ...attempt().collection, completedAt: ago(9.5), persistence: { ...proof, persistedAt: ago(9.8), readbackAt: ago(9.7) } }, deployment: { ...attempt().deployment, completedAt: ago(9.2) } })], { createdAt: ago(12) });
   assert.equal(health(evidence([newer, older])).latest.collection, 'failed');
   assert.equal(health(evidence([older, newer])).latest.collection, 'failed');
   assert.deepEqual(health(evidence([older, newer])).rates.collection, { successful: 1, eligible: 2 });

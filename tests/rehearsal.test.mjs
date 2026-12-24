@@ -48,6 +48,22 @@ test('clean installation writes approved JSON and restores it across independent
   for (const bytes of db.blobs.values()) assert.doesNotMatch(bytes.toString(), /excluded-marker|2026-01-01|synthetic-read/);
 });
 
+test('partial collector emits producer readback before withholding publication', async () => {
+  const db = fixture(), observations = [];
+  await run({ ...options, mode: 'initialize', config, now, store: db.store(),
+    transport: api('synthetic-read', true), token: 'synthetic-read' });
+  const failedTraffic = async (url, init) => {
+    if (new URL(url).pathname.endsWith('/traffic/clones')) return new Response(null, { status: 503 });
+    return api('synthetic-read', true)(url, init);
+  };
+  await assert.rejects(run({ ...options, mode: 'collect', config, now, store: db.store(),
+    transport: failedTraffic, token: 'synthetic-read', onPersistence: x => observations.push(x) }));
+  assert.equal(observations.length, 1);
+  assert.equal(observations[0].revision, db.head);
+  assert.equal(observations[0].readbackRevision, db.head);
+  assert.equal(observations[0].verified, false);
+});
+
 test('legacy dry run and verified public JSON import replay without new Git writes', async () => {
   const db = fixture(), reports = [];
   const legacy = emptyHistory('private');

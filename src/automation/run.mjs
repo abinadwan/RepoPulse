@@ -8,6 +8,8 @@ import { stateStore } from './state.mjs';
 import { checkDestination, parseJson, parseTargets } from './targets.mjs';
 import { exportLiveFeed, matchRepository } from './export-live-feed.mjs';
 import { buildLivePages } from './pages.mjs';
+import { recordCollectionPersistence, recordStateReadback } from './collection-persistence.mjs';
+import { resolveCollectionIdentity } from './attempt-linkage.mjs';
 
 const requireValid = condition => { if (!condition) throw new Error('RepoPulse validation failed'); };
 const hash = value => createHash('sha256').update(value).digest('hex');
@@ -49,7 +51,8 @@ async function sample(targets, client, now) {
   return { incoming, incomplete };
 }
 
-export async function run({ mode, config, token, store, repository, repositoryId, transport = fetch, now = Date.now }) {
+export async function run({ mode, config, token, store, repository, repositoryId, collectionIdentity,
+  onPersistence, transport = fetch, now = Date.now }) {
   const targets = parseTargets(config).filter(target => target.enabled);
   requireValid(targets.length && validToken(token));
   await store.checkMain();
@@ -70,8 +73,13 @@ export async function run({ mode, config, token, store, repository, repositoryId
     if (added) requireValid(matchRepository(target, await client.get(target.slug, 'metadata')) === added.label);
   }
   // Keep valid observations from partial runs but never present them as a fresh site.
-  const revision = await store.save(history, previous.revision);
+  const persistence = typeof store.saveObserved === 'function' ?
+    collectionIdentity ? await recordCollectionPersistence({ store, identity: collectionIdentity,
+      history, previousRevision: previous.revision }) :
+      await recordStateReadback({ store, history, previousRevision: previous.revision }) : null;
+  const revision = persistence?.revision ?? await store.save(history, previous.revision);
   requireValid(sha(revision));
+  if (persistence) await onPersistence?.(persistence);
   if (incomplete) {
     throw new Incomplete('Collection incomplete; state saved; publication withheld');
   }
@@ -82,12 +90,13 @@ export async function run({ mode, config, token, store, repository, repositoryId
   const identities = JSON.parse(json).repositories.map(({ label }) => [repositorySlug(label), pins.get(repositorySlug(label))]);
   requireValid(await store.head() === revision);
   await store.checkMain();
-  return { json, digest: hash(json), revision, proof: hash(JSON.stringify(identities)) };
+  return { json, digest: hash(json), revision, proof: hash(JSON.stringify(identities)), persistence };
 }
 
 // Deployment has no target configuration or collection credential.
 // Reconstruct the identity proof independently, after any environment approval.
-export async function recheck({ input, output, digest, revision, proof, head, repository, token, transport = fetch, now }) {
+export async function recheck({ input, output, digest, revision, proof, head, repository, token,
+  filename = 'feed.json', transport = fetch, now }) {
   requireValid(sha(revision) && sha(head) && typeof token === 'string' && /^[!-~]{1,4096}$/.test(token));
   const slug = repositorySlug(repository);
   async function read(path) {
@@ -111,7 +120,7 @@ export async function recheck({ input, output, digest, revision, proof, head, re
     return JSON.parse(new TextDecoder('utf-8', {fatal:true}).decode(Buffer.concat(chunks)));
   }
   const identities = [];
-  await buildLivePages(output, input, digest, { now, verifyPublic: async label => {
+  await buildLivePages(output, input, digest, { now, filename, verifyPublic: async label => {
     const route = repositorySlug(label);
     const meta = await read(route);
     identities.push([route, String(meta.id)]);
@@ -135,18 +144,28 @@ if (import.meta.main) {
     if (command === 'recheck') {
       await recheck({ token, repository, head: env.GITHUB_SHA, revision: env.STATE_REVISION,
         proof: env.IDENTITY_PROOF, digest: env.FEED_DIGEST, input: join(env.RUNNER_TEMP, 'input'),
-        output: join(env.RUNNER_TEMP, 'site') });
+        output: join(env.RUNNER_TEMP, 'site'), filename: `feed-${env.GITHUB_RUN_ID}-${env.GITHUB_RUN_ATTEMPT}.json` });
     } else {
       const mode = env.GITHUB_EVENT_NAME === 'schedule' ? 'collect' : env.MODE;
       requireValid(command === 'run' && ['schedule', 'workflow_dispatch'].includes(env.GITHUB_EVENT_NAME));
       requireValid(env.REPOPULSE_TARGETS_JSON && Buffer.byteLength(env.REPOPULSE_TARGETS_JSON) <= 48 * 1024);
       requireValid(token !== env.REPOPULSE_GITHUB_TOKEN);
-      const repositoryId = env.GITHUB_REPOSITORY_ID;
-      requireValid(sha(env.GITHUB_SHA));
-      const store = stateStore({ repository, repositoryId, token, expectedMain: env.GITHUB_SHA });
-      const result = await run({ mode, store, repository, repositoryId, config: parseJson(env.REPOPULSE_TARGETS_JSON), token: env.REPOPULSE_GITHUB_TOKEN });
+       const repositoryId = env.GITHUB_REPOSITORY_ID;
+       requireValid(sha(env.GITHUB_SHA));
+       const store = stateStore({ repository, repositoryId, token, expectedMain: env.GITHUB_SHA });
+       const collectionIdentity = mode === 'collect' ? await resolveCollectionIdentity({
+         repository, repositoryId: Number(repositoryId), runId: Number(env.GITHUB_RUN_ID),
+         attempt: Number(env.GITHUB_RUN_ATTEMPT), workflowRef: env.GITHUB_WORKFLOW_REF,
+         jobName: env.GITHUB_JOB, token }) : null;
+       if (collectionIdentity) await appendFile(env.GITHUB_OUTPUT,
+         `collection-job-id=${collectionIdentity.jobId}\nworkflow-id=${collectionIdentity.workflowId}\n`);
+       const result = await run({ mode, store, repository, repositoryId, collectionIdentity,
+         onPersistence: evidence => writeFile(join(env.RUNNER_TEMP, 'collection-persistence.json'),
+           JSON.stringify(evidence) + '\n', { flag: 'wx', mode: 0o600 }),
+         config: parseJson(env.REPOPULSE_TARGETS_JSON), token: env.REPOPULSE_GITHUB_TOKEN });
       if (result) {
-        await writeFile(join(env.RUNNER_TEMP, 'feed.json'), result.json, { flag: 'wx', mode: 0o600 });
+         await writeFile(join(env.RUNNER_TEMP, `feed-${env.GITHUB_RUN_ID}-${env.GITHUB_RUN_ATTEMPT}.json`),
+           result.json, { flag: 'wx', mode: 0o600 });
         await appendFile(env.GITHUB_OUTPUT, `revision=${result.revision}\ndigest=${result.digest}\nproof=${result.proof}\n`);
       }
     }
