@@ -120,9 +120,12 @@ export async function acquireHistoricalHealth({ currentRunId, transport, now = D
       let envelope;
       try { envelope = JSON.parse(text); } catch { continue; }
       const context = envelope?.context, interval = envelope?.observation;
+      const producer = metadata.workflow_run;
       if (envelope?.schemaVersion !== 1 || envelope.purpose !== 'verified-operational-health' ||
           context?.repository !== 'abinadwan/RepoPulse' || !positive(context.runId) || !positive(context.attempt) ||
-          context.runId !== metadata.workflow_run?.id || !positive(context.workflowId) ||
+          context.runId !== producer?.id || context.repositoryId !== producer?.repository_id ||
+          context.workflowId !== producer?.workflow_id || context.headSha !== producer?.head_sha ||
+          !positive(context.repositoryId) || !positive(context.workflowId) ||
           !/^[0-9a-f]{40}$/.test(context.headSha ?? '') ||
           !stamp(interval?.startedAt) || !stamp(interval?.endedAt) || Date.parse(interval.startedAt) > Date.parse(interval.endedAt) ||
           !validateHealthResult(envelope.health)) continue;

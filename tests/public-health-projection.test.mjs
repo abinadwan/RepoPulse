@@ -42,3 +42,9 @@ test('historical collection freshness is rebased at publication time', () => {
   const result = projectPublicHealth({ health: { ...base, lastSuccessfulCollectionAt: '2026-01-01T00:00:00.000Z' }, asOf: '2026-01-04T00:00:00.000Z' });
   assert.equal(result.freshness, 'critical');
 });
+
+test('missing historical collection timestamp forces unknown freshness and expired rates', () => {
+  const result = projectPublicHealth({ health: { ...base, lastSuccessfulCollectionAt: null, asOf: '2026-01-01T00:00:00.000Z' }, asOf: '2026-02-15T00:00:00.000Z' });
+  assert.equal(result.freshness, 'unknown');
+  assert.equal(result.rates.collection, null);
+});

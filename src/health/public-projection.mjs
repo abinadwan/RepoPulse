@@ -22,7 +22,8 @@ export function projectPublicHealth({ health, asOf = null } = {}) {
   const observed = stamp(health.lastSuccessfulCollectionAt);
   const now = stamp(asOf) ? Date.parse(asOf) : null;
   const ageHours = observed && now !== null && now >= Date.parse(health.lastSuccessfulCollectionAt) ? (now - Date.parse(health.lastSuccessfulCollectionAt)) / 3600000 : null;
-  const freshnessStatus = ageHours === null ? (freshness.has(health.freshness?.status) ? health.freshness.status : 'unknown') : ageHours <= 30 ? 'fresh' : ageHours <= 48 ? 'stale' : 'critical';
+  const freshnessStatus = ageHours === null ? (asOf === null && freshness.has(health.freshness?.status) ? health.freshness.status : 'unknown') : ageHours <= 30 ? 'fresh' : ageHours <= 48 ? 'stale' : 'critical';
+  const ratesCurrent = now !== null && stamp(health.asOf) && Date.parse(health.asOf) <= now && now - Date.parse(health.asOf) <= 30 * 86400000;
   const collection = status(latest.collection), deployment = status(latest.deployment), pipeline = status(latest.pipeline);
   const overall = pipeline === 'success' && freshnessStatus === 'fresh' ? 'healthy' :
     [collection, deployment, pipeline, freshnessStatus].some(value => ['failed', 'cancelled', 'timed_out', 'critical'].includes(value)) ? 'critical' :
@@ -32,7 +33,7 @@ export function projectPublicHealth({ health, asOf = null } = {}) {
     lastSuccessfulCollectionAt: stamp(health.lastSuccessfulCollectionAt) && latest.collection === 'success' ? health.lastSuccessfulCollectionAt : null,
     lastSuccessfulDeploymentAt: stamp(health.lastSuccessfulDeploymentAt) ? health.lastSuccessfulDeploymentAt : null,
     latest: { collection, deployment, pipeline },
-    rates: { collection: rate(rates.collection), deployment: rate(rates.deployment), pipeline: rate(rates.pipeline) }
+    rates: { collection: ratesCurrent ? rate(rates.collection) : null, deployment: ratesCurrent ? rate(rates.deployment) : null, pipeline: ratesCurrent ? rate(rates.pipeline) : null }
   };
   return result;
 }
