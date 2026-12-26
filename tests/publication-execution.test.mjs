@@ -5,8 +5,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { executeEvidenceHandoff, packEvidence, evidenceFilename, validateEvidence } from '../src/automation/evidence-handoff.mjs';
+import { validateHealthAttestation } from '../src/health/health-attestation.mjs';
 import { validateHealthResult } from '../src/health/calculate.mjs';
 import { acquireHistoricalHealth } from '../src/health/historical-artifacts.mjs';
+import { readHistoricalArtifact } from '../src/health/historical-transport.mjs';
 import { run as collect } from '../src/automation/run.mjs';
 import { fixture as stateFixture, options as stateOptions } from './helpers/git-fixture.mjs';
 import { projectPublicHealth } from '../src/health/public-projection.mjs';
@@ -68,7 +70,10 @@ function fixture() {
     }
     assert.equal(options.headers.authorization, 'Bearer synthetic-token');
     const path = url.replace('https://api.github.com/repos/abinadwan/RepoPulse', '');
-    const data = path === '' ? repository : path === `/actions/workflows/${workflow.id}` ? workflow :
+    const data = path === `/contents/.github/workflows/live-pages.yml?ref=${headSha}` ?
+      { path: workflow.path, type: 'file', sha: '241ad5ca58b6a35169e930418c01f7769931a330' } :
+      path === '/actions/artifacts?per_page=100&page=1' ? { total_count: 0, artifacts: [] } :
+      path === '' ? repository : path === `/actions/workflows/${workflow.id}` ? workflow :
       path.startsWith(`/actions/workflows/${workflow.id}/runs?`) ? { total_count: 1, workflow_runs: [run] } :
       path === '/actions/runs/101/attempts/1' ? run :
       path === '/actions/runs/101/attempts/1/jobs?per_page=100&page=1' ? { total_count: jobs.length, jobs } :
@@ -109,6 +114,9 @@ test('publish-check writes both validated artifacts and next collection acquires
     const text = await readFile(join(directory, 'internal-health.json'), 'utf8');
     const envelope = JSON.parse(text);
     assert.ok(validateHealthResult(envelope.health));
+    assert.equal(envelope.schemaVersion, 2);
+    assert.equal(envelope.facts.collection.completedAt, '2026-12-22T10:01:00.000Z');
+    assert.equal(envelope.facts.publication.completedAt, '2026-12-22T10:02:00.000Z');
     assert.equal(envelope.health.freshness.status, 'fresh');
     assert.equal(envelope.health.rates.active, 1);
     assert.equal(envelope.health.served.ageHours, 0);
@@ -125,18 +133,46 @@ test('publish-check writes both validated artifacts and next collection acquires
       created_at: '2026-12-22T10:05:00Z', workflow_run: { id: 101, head_sha: headSha } };
     const historicalCalls = [];
     const acquired = await acquireHistoricalHealth({ currentRunId: 102,
-      now: () => Date.parse('2026-12-23T10:00:00Z'), transport: async route => {
+      now: () => Date.parse('2026-12-23T10:00:00Z'),
+      transport: route => readHistoricalArtifact(route, 'synthetic-token', AbortSignal.timeout(10000), async (url, options) => {
+        const route = new URL(url).pathname + new URL(url).search;
         historicalCalls.push(route);
-        if (route.endsWith('/actions/artifacts?per_page=100&page=1')) return { status: 200, data: { artifacts: [metadata] } };
-        if (route.endsWith('/actions/artifacts/999/zip')) return { status: 200, body: archive };
+        if (String(url) === 'https://artifact.blob.core.windows.net/archive?fixture=only') {
+          assert.equal(options.headers, undefined);
+          assert.equal(options.redirect, 'error');
+          return new Response(archive);
+        }
+        assert.equal(options.headers.authorization, 'Bearer synthetic-token');
+        if (route.endsWith('/actions/artifacts?per_page=100&page=1')) return Response.json({ total_count: 1, artifacts: [metadata] });
+        if (route.endsWith('/actions/artifacts/999/zip')) {
+          assert.equal(options.redirect, 'manual');
+          return new Response(null, { status: 302, headers: { location: 'https://artifact.blob.core.windows.net/archive?fixture=only' } });
+        }
+        if (route.includes('/contents/.github/workflows/live-pages.yml?ref=')) {
+          return Response.json({ type: 'file', path: '.github/workflows/live-pages.yml', sha: '241ad5ca58b6a35169e930418c01f7769931a330' });
+        }
+        if (route.endsWith('/attempts/1/jobs?per_page=100&page=1')) {
+          const jobs = f.jobs.map(job => job.name !== 'inspect-evidence' ? job : {
+            ...job, status: 'completed', conclusion: 'success', completed_at: '2026-12-22T10:04:30Z',
+            steps: [{ name: 'Independently inspect publication after deployment', conclusion: 'success',
+              started_at: '2026-12-22T10:03:55Z', completed_at: '2026-12-22T10:04:25Z' }]
+          });
+          assert.equal(validateHealthAttestation({ envelope, jobs, artifactCreatedAt: metadata.created_at,
+            event: 'schedule' }), true);
+          const wrong = { ...envelope, facts: { ...envelope.facts,
+            publication: { ...envelope.facts.publication, servedAt: '2026-12-22T10:01:59.000Z' } } };
+          assert.equal(validateHealthAttestation({ envelope: wrong, jobs,
+            artifactCreatedAt: metadata.created_at, event: 'schedule' }), false);
+          return Response.json({ jobs, total_count: jobs.length });
+        }
         assert.ok(route.endsWith('/actions/runs/101') || route.endsWith('/actions/runs/101/attempts/1'));
-        const created_at = route.endsWith('/attempts/1') ?
-          f.run.created_at.replace('Z', '.000Z') : f.run.created_at;
-        return { status: 200, data: { ...f.run, created_at, status: 'completed', conclusion: 'success' } };
-      } });
+        const created_at = route.endsWith('/attempts/1') ? '2026-12-22T09:59:01Z' : f.run.created_at;
+        return Response.json({ ...f.run, created_at, status: 'completed', conclusion: 'success' });
+      }) });
     assert.equal(acquired.state, 'accepted');
-    assert.deepEqual(acquired.health, envelope.health);
-    assert.equal(historicalCalls.length, 4);
+    assert.deepEqual(acquired.health, { ...envelope.health, lastSuccessfulCollectionAt: '2026-12-22T10:01:00.000Z',
+      lastSuccessfulDeploymentAt: '2026-12-22T10:02:00.000Z' });
+    assert.equal(historicalCalls.length, 7);
     const db = stateFixture(), store = db.store();
     const nextTime = '2026-12-23T10:00:00.000Z';
     const config = { schemaVersion: 1, repositories: [
@@ -149,8 +185,13 @@ test('publish-check writes both validated artifacts and next collection acquires
         Response.json({ id: 42, full_name: 'example/project', private: false, visibility: 'public' }) :
         Response.json({ count: 0, uniques: 0, [new URL(url).pathname.split('/').at(-1)]: [] })
     });
-    assert.deepEqual(JSON.parse(next.json).health, projectPublicHealth({ health: envelope.health, asOf: nextTime }));
-    assert.equal(JSON.parse(next.json).health.latest.pipeline, 'unknown');
+    assert.deepEqual(JSON.parse(next.json).health, projectPublicHealth({ health: acquired.health, asOf: nextTime, historicalFacts: acquired.facts }));
+    const publicHealth = JSON.parse(next.json).health;
+    assert.equal(publicHealth.latest.pipeline, 'unknown');
+    assert.equal(publicHealth.lastSuccessfulCollectionAt, '2026-12-22T10:01:00.000Z');
+    assert.equal(publicHealth.lastSuccessfulDeploymentAt, '2026-12-22T10:02:00.000Z');
+    assert.equal(publicHealth.freshness, 'fresh');
+    assert.deepEqual(publicHealth.rates, { collection: null, deployment: null, pipeline: null });
     assert.deepEqual(diagnostics, []);
   } finally { await rm(directory, { recursive: true, force: true }); }
 });

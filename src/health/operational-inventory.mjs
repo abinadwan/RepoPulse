@@ -1,5 +1,7 @@
 // Bounded, read-only Actions inventory. Reconciliation is not an atomic snapshot.
 import { normalizeApiTimestamp } from './api-timestamp.mjs';
+import { bindActionsAttempt, isRepoPulseWorkflowPath } from './actions-attempt.mjs';
+import { workflowDefinitionRoute, workflowProfile } from './workflow-profile.mjs';
 
 const PREFIX = '/repos/abinadwan/RepoPulse';
 const WINDOW_MS = 30 * 86400000;
@@ -32,8 +34,12 @@ export async function acquireOperationalInventory({ transport, token, workflowId
   const timer = setTimeout(() => controller.abort(), maxDurationMs);
   const query = `branch=main&created=${encodeURIComponent(`${windowStart}..${evaluationAt}`)}&per_page=100&page=`;
   const runsBase = `${PREFIX}/actions/workflows/${workflowId}/runs?${query}`;
+  const workflowBase = workflowDefinitionRoute('');
   const allowed = route => route.startsWith(runsBase) && /^[1-9]\d*$/.test(route.slice(runsBase.length)) ||
+    route.startsWith(workflowBase) && /^[a-f0-9]{40}$/.test(route.slice(workflowBase.length)) ||
     new RegExp(`^${PREFIX}/actions/runs/[1-9]\\d*/attempts/[1-9]\\d*(?:/jobs\\?per_page=100&page=[1-9]\\d*)?$`).test(route);
+  const cancellation = new Promise((_, reject) => controller.signal.addEventListener('abort',
+    () => reject(new Error('deadline')), { once: true }));
   const deadline = () => { if (controller.signal.aborted || Date.now() - started >= maxDurationMs) fail('deadline'); };
   const get = async route => {
     if (!allowed(route)) fail('unapproved_route');
@@ -41,8 +47,7 @@ export async function acquireOperationalInventory({ transport, token, workflowId
     if (++state.requests > maxRequests) fail('request_budget');
     let response;
     try {
-      response = await Promise.race([transport(route, { token, signal: controller.signal }),
-        new Promise((_resolve, reject) => controller.signal.addEventListener('abort', () => reject(new Error('deadline')), { once: true }))]);
+      response = await Promise.race([transport(route, { token, signal: controller.signal }), cancellation]);
     } catch { if (controller.signal.aborted) fail('deadline'); fail('transport'); }
     deadline();
     if (response?.status !== 200) fail(response?.status === 401 ? 'authentication' : 'upstream');
@@ -65,6 +70,8 @@ export async function acquireOperationalInventory({ transport, token, workflowId
       const body = await get(runs ? `${base}${page}` : `${base}?per_page=100&page=${page}`);
       if (!Number.isSafeInteger(body.total_count) || body.total_count < 0 ||
           !Array.isArray(body[key]) || body[key].length > 100 || body.next != null) fail('invalid_page');
+      // A filtered workflow search may be capped at 1,000 records by GitHub.
+      if (runs && body.total_count >= 1000) fail('search_limit');
       if (total === undefined) total = body.total_count;
       if (total !== body.total_count) fail('changing_total');
       for (const item of body[key]) {
@@ -79,8 +86,7 @@ export async function acquireOperationalInventory({ transport, token, workflowId
   };
   const validateRun = run => {
     if (run.workflow_id !== workflowId || run.head_branch !== 'main' ||
-        !(run.path === '.github/workflows/live-pages.yml' ||
-          run.path === 'abinadwan/RepoPulse/.github/workflows/live-pages.yml@refs/heads/main') ||
+        !isRepoPulseWorkflowPath(run.path) ||
         !['schedule', 'workflow_dispatch'].includes(run.event) ||
         run.repository?.full_name !== 'abinadwan/RepoPulse' ||
         !positive(run.repository?.id) ||
@@ -90,39 +96,47 @@ export async function acquireOperationalInventory({ transport, token, workflowId
     if (created < start || created > end) fail('out_of_window');
     return created < end;
   };
+  const pinned = new Map();
+  const definitionAt = head => {
+    if (!pinned.has(head)) pinned.set(head, get(workflowBase + head).then(blob => {
+      const profile = workflowProfile(blob);
+      if (!profile) fail('workflow_definition');
+      return profile;
+    }));
+    return pinned.get(head);
+  };
   const readPass = async () => {
     const listing = await list(runsBase, 'workflow_runs', true);
     const mapped = [];
-    for (const listed of listing) {
+    const readRun = async listed => {
       const run = { ...listed, created_at: normalizeApiTimestamp(listed.created_at),
         updated_at: optionalTime(listed.updated_at, 'run_identity'),
         run_started_at: optionalTime(listed.run_started_at, 'run_identity') };
-      if (!validateRun(run)) continue; // The upper query endpoint is inclusive.
+      if (!validateRun(run)) return; // The upper query endpoint is inclusive.
+      const profile = await definitionAt(run.head_sha);
       const attempts = [];
       for (let number = 1; number <= run.run_attempt; number++) {
         const raw = await get(`${PREFIX}/actions/runs/${run.id}/attempts/${number}`);
         const exact = { ...raw, created_at: normalizeApiTimestamp(raw.created_at),
           run_started_at: optionalTime(raw.run_started_at, 'attempt_gap'),
           updated_at: optionalTime(raw.updated_at, 'attempt_gap') };
-        if (exact.id !== run.id || exact.run_attempt !== number || exact.workflow_id !== workflowId ||
-            exact.head_branch !== 'main' || exact.created_at !== run.created_at ||
-            exact.head_sha !== run.head_sha || exact.event !== run.event ||
-            exact.path !== run.path || exact.repository?.id !== run.repository.id ||
-            exact.repository?.full_name !== 'abinadwan/RepoPulse' ||
+        const binding = bindActionsAttempt({ run, attempt: exact, number, workflowId,
+          repositoryId: run.repository.id });
+        if (!binding ||
             !['queued', 'in_progress', 'completed', 'waiting', 'requested', 'pending'].includes(exact.status) ||
             (exact.status !== 'completed' && exact.conclusion != null)) fail('attempt_gap');
         const jobs = await list(`${PREFIX}/actions/runs/${run.id}/attempts/${number}/jobs`, 'jobs');
         if (jobs.some(job => job.run_id !== run.id || job.run_attempt !== number ||
-             !positive(job.id) || !['collect', 'deploy', 'inspect-evidence'].includes(job.name) ||
+             !positive(job.id) || !profile.jobs.includes(job.name) ||
             !['queued', 'in_progress', 'completed', 'waiting', 'pending'].includes(job.status) ||
             (job.status !== 'completed' && job.conclusion != null)) ||
             new Set(jobs.map(job => job.name)).size !== jobs.length) fail('job_identity');
         const startedAt = exact.run_started_at ?? null;
         // Actions updated_at may change after terminal completion; it is only
         // an upper bound, never an attested terminal instant.
-        const completedAt = exact.status === 'completed' ? exact.updated_at ?? null : null;
-        attempts.push({ number, status: exact.status, conclusion: exact.conclusion ?? null,
-          startedAt, completedAt,
+        const completionUpperBoundAt = exact.status === 'completed' ? exact.updated_at ?? null : null;
+        attempts.push({ number, createdAt: binding.attemptCreatedAt, status: exact.status, conclusion: exact.conclusion ?? null,
+          startedAt, completionUpperBoundAt,
           jobs: jobs.map(job => ({ id: job.id, runId: job.run_id, attempt: job.run_attempt,
             name: job.name, status: job.status, conclusion: job.conclusion ?? null,
             startedAt: optionalTime(job.started_at, 'job_identity'),
@@ -130,9 +144,12 @@ export async function acquireOperationalInventory({ transport, token, workflowId
       }
       mapped.push({ id: run.id, workflowId, repositoryId: run.repository.id,
         createdAt: run.created_at, updatedAt: run.updated_at ?? null,
-        event: run.event, headBranch: run.head_branch, headSha: run.head_sha,
+        event: run.event, headBranch: run.head_branch, headSha: run.head_sha, workflowRole: profile.role,
         status: run.status ?? null, conclusion: run.conclusion ?? null, runAttempt: run.run_attempt,
-        mode: run.event === 'schedule' ? 'collect' : null, attempts });
+        mode: profile.role === 'collection' && run.event === 'schedule' ? 'collect' : null, attempts });
+    };
+    for (let start = 0; start < listing.length; start += 4) {
+      await Promise.all(listing.slice(start, start + 4).map(readRun));
     }
     return mapped.sort((a, b) => a.id - b.id);
   };
@@ -141,7 +158,7 @@ export async function acquireOperationalInventory({ transport, token, workflowId
     const second = await readPass();
     if (JSON.stringify(first) !== JSON.stringify(second)) fail('inventory_unreconciled');
     return { complete: true, reconciledListing: true, verifiedSuccess: false, atomicSnapshot: false,
-      asOfVerified: false, evaluationAt, windowStart, runs: second,
+      asOfVerified: false, evaluationAt, cutoffAt: evaluationAt, windowStart, runs: second,
       requests: state.requests, pages: state.pages, bytes: state.bytes };
-  } finally { clearTimeout(timer); controller.abort(); }
+  } finally { clearTimeout(timer); if (state.requests > 0) controller.abort(); }
 }

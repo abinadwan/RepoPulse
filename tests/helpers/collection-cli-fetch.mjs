@@ -48,7 +48,7 @@ globalThis.fetch = async (input, init = {}) => {
       assert.equal(new Headers(init.headers).get('authorization'), 'Bearer ' + process.env.GITHUB_TOKEN);
       if (route.includes('/artifacts?')) {
         if (scenario === 'list-unavailable') throw new Error('synthetic-private-error');
-        return Response.json({ artifacts: [{ id: 77, name: 'internal-health-42-1',
+        return Response.json({ total_count: 1, artifacts: [{ id: 77, name: 'internal-health-42-1',
           expired: false, workflow_run: { id: 42, head_sha: historicalProducer.head_sha },
           size_in_bytes: retainedArchive.length, digest: retainedDigest,
           created_at: '2026-01-03T01:00:00.000Z' }] });

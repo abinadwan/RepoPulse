@@ -3,7 +3,9 @@ import { crc32, inflateRawSync } from 'node:zlib';
 import { evidenceFilename, validateEvidence } from '../automation/evidence-handoff.mjs';
 import { canonicalDigest } from '../automation/b5-rehearsal.mjs';
 import { validateHealthResult } from './calculate.mjs';
-import { normalizeApiTimestamp } from './api-timestamp.mjs';
+import { bindActionsAttempt } from './actions-attempt.mjs';
+import { validateHealthAttestation } from './health-attestation.mjs';
+import { workflowDefinitionRoute, workflowProfile } from './workflow-profile.mjs';
 
 const positive = n => Number.isSafeInteger(n) && n > 0;
 const digest = value => canonicalDigest(value) !== null;
@@ -11,7 +13,6 @@ const hash = bytes => `sha256:${createHash('sha256').update(bytes).digest('hex')
 const stamp = value => typeof value === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(value) && Number.isFinite(Date.parse(value)) && new Date(value).toISOString() === value;
 const APPROVED_REPOSITORY_ID = 1489047638;
 const APPROVED_WORKFLOW_ID = 451487303;
-const APPROVED_WORKFLOW_PATH = '.github/workflows/live-pages.yml';
 
 // Accept one bounded JSON entry, stored or deflated, with an optional signed
 // data descriptor from streaming ZIP writers. Never write archive contents to disk.
@@ -82,7 +83,8 @@ export async function acquireHistoricalEvidenceArtifact({ source, context, artif
     const metadata = metadataResponse?.data;
     if (metadataResponse?.status !== 200 || !metadata || metadata.id !== artifactId ||
         metadata.name !== evidenceFilename(context.runId, context.attempt) ||
-        metadata.workflow_run?.id !== context.runId || metadata.expired !== false ||
+        metadata.workflow_run?.id !== context.runId ||
+        context.headSha != null && metadata.workflow_run?.head_sha !== context.headSha || metadata.expired !== false ||
         !digest(metadata.digest) || !positive(metadata.size_in_bytes) || metadata.size_in_bytes > maxBytes ||
         controller.signal.aborted) return unknown;
     const zipResponse = await Promise.race([transport(`${route}/zip`, { signal: controller.signal }), cancelled]);
@@ -107,20 +109,71 @@ export async function acquireHistoricalEvidenceArtifact({ source, context, artif
   finally { clearTimeout(timeout); }
 }
 
+// Bound artifact discovery and fail closed if the reported listing changes.
+export async function listHistoricalArtifacts(transport) {
+  const items = new Map();
+  let total;
+  for (let page = 1; page <= 3; page++) {
+    const response = await transport(`/repos/abinadwan/RepoPulse/actions/artifacts?per_page=100&page=${page}`);
+    const data = response?.status === 200 ? response.data : null;
+    if (!Array.isArray(data?.artifacts) || data.artifacts.length > 100) return null;
+    const pageTotal = data.total_count;
+    if (!Number.isSafeInteger(pageTotal) || pageTotal < 0 || pageTotal > 300 ||
+        total !== undefined && total !== pageTotal) return null;
+    total = pageTotal;
+    for (const item of data.artifacts) {
+      if (!positive(item?.id) || items.has(item.id)) return null;
+      items.set(item.id, item);
+    }
+    if (items.size === total) return [...items.values()];
+    if (items.size > total || data.artifacts.length !== 100) return null;
+  }
+  return null;
+}
+
+export async function acquireHistoricalModes({ artifacts, inventory, currentRunId, transport }) {
+  const modes = new Map();
+  if (!Array.isArray(artifacts)) return modes;
+  const candidates = inventory.runs.filter(run => run.id !== currentRunId &&
+    run.workflowRole === 'collection' && run.event === 'workflow_dispatch').map(run => ({
+      run, job: run.attempts.find(attempt => attempt.number === run.runAttempt)?.jobs.find(job => job.name === 'collect')
+    })).filter(({ job }) => job?.status === 'completed' && job.conclusion === 'success');
+  const requests = [];
+  for (const { run, job } of candidates) {
+    const matching = artifacts.filter(artifact => artifact.name === evidenceFilename(run.id, run.runAttempt) &&
+      artifact.expired === false && artifact.workflow_run?.id === run.id && artifact.workflow_run?.head_sha === run.headSha);
+    if (matching.length === 1) requests.push({ run, job, artifactId: matching[0].id });
+  }
+  // Missing evidence (including bounded-out candidates) leaves eligibility unknown.
+  for (let i = 0; i < Math.min(requests.length, 12); i += 4) {
+    await Promise.all(requests.slice(i, i + 4).map(async ({ run, job, artifactId }) => {
+      const context = { runId: run.id, attempt: run.runAttempt, headSha: run.headSha,
+        workflowId: run.workflowId, repositoryId: run.repositoryId, jobId: job.id };
+      const result = await acquireHistoricalEvidenceArtifact({
+        source: { owner: 'abinadwan', repo: 'RepoPulse' }, context, artifactId, transport
+      });
+      const mode = result.evidence?.mode;
+      if (result.handoff.accepted && mode?.event === run.event && mode.mode === 'collect') {
+        modes.set(`${run.id}:${run.runAttempt}`, { ...context, mode: mode.mode, verified: true });
+      }
+    }));
+  }
+  return modes;
+}
+
 // Read the newest retained, independently produced health envelope from this
 // repository. Artifact integrity is only the transport boundary; the envelope
 // still needs its producer identity, observation interval and health schema.
-export async function acquireHistoricalHealth({ currentRunId, transport, now = Date.now,
+export async function acquireHistoricalHealth({ currentRunId, transport, artifacts, now = Date.now,
   budgets = {} } = {}) {
   const unknown = { state: 'unknown', health: null };
   if (!positive(currentRunId) || typeof transport !== 'function') return unknown;
   const maxBytes = budgets.maxBytes ?? 65536;
   if (!positive(maxBytes) || maxBytes > 1048576) return unknown;
   try {
-    const listed = await transport('/repos/abinadwan/RepoPulse/actions/artifacts?per_page=100&page=1');
-    const artifacts = listed?.status === 200 ? listed.data?.artifacts : null;
-    if (!Array.isArray(artifacts)) return unknown;
-    const candidates = artifacts.filter(item => item?.expired === false &&
+    const available = artifacts === undefined ? await listHistoricalArtifacts(transport) : artifacts;
+    if (!Array.isArray(available)) return unknown;
+    const candidates = available.filter(item => item?.expired === false &&
       /^internal-health-\d+-\d+$/.test(item.name) && item.workflow_run?.id !== currentRunId &&
       digest(item.digest) && positive(item.size_in_bytes) && item.size_in_bytes <= maxBytes &&
       Number.isFinite(Date.parse(item.created_at)) && Date.parse(item.created_at) <= now())
@@ -140,7 +193,7 @@ export async function acquireHistoricalHealth({ currentRunId, transport, now = D
       const producer = metadata.workflow_run;
       let validHealth = false;
       try { validHealth = Boolean(validateHealthResult(envelope?.health)); } catch { /* Try an older artifact. */ }
-      if (envelope?.schemaVersion !== 1 || envelope.purpose !== 'verified-operational-health' ||
+      if (![1, 2].includes(envelope?.schemaVersion) || envelope.purpose !== 'verified-operational-health' ||
           metadata.name !== `internal-health-${context?.runId}-${context?.attempt}` ||
           context?.repository !== 'abinadwan/RepoPulse' || !positive(context.runId) || !positive(context.attempt) ||
           context.runId !== producer?.id || context.repositoryId !== APPROVED_REPOSITORY_ID ||
@@ -153,16 +206,26 @@ export async function acquireHistoricalHealth({ currentRunId, transport, now = D
       const [runResponse, attemptResponse] = await Promise.all([transport(runRoute), transport(attemptRoute)]);
       const run = runResponse?.status === 200 ? runResponse.data : null;
       const attempt = attemptResponse?.status === 200 ? attemptResponse.data : null;
-      const trusted = record => record?.id === context.runId && record.workflow_id === APPROVED_WORKFLOW_ID &&
-        record.repository?.id === APPROVED_REPOSITORY_ID && record.repository?.full_name === context.repository &&
-        record.head_sha === context.headSha && (record.path === APPROVED_WORKFLOW_PATH ||
-          record.path === `abinadwan/RepoPulse/${APPROVED_WORKFLOW_PATH}@refs/heads/main`) &&
-        record.head_branch === 'main' && ['schedule', 'workflow_dispatch'].includes(record.event);
-      const runCreatedAt = normalizeApiTimestamp(run?.created_at);
-      const attemptCreatedAt = normalizeApiTimestamp(attempt?.created_at);
-      if (!trusted(run) || !trusted(attempt) || !positive(run.run_attempt) ||
-          run.run_attempt < context.attempt || attempt.run_attempt !== context.attempt ||
-          runCreatedAt === null || attemptCreatedAt !== runCreatedAt || attempt.event !== run.event) continue;
+      if (run?.id !== context.runId || run.head_sha !== context.headSha ||
+          !bindActionsAttempt({ run, attempt, number: context.attempt,
+            workflowId: APPROVED_WORKFLOW_ID, repositoryId: APPROVED_REPOSITORY_ID })) continue;
+      if (envelope.schemaVersion === 2) {
+        const [result, definition] = await Promise.all([
+          transport(`${attemptRoute}/jobs?per_page=100&page=1`),
+          transport(workflowDefinitionRoute(context.headSha))
+        ]);
+        const jobs = result?.status === 200 ? result.data?.jobs : null;
+        const profile = definition?.status === 200 ? workflowProfile(definition.data) : null;
+        if (profile?.role !== 'collection' || !profile.jobs.includes('inspect-evidence') ||
+            !Array.isArray(jobs) || jobs.length !== result.data.total_count || jobs.length > profile.jobs.length ||
+            jobs.some(job => !profile.jobs.includes(job.name)) ||
+            !validateHealthAttestation({ envelope, jobs, artifactCreatedAt: metadata.created_at, event: attempt.event })) continue;
+        const facts = envelope.facts;
+        return { state: 'accepted', health: { ...envelope.health,
+          lastSuccessfulCollectionAt: facts.collection?.completedAt ?? null,
+          lastSuccessfulDeploymentAt: facts.publication?.completedAt ?? null },
+          facts, context, observedAt: interval.endedAt, artifactId: metadata.id };
+      }
       return { state: 'accepted', health: envelope.health, observedAt: interval.endedAt, artifactId: metadata.id };
     }
   } catch { return unknown; }

@@ -1,6 +1,14 @@
 # Project state
 
-## v0.1.1 — Single Repository Architecture (unreleased)
+## P03-02 operational compatibility candidate
+
+The v0.1.3 production baseline remains paused. Operational inventory binds logical runs and attempts using their common identity and independently validated creation timestamps. Historical job roles are selected using the authenticated workflow file's Git blob at the run head. A changed workflow definition requires an explicitly reviewed profile before it can contribute operational evidence.
+
+Reconciled inventory remains non-atomic. The logical cutoff, observation interval, health evaluation time, and attempt completion upper bound retain separate meanings. Eligibility and historical rates remain unknown whenever the required evidence is incomplete.
+
+Internal health envelope v2 retains collection completion, deployment completion, and the distinct served-byte verification time. The reader checks the original attempt's pinned workflow and inspection step before restoring these facts. Existing v1 envelopes remain readable without asserting missing timestamps. The public projection retains its existing field allowlist and never transfers internal proof fields.
+
+## v0.1.1 â€” Single Repository Architecture (unreleased)
 
 Development branch: `feature/v0.1.1-single-repository`. Base: `9eb4bc8cb5204a0445872f7880043d753bb5f734`, the protected PR #24 merge. Its first unattended cycle after repair passed collection, persistence, dispatch, deployment and browser verification. That evidence belongs to the previous architecture, not this candidate. The original recovery notes and source remain separate. No release or Git tag existed at the baseline audit.
 

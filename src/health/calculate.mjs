@@ -15,18 +15,22 @@ const metric = value => {
   if (['missing', 'partial', 'unavailable'].includes(value.state) && value.value === null) return { state: value.state, value: null };
   return { state: 'unknown', value: null };
 };
+const completionBound = attempt => stamp(attempt?.completionUpperBoundAt ?? attempt?.completedAt);
+const activeStatuses = new Set(['queued', 'in_progress', 'waiting', 'requested', 'pending']);
+const lowerBoundary = attempt => stamp(attempt?.startedAt) ??
+  (activeStatuses.has(attempt?.status) ? stamp(attempt.createdAt) : null);
 const stage = (value, start, end, attempt, inventoryComplete) => {
   if (!object(value) || start === null || end === null) return 'unknown';
   const finished = stamp(value.completedAt);
   if (value.conclusion === 'skipped' && value.completedAt === null && value.terminalObserved === true &&
       value.inventoryComplete === true && inventoryComplete === true && attempt.status === 'completed' &&
-      stamp(attempt.completedAt) !== null && stamp(attempt.completedAt) >= start && stamp(attempt.completedAt) <= end) return 'skipped';
+      completionBound(attempt) !== null && completionBound(attempt) >= start && completionBound(attempt) <= end) return 'skipped';
   return finished !== null && finished >= start && finished <= end ? status(value.conclusion) : 'unknown';
 };
 
 function classify(attempt, at, snapshotAt, inventoryComplete) {
   if (!object(attempt) || attempt.status !== 'completed') return { collection: 'unknown', deployment: 'unknown', pipeline: 'unknown', completeness: 'unknown', metrics: { views: metric(null), clones: metric(null) }, completedAt: null };
-  const collection = stage(attempt.collection, stamp(attempt.startedAt), Math.min(at, snapshotAt, stamp(attempt.completedAt)), attempt, inventoryComplete);
+  const collection = stage(attempt.collection, stamp(attempt.startedAt), Math.min(at, snapshotAt, completionBound(attempt)), attempt, inventoryComplete);
   const completeness = ['complete', 'partial', 'unknown'].includes(attempt.collection?.completeness) ? attempt.collection.completeness : 'unknown';
   const persistence = attempt.collection?.persistence;
   const completion = stamp(attempt.collection?.completedAt);
@@ -37,7 +41,7 @@ function classify(attempt, at, snapshotAt, inventoryComplete) {
       persistence?.wrote !== false && persisted !== null && persisted >= stamp(attempt.startedAt) && persisted <= readback);
   const collectionVerified = collection === 'success' && persistence?.revisionMatches === true && persistence.readback === true && proofChronology;
   const c = collection === 'success' && !collectionVerified ? 'unknown' : collection;
-  const deploymentStage = stage(attempt.deployment, stamp(attempt.startedAt), Math.min(at, snapshotAt, stamp(attempt.completedAt)), attempt, inventoryComplete);
+  const deploymentStage = stage(attempt.deployment, stamp(attempt.startedAt), Math.min(at, snapshotAt, completionBound(attempt)), attempt, inventoryComplete);
   const p = attempt.deployment?.publication;
   const generated = typeof p?.generated === 'string' && p.generated.length > 0;
   const matched = generated && p.uploaded === p.generated && p.deployed === p.generated && p.served === p.generated &&
@@ -71,7 +75,8 @@ export function calculateHealth(evidence, evaluationAt) {
   // as diagnostic history; it cannot attest to current health or current collection age.
   const observationValid = observationStart !== null && observationEnd !== null && observationStart <= observationEnd && observationEnd <= at &&
     observationEnd === snapshotInstant && (evidence.asOfVerified === true || evidence.observationModel === 'reconciled' && evidence.atomicSnapshot === false);
-  const current = snapshotAge === 0 && observationValid;
+  const current = snapshotAge === 0 && observationValid &&
+    (evidence.inventoryCutoffAt === undefined || stamp(evidence.inventoryCutoffAt) === at);
   const start = new Date(at - 30 * day).toISOString();
   const candidates = evidence.runs.filter(r => object(r) && r.workflow === 'RepoPulse' && r.ref === 'refs/heads/main' &&
     (r.event === 'schedule' || r.event === 'workflow_dispatch') &&
@@ -90,21 +95,21 @@ export function calculateHealth(evidence, evaluationAt) {
     ids.add(r.id);
     const attempts = [...r.attempts].sort((a, b) => a.number - b.number);
     if (attempts.some((a, i) => !object(a) || !Number.isSafeInteger(a.number) || a.number < 1 ||
-      i && a.number === attempts[i - 1].number || stamp(a.startedAt) === null ||
-      stamp(a.startedAt) < stamp(r.createdAt) || stamp(a.startedAt) > snapshotInstant ||
-      i && stamp(a.startedAt) < stamp(attempts[i - 1].startedAt))) { inconsistent = true; continue; }
+      i && a.number === attempts[i - 1].number || lowerBoundary(a) === null ||
+      lowerBoundary(a) < stamp(r.createdAt) || lowerBoundary(a) > snapshotInstant ||
+      i && lowerBoundary(a) < lowerBoundary(attempts[i - 1]))) { inconsistent = true; continue; }
     const last = attempts.at(-1);
-    if (attempts.some((a, i) => i < attempts.length - 1 && (a.status !== 'completed' || stamp(a.completedAt) === null ||
-      stamp(a.completedAt) < stamp(a.startedAt) || stamp(a.completedAt) > snapshotInstant ||
-      stamp(a.completedAt) > stamp(attempts[i + 1].startedAt)))) { inconsistent = true; continue; }
-    if (['queued', 'in_progress', 'waiting', 'requested', 'pending'].includes(last.status)) { active++; continue; }
-    if (last.status !== 'completed' || stamp(last.completedAt) === null || stamp(last.completedAt) < stamp(last.startedAt) ||
-        stamp(last.completedAt) > snapshotInstant || stamp(last.completedAt) > at) { inconsistent = true; continue; }
+    if (attempts.some((a, i) => i < attempts.length - 1 && (a.status !== 'completed' || completionBound(a) === null ||
+      completionBound(a) < stamp(a.startedAt) || completionBound(a) > snapshotInstant ||
+      completionBound(a) > lowerBoundary(attempts[i + 1])))) { inconsistent = true; continue; }
+    if (activeStatuses.has(last.status)) { active++; continue; }
+    if (last.status !== 'completed' || completionBound(last) === null || completionBound(last) < stamp(last.startedAt) ||
+        completionBound(last) > snapshotInstant || completionBound(last) > at) { inconsistent = true; continue; }
     completed.push({ run: r, attempt: last, result: classify(last, at, snapshotInstant, evidence.inventoryComplete) });
   }
   const latestAttempt = eligible.map(r => ({ run: r, attempt: Array.isArray(r.attempts) ? [...r.attempts].sort((a, b) => a.number - b.number).at(-1) : null }))
-    .sort((a, b) => (stamp(b.attempt?.startedAt) ?? -1) - (stamp(a.attempt?.startedAt) ?? -1));
-  const tie = latestAttempt.length > 1 && stamp(latestAttempt[0].attempt?.startedAt) === stamp(latestAttempt[1].attempt?.startedAt);
+    .sort((a, b) => (lowerBoundary(b.attempt) ?? -1) - (lowerBoundary(a.attempt) ?? -1));
+  const tie = latestAttempt.length > 1 && lowerBoundary(latestAttempt[0].attempt) === lowerBoundary(latestAttempt[1].attempt);
   const latestCompleted = completed.find(x => x.run.id === latestAttempt[0]?.run.id)?.result;
   const latest = current && !inconsistent && !tie ? latestCompleted ?? classify(null, at, snapshotInstant) : classify(null, at, snapshotInstant);
   const lastCollection = completed.filter(x => x.result.collection === 'success').map(x => x.result.completedAt).filter(x => x !== null).sort((a, b) => b - a)[0] ?? null;
