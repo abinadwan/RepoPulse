@@ -6,7 +6,7 @@ import { checkCollectionPersistence } from './collection-persistence.mjs';
 import { verifyPostDeployment } from '../health/post-deployment.mjs';
 import { resolveDeploymentIdentity } from '../health/deployment-identity.mjs';
 import { calculateOperationalHealth } from '../health/operational-integration.mjs';
-import { acquireOperationalInventory } from '../health/operational-inventory.mjs';
+import { acquireOperationalInventory, OperationalInventoryError } from '../health/operational-inventory.mjs';
 
 const positive = x => Number.isSafeInteger(x) && x > 0;
 const sha = x => typeof x === 'string' && /^[a-f0-9]{40}$/.test(x);
@@ -106,16 +106,19 @@ export async function verifyEvidenceHandoff({ bytes, context, artifactId, artifa
   return { accepted: true, verified: false };
 }
 
-if (import.meta.main) {
-  const env = process.env, stage = process.argv[2];
+export async function executeEvidenceHandoff({ env = process.env, stage = process.argv[2],
+  transport = fetch, now = Date.now, diagnostic = message => console.error(message) } = {}) {
+  let checkpoint = 'scope';
   try {
     if (env.GITHUB_REPOSITORY !== 'abinadwan/RepoPulse' ||
         env.GITHUB_REF !== 'refs/heads/main' || !['pack', 'inspect', 'publish-check'].includes(stage)) throw Error('Scope');
+    checkpoint = 'context';
     const context = { repositoryId: Number(env.GITHUB_REPOSITORY_ID), workflowId: Number(env.WORKFLOW_ID),
       runId: Number(env.GITHUB_RUN_ID), attempt: Number(env.GITHUB_RUN_ATTEMPT),
       jobId: Number(env.COLLECTION_JOB_ID), revision: env.STATE_REVISION,
       feedDigest: env.FEED_DIGEST, feedArtifactId: Number(env.FEED_ARTIFACT_ID), headSha: env.GITHUB_SHA };
     if (stage === 'pack') {
+      checkpoint = 'pack';
       const read = async file => {
         try { return JSON.parse(await readFile(join(env.RUNNER_TEMP, file), 'utf8')); }
         catch { return null; }
@@ -132,10 +135,11 @@ if (import.meta.main) {
       await writeFile(join(env.RUNNER_TEMP, evidenceFilename(context.runId, context.attempt)), bytes,
         { flag: 'wx', mode: 0o600 });
     } else if (stage === 'inspect') {
+      checkpoint = 'handoff';
       const artifactId = Number(env.EVIDENCE_ARTIFACT_ID);
       if (!positive(artifactId) || typeof env.GITHUB_TOKEN !== 'string' || !env.GITHUB_TOKEN)
         throw Error('Missing authenticated evidence identity');
-      const response = await fetch(`https://api.github.com/repos/abinadwan/RepoPulse/actions/artifacts/${artifactId}`,
+      const response = await transport(`https://api.github.com/repos/abinadwan/RepoPulse/actions/artifacts/${artifactId}`,
         { redirect: 'error', signal: AbortSignal.timeout(10000), headers: {
           authorization: `Bearer ${env.GITHUB_TOKEN}`, accept: 'application/vnd.github+json',
           'x-github-api-version': '2026-03-10' } });
@@ -153,6 +157,7 @@ if (import.meta.main) {
         artifactDigest: env.EVIDENCE_DIGEST, metadata });
       if (!result.accepted) throw Error('Evidence handoff unavailable');
     } else {
+      checkpoint = 'evidence';
       const contextForCheck = { ...context, collectionJobId: context.jobId, headSha: env.GITHUB_SHA };
       const evidenceArtifactId = Number(env.EVIDENCE_ARTIFACT_ID);
       if (!positive(evidenceArtifactId)) throw Error('Evidence artifact identity unavailable');
@@ -166,7 +171,7 @@ if (import.meta.main) {
       }]]) : new Map();
       const base = 'https://api.github.com/repos/abinadwan/RepoPulse';
       const get = async suffix => {
-        const response = await fetch(base + suffix, { redirect: 'error', signal: AbortSignal.timeout(10000),
+        const response = await transport(base + suffix, { redirect: 'error', signal: AbortSignal.timeout(10000),
           headers: { authorization: `Bearer ${env.GITHUB_TOKEN}`, accept: 'application/vnd.github+json',
             'x-github-api-version': '2026-03-10' } });
         if (response.status !== 200 || response.redirected) throw Error('Actions metadata unavailable');
@@ -178,6 +183,7 @@ if (import.meta.main) {
         }
         return JSON.parse(Buffer.concat(chunks).toString('utf8'));
       };
+      checkpoint = 'metadata';
       const [repository, run, workflow, jobsPage, artifactsPage, evidenceArtifact] = await Promise.all([
         get(''), get(`/actions/runs/${context.runId}/attempts/${context.attempt}`),
         get(`/actions/workflows/${context.workflowId}`),
@@ -188,20 +194,23 @@ if (import.meta.main) {
       if (jobsPage.total_count !== jobsPage.jobs?.length || jobsPage.total_count > 100 ||
           artifactsPage.total_count !== artifactsPage.artifacts?.length || artifactsPage.total_count > 100)
         throw Error('Ambiguous metadata inventory');
+      checkpoint = 'deployment';
       const getDeployments = () => get('/deployments?environment=github-pages&per_page=100&page=1');
       const resolved = await resolveDeploymentIdentity({ context: contextForCheck,
         jobs: jobsPage.jobs, getDeployments, get });
       const deployments = resolved.deployments;
       contextForCheck.deploymentId = resolved.deploymentId;
       const statuses = resolved.statuses;
+      checkpoint = 'handoff';
       const handoff = await verifyEvidenceHandoff({ bytes, context, artifactId: evidenceArtifactId,
         artifactDigest: env.EVIDENCE_DIGEST, metadata: evidenceArtifact });
       if (!handoff.accepted) throw Error('Evidence handoff unavailable');
-      const inventoryStartedAt = new Date().toISOString();
+      checkpoint = 'inventory';
+      const inventoryStartedAt = new Date(now()).toISOString();
       const inventory = await acquireOperationalInventory({
-        workflowId: context.workflowId, evaluationAt: new Date().toISOString(), token: env.GITHUB_TOKEN,
+        workflowId: context.workflowId, evaluationAt: new Date(now()).toISOString(), token: env.GITHUB_TOKEN,
         transport: async (route, options) => {
-          const response = await fetch(`https://api.github.com${route}`, { redirect: 'error', signal: options.signal,
+          const response = await transport(`https://api.github.com${route}`, { redirect: 'error', signal: options.signal,
             headers: { authorization: `Bearer ${env.GITHUB_TOKEN}`, accept: 'application/vnd.github+json',
               'x-github-api-version': '2026-03-10' } });
           if (response.status !== 200 || response.redirected) return { status: response.status };
@@ -215,24 +224,43 @@ if (import.meta.main) {
         }
       });
       inventory.asOfVerified = false;
-      const inventoryEndedAt = new Date().toISOString();
+      const inventoryEndedAt = new Date(now()).toISOString();
+      checkpoint = 'served-feed';
       const verdict = await verifyPostDeployment({ context: contextForCheck, evidence,
         metadata: { repository, run, workflow, jobs: jobsPage.jobs,
-          artifacts: artifactsPage.artifacts, deployments, statuses }, transport: fetch });
+          artifacts: artifactsPage.artifacts, deployments, statuses }, transport, now });
+      checkpoint = 'health';
+      const evaluationAt = new Date(now()).toISOString();
       const internal = calculateOperationalHealth({ context: contextForCheck, evidence,
         metadata: { repository, run, workflow, jobs: jobsPage.jobs, artifacts: artifactsPage.artifacts },
         publication: verdict, handoff, inventory,
         observationStartedAt: inventoryStartedAt, observationEndedAt: inventoryEndedAt, manualModes,
-        evaluationAt: inventoryEndedAt });
-       const envelope = { schemaVersion: 1, purpose: 'verified-operational-health',
+        evaluationAt });
+      const envelope = { schemaVersion: 1, purpose: 'verified-operational-health',
          context: { repository: 'abinadwan/RepoPulse', repositoryId: contextForCheck.repositoryId,
            workflowId: contextForCheck.workflowId, runId: contextForCheck.runId, attempt: contextForCheck.attempt,
            headSha: contextForCheck.headSha },
          observation: { startedAt: inventoryStartedAt, endedAt: inventoryEndedAt }, health: internal.health };
-       await writeFile(join(env.RUNNER_TEMP, 'internal-health.json'),
+      checkpoint = 'write-health';
+      await writeFile(join(env.RUNNER_TEMP, 'internal-health.json'),
          JSON.stringify(envelope) + '\n', { flag: 'wx', mode: 0o600 });
+      checkpoint = 'write-publication';
       if (verdict.servedDigestVerified) await writeFile(join(env.RUNNER_TEMP, 'prospective-publication.json'),
         JSON.stringify(verdict) + '\n', { flag: 'wx', mode: 0o600 });
+      return { ok: true, internal, verdict, inventory };
     }
-  } catch { process.exitCode = 1; }
+    return { ok: true };
+  } catch (error) {
+    // Report only fixed labels, even when a dependency throws an arbitrary error.
+    const code = checkpoint === 'inventory' && error instanceof OperationalInventoryError &&
+      ['run_identity', 'attempt_gap', 'job_identity', 'inventory_unreconciled', 'authentication',
+        'upstream', 'transport', 'deadline'].includes(error.code) ? error.code : 'stage_failed';
+    diagnostic(`Evidence handoff failed: ${checkpoint} (${code})`);
+    return { ok: false, stage: checkpoint, code };
+  }
+}
+
+if (import.meta.main) {
+  const result = await executeEvidenceHandoff();
+  if (!result.ok) process.exitCode = 1;
 }

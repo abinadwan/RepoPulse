@@ -1,3 +1,4 @@
+import { normalizeApiTimestamp } from './api-timestamp.mjs';
 import { calculateHealth } from './calculate.mjs';
 import { bindCollectionJob } from '../automation/attempt-linkage.mjs';
 import { checkCollectionPersistence } from '../automation/collection-persistence.mjs';
@@ -5,9 +6,11 @@ import { adaptOperationalHistory } from './operational-history.mjs';
 
 const stamp = value => typeof value === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(value) &&
   Number.isFinite(Date.parse(value)) && new Date(value).toISOString() === value ? Date.parse(value) : null;
-const actionTime = value => typeof value === 'string' &&
-  /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{3})?Z$/.test(value) &&
-  Number.isFinite(Date.parse(value)) ? Date.parse(value) : null;
+const actionTime = value => {
+  const canonical = normalizeApiTimestamp(value);
+  return canonical === null ? null : Date.parse(canonical);
+};
+const activeStatuses = new Set(['queued', 'in_progress', 'waiting', 'requested', 'pending']);
 const positive = value => Number.isSafeInteger(value) && value > 0;
 const terminal = new Set(['success', 'failure', 'cancelled', 'timed_out', 'skipped']);
 
@@ -29,13 +32,14 @@ export function observeAttemptExecution({ context, metadata, evaluationAt }) {
       run.head_sha !== context.headSha ||
       (context.collectionJobId != null && !positive(context.collectionJobId)) ||
       jobs.some(j => j.run_id !== context.runId || j.run_attempt !== context.attempt ||
-        !['collect', 'deploy'].includes(j.name)) ||
+        !['collect', 'deploy', 'inspect-evidence'].includes(j.name)) ||
       jobs.filter(j => j.name === 'collect').length > 1 ||
       jobs.filter(j => j.name === 'deploy').length > 1 ||
+      jobs.filter(j => j.name === 'inspect-evidence').length > 1 ||
       context.collectionJobId != null && jobs.filter(j => j.name === 'collect').length === 1 &&
         jobs.find(j => j.name === 'collect').id !== context.collectionJobId) return unknown;
-  const active = run.status === 'queued' || run.status === 'in_progress';
-  if (!active && run.status !== 'completed') return unknown;
+  const active = activeStatuses.has(run.status);
+  if (active ? run.conclusion != null : run.status !== 'completed') return unknown;
   const stage = name => {
     const job = jobs.find(j => j.name === name);
     if (!job) return 'unknown';
@@ -58,14 +62,14 @@ export function observeAttemptExecution({ context, metadata, evaluationAt }) {
   const deploymentJob = jobs.find(j => j.name === 'deploy');
   if (collectionJob && deploymentJob && collection === 'success' && deployment === 'success' &&
       actionTime(deploymentJob.started_at) < actionTime(collectionJob.completed_at)) return unknown;
-  if (run.status === 'completed' && (collection === 'active' || deployment === 'active') ||
-      active && collection !== 'active' && deployment !== 'active') return unknown;
+  if (run.status === 'completed' &&
+      [collection, deployment, stage('inspect-evidence')].includes('active')) return unknown;
+  if (active) return { collection, deployment, pipeline: 'active', active };
   const pipeline = collection === 'unknown' || deployment === 'unknown' ? 'unknown' :
     collection === 'failed' || deployment === 'failed' ? 'failed' :
     collection === 'timed_out' || deployment === 'timed_out' ? 'timed_out' :
     collection === 'cancelled' || deployment === 'cancelled' ? 'cancelled' :
     collection === 'success' && deployment === 'success' ? 'success' :
-    collection === 'active' || deployment === 'active' ? 'active' :
     collection === 'skipped' || deployment === 'skipped' ? 'skipped' : 'unknown';
   return { collection, deployment, pipeline, active };
 }
@@ -87,7 +91,9 @@ export function calculateOperationalHealth({ context, evidence, metadata, public
   const persisted = stamp(record?.persistedAt), readback = stamp(record?.readbackAt);
   const collection = handoff?.accepted === true && job.length === 1 &&
     job[0].status === 'completed' && job[0].conclusion === 'success' &&
-    metadata?.run?.status === 'completed' && metadata.run.run_attempt === identity.attempt &&
+    (metadata?.run?.status === 'completed' ||
+      activeStatuses.has(metadata?.run?.status) && metadata.run.conclusion == null) &&
+    metadata.run.run_attempt === identity.attempt &&
     metadata.run.head_sha === context?.headSha && metadata.run.head_branch === 'main' &&
     ['schedule', 'workflow_dispatch'].includes(metadata.run.event) &&
     bindCollectionJob({ context: identity, repository: metadata.repository,

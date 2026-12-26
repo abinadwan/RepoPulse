@@ -1,9 +1,9 @@
 // Bounded, read-only Actions inventory. Reconciliation is not an atomic snapshot.
+import { normalizeApiTimestamp } from './api-timestamp.mjs';
+
 const PREFIX = '/repos/abinadwan/RepoPulse';
 const WINDOW_MS = 30 * 86400000;
 const positive = n => Number.isSafeInteger(n) && n > 0;
-const timestamp = value => typeof value === 'string' && Number.isFinite(Date.parse(value)) &&
-  new Date(value).toISOString() === value;
 
 export class OperationalInventoryError extends Error {
   constructor(code) { super(`Operational inventory incomplete: ${code}`); this.name = 'OperationalInventoryError'; this.code = code; this.complete = false; }
@@ -11,8 +11,14 @@ export class OperationalInventoryError extends Error {
 
 export async function acquireOperationalInventory({ transport, token, workflowId, evaluationAt, budgets = {} }) {
   const fail = code => { throw new OperationalInventoryError(code); };
+  const optionalTime = (value, code) => {
+    if (value == null) return null;
+    const normalized = normalizeApiTimestamp(value);
+    if (normalized === null) fail(code);
+    return normalized;
+  };
   if (typeof transport !== 'function' || typeof token !== 'string' || !token ||
-      !positive(workflowId) || !timestamp(evaluationAt)) fail('invalid_boundary');
+      !positive(workflowId) || typeof evaluationAt !== 'string' || normalizeApiTimestamp(evaluationAt) !== evaluationAt) fail('invalid_boundary');
   const end = Date.parse(evaluationAt), start = end - WINDOW_MS;
   const windowStart = new Date(start).toISOString();
   const { maxRequests = 1000, maxPages = 500, maxRecords = 10000,
@@ -79,7 +85,7 @@ export async function acquireOperationalInventory({ transport, token, workflowId
         run.repository?.full_name !== 'abinadwan/RepoPulse' ||
         !positive(run.repository?.id) ||
         !/^[a-f0-9]{40}$/.test(run.head_sha ?? '') || !positive(run.run_attempt) ||
-        !timestamp(run.created_at)) fail('run_identity');
+        !normalizeApiTimestamp(run.created_at)) fail('run_identity');
     const created = Date.parse(run.created_at);
     if (created < start || created > end) fail('out_of_window');
     return created < end;
@@ -87,11 +93,17 @@ export async function acquireOperationalInventory({ transport, token, workflowId
   const readPass = async () => {
     const listing = await list(runsBase, 'workflow_runs', true);
     const mapped = [];
-    for (const run of listing) {
+    for (const listed of listing) {
+      const run = { ...listed, created_at: normalizeApiTimestamp(listed.created_at),
+        updated_at: optionalTime(listed.updated_at, 'run_identity'),
+        run_started_at: optionalTime(listed.run_started_at, 'run_identity') };
       if (!validateRun(run)) continue; // The upper query endpoint is inclusive.
       const attempts = [];
       for (let number = 1; number <= run.run_attempt; number++) {
-        const exact = await get(`${PREFIX}/actions/runs/${run.id}/attempts/${number}`);
+        const raw = await get(`${PREFIX}/actions/runs/${run.id}/attempts/${number}`);
+        const exact = { ...raw, created_at: normalizeApiTimestamp(raw.created_at),
+          run_started_at: optionalTime(raw.run_started_at, 'attempt_gap'),
+          updated_at: optionalTime(raw.updated_at, 'attempt_gap') };
         if (exact.id !== run.id || exact.run_attempt !== number || exact.workflow_id !== workflowId ||
             exact.head_branch !== 'main' || exact.created_at !== run.created_at ||
             exact.head_sha !== run.head_sha || exact.event !== run.event ||
@@ -103,9 +115,7 @@ export async function acquireOperationalInventory({ transport, token, workflowId
         if (jobs.some(job => job.run_id !== run.id || job.run_attempt !== number ||
              !positive(job.id) || !['collect', 'deploy', 'inspect-evidence'].includes(job.name) ||
             !['queued', 'in_progress', 'completed', 'waiting', 'pending'].includes(job.status) ||
-            (job.status !== 'completed' && job.conclusion != null) ||
-            (job.started_at != null && !timestamp(job.started_at)) ||
-            (job.completed_at != null && !timestamp(job.completed_at))) ||
+            (job.status !== 'completed' && job.conclusion != null)) ||
             new Set(jobs.map(job => job.name)).size !== jobs.length) fail('job_identity');
         const startedAt = exact.run_started_at ?? null;
         // Actions updated_at may change after terminal completion; it is only
@@ -115,7 +125,8 @@ export async function acquireOperationalInventory({ transport, token, workflowId
           startedAt, completedAt,
           jobs: jobs.map(job => ({ id: job.id, runId: job.run_id, attempt: job.run_attempt,
             name: job.name, status: job.status, conclusion: job.conclusion ?? null,
-            startedAt: job.started_at ?? null, completedAt: job.completed_at ?? null })).sort((a, b) => a.id - b.id) });
+            startedAt: optionalTime(job.started_at, 'job_identity'),
+            completedAt: optionalTime(job.completed_at, 'job_identity') })).sort((a, b) => a.id - b.id) });
       }
       mapped.push({ id: run.id, workflowId, repositoryId: run.repository.id,
         createdAt: run.created_at, updatedAt: run.updated_at ?? null,

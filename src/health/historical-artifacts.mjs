@@ -3,6 +3,7 @@ import { crc32, inflateRawSync } from 'node:zlib';
 import { evidenceFilename, validateEvidence } from '../automation/evidence-handoff.mjs';
 import { canonicalDigest } from '../automation/b5-rehearsal.mjs';
 import { validateHealthResult } from './calculate.mjs';
+import { normalizeApiTimestamp } from './api-timestamp.mjs';
 
 const positive = n => Number.isSafeInteger(n) && n > 0;
 const digest = value => canonicalDigest(value) !== null;
@@ -157,9 +158,11 @@ export async function acquireHistoricalHealth({ currentRunId, transport, now = D
         record.head_sha === context.headSha && (record.path === APPROVED_WORKFLOW_PATH ||
           record.path === `abinadwan/RepoPulse/${APPROVED_WORKFLOW_PATH}@refs/heads/main`) &&
         record.head_branch === 'main' && ['schedule', 'workflow_dispatch'].includes(record.event);
+      const runCreatedAt = normalizeApiTimestamp(run?.created_at);
+      const attemptCreatedAt = normalizeApiTimestamp(attempt?.created_at);
       if (!trusted(run) || !trusted(attempt) || !positive(run.run_attempt) ||
           run.run_attempt < context.attempt || attempt.run_attempt !== context.attempt ||
-          attempt.created_at !== run.created_at || attempt.event !== run.event) continue;
+          runCreatedAt === null || attemptCreatedAt !== runCreatedAt || attempt.event !== run.event) continue;
       return { state: 'accepted', health: envelope.health, observedAt: interval.endedAt, artifactId: metadata.id };
     }
   } catch { return unknown; }

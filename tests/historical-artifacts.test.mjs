@@ -70,6 +70,27 @@ test('retained health ZIP uses the uploaded internal-health.json entry name', as
   assert.equal(result.state, 'accepted');
 });
 
+const seconds = '2026-01-03T00:00:00Z';
+const milliseconds = '2026-01-03T00:00:00.000Z';
+for (const [description, runTime, attemptTime, expected] of [
+  ['equivalent seconds and milliseconds', seconds, milliseconds, 'accepted'],
+  ['equivalent milliseconds and seconds', milliseconds, seconds, 'accepted'],
+  ['identical invalid calendar dates', '2026-02-30T00:00:00Z', '2026-02-30T00:00:00Z', 'unknown'],
+  ['identical missing timestamps', undefined, undefined, 'unknown'],
+  ['an invalid attempt timestamp', seconds, '2026-01-03T00:00:00.0Z', 'unknown'],
+  ['different instants', seconds, '2026-01-03T00:00:00.001Z', 'unknown']
+]) {
+  test(`historical health handles ${description}`, async () => {
+    const body = zip(historicalEnvelope, 'internal-health.json', { deflate: true });
+    const metadata = { id: 78, name: 'internal-health-42-1', workflow_run: { id: 42, head_sha: producer.head_sha },
+      expired: false, size_in_bytes: body.length, digest: sha(body), created_at: '2026-01-03T01:00:00.000Z' };
+    const result = await acquireHistoricalHealth({ currentRunId: 99, now: () => Date.parse('2026-01-04T00:00:00Z'),
+      transport: healthTransport(metadata, body, { ...producer, created_at: runTime },
+        { ...producer, created_at: attemptTime }) });
+    assert.equal(result.state, expected);
+  });
+}
+
 test('attempt and artifact-name mismatches are rejected', async () => {
   const result = await acquireHistoricalHealth({ currentRunId: 99, transport: async route => route.includes('?') ? { status: 200, data: { artifacts: [{ id: 77, name: 'internal-health-42-2', workflow_run: { id: 42, repository_id: 1, workflow_id: 2, head_sha: 'a'.repeat(40), run_attempt: 2 }, expired: false, size_in_bytes: 1, digest: 'sha256:' + '0'.repeat(64), created_at: '2026-01-03T01:00:00.000Z' }] } } : { status: 200, body: Buffer.from('{}') } });
   assert.equal(result.state, 'unknown');
