@@ -114,8 +114,6 @@ jobs:
     if: github.ref == 'refs/heads/main' && inputs.mode != 'initialize' && vars.REPOPULSE_ENABLED == 'true' && needs.collect.outputs.artifact != ''
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    outputs:
-      deployment-id: ${{ steps.deployment.outputs.deployment_id }}
     permissions:
       contents: read
       pages: write
@@ -163,6 +161,7 @@ jobs:
     permissions:
       actions: read
       contents: read
+      deployments: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -199,7 +198,6 @@ jobs:
           FEED_ARTIFACT_ID: ${{ needs.collect.outputs.artifact }}
           EVIDENCE_ARTIFACT_ID: ${{ needs.collect.outputs.evidence-id }}
           EVIDENCE_DIGEST: ${{ needs.collect.outputs.evidence-digest }}
-          DEPLOYMENT_ID: ${{ needs.deploy.outputs.deployment-id }}
         run: node src/automation/evidence-handoff.mjs publish-check
       - name: Retain minimal independently observed publication fact
         if: always() && needs.deploy.result == 'success'

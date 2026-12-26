@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { verifyPostDeployment } from '../src/health/post-deployment.mjs';
 import { packEvidence } from '../src/automation/evidence-handoff.mjs';
+import { resolveDeploymentIdentity } from '../src/health/deployment-identity.mjs';
+import { calculateOperationalHealth } from '../src/health/operational-integration.mjs';
 
 const body = Buffer.from('{"synthetic":true}\n');
 const feedDigest = createHash('sha256').update(body).digest('hex');
@@ -54,6 +56,26 @@ test('actual-shaped deployment status links exact attempt job and served digest'
   assert.equal(result.collectionVerified, false);
   assert.equal(result.provenance.deploymentId, 800);
   assert.equal(result.provenance.feedDigest, feedDigest);
+});
+
+test('resolved identity and served bytes produce a retainable internal health envelope', async () => {
+  const resolved = await resolveDeploymentIdentity({ context, jobs: metadata.jobs,
+    getDeployments: async () => metadata.deployments,
+    get: async () => metadata.statuses });
+  const publication = await verify({ context: { ...context, deploymentId: resolved.deploymentId } });
+  assert.equal(publication.publicationVerified, true);
+  const calculated = calculateOperationalHealth({ context, evidence, metadata, publication,
+    evaluationAt: '2026-12-22T10:04:00.000Z',
+    observationStartedAt: '2026-12-22T10:03:00.000Z',
+    observationEndedAt: '2026-12-22T10:04:00.000Z' });
+  const envelope = { schemaVersion: 1, purpose: 'verified-operational-health',
+    context: { repository: 'abinadwan/RepoPulse', repositoryId: context.repositoryId,
+      workflowId: context.workflowId, runId: context.runId, attempt: context.attempt,
+      headSha: context.headSha }, observation: { startedAt: '2026-12-22T10:03:00.000Z',
+      endedAt: '2026-12-22T10:04:00.000Z' }, health: calculated.health };
+  assert.equal(JSON.parse(JSON.stringify(envelope)).purpose, 'verified-operational-health');
+  assert.equal(calculated.facts.publicationVerified, true);
+  assert.equal(calculated.health.rates.deployment, null);
 });
 
 test('mismatched deployment and ambiguous reruns remain unknown', async () => {

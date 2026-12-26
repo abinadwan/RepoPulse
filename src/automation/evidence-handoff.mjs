@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { canonicalDigest } from './b5-rehearsal.mjs';
 import { checkCollectionPersistence } from './collection-persistence.mjs';
 import { verifyPostDeployment } from '../health/post-deployment.mjs';
+import { resolveDeploymentIdentity } from '../health/deployment-identity.mjs';
 import { calculateOperationalHealth } from '../health/operational-integration.mjs';
 import { acquireOperationalInventory } from '../health/operational-inventory.mjs';
 
@@ -152,8 +153,7 @@ if (import.meta.main) {
         artifactDigest: env.EVIDENCE_DIGEST, metadata });
       if (!result.accepted) throw Error('Evidence handoff unavailable');
     } else {
-      const contextForCheck = { ...context, collectionJobId: context.jobId,
-        deploymentId: Number(env.DEPLOYMENT_ID), headSha: env.GITHUB_SHA };
+      const contextForCheck = { ...context, collectionJobId: context.jobId, headSha: env.GITHUB_SHA };
       const evidenceArtifactId = Number(env.EVIDENCE_ARTIFACT_ID);
       if (!positive(evidenceArtifactId)) throw Error('Evidence artifact identity unavailable');
       const bytes = await readFile(join(env.RUNNER_TEMP, 'evidence-input',
@@ -178,20 +178,22 @@ if (import.meta.main) {
         }
         return JSON.parse(Buffer.concat(chunks).toString('utf8'));
       };
-      if (!positive(Number(env.DEPLOYMENT_ID))) throw Error('Deployment identity unavailable');
-      const [repository, run, workflow, jobsPage, artifactsPage, deployments, statuses, evidenceArtifact] = await Promise.all([
+      const [repository, run, workflow, jobsPage, artifactsPage, evidenceArtifact] = await Promise.all([
         get(''), get(`/actions/runs/${context.runId}/attempts/${context.attempt}`),
         get(`/actions/workflows/${context.workflowId}`),
         get(`/actions/runs/${context.runId}/attempts/${context.attempt}/jobs?per_page=100&page=1`),
         get(`/actions/runs/${context.runId}/artifacts?per_page=100&page=1`),
-        get(`/deployments?environment=github-pages&per_page=100&page=1`),
-        get(`/deployments/${Number(env.DEPLOYMENT_ID)}/statuses?per_page=100&page=1`),
         get(`/actions/artifacts/${evidenceArtifactId}`)
       ]);
       if (jobsPage.total_count !== jobsPage.jobs?.length || jobsPage.total_count > 100 ||
-          artifactsPage.total_count !== artifactsPage.artifacts?.length || artifactsPage.total_count > 100 ||
-          !Array.isArray(deployments) || deployments.length >= 100 ||
-          !Array.isArray(statuses) || statuses.length >= 100) throw Error('Ambiguous metadata inventory');
+          artifactsPage.total_count !== artifactsPage.artifacts?.length || artifactsPage.total_count > 100)
+        throw Error('Ambiguous metadata inventory');
+      const getDeployments = () => get('/deployments?environment=github-pages&per_page=100&page=1');
+      const resolved = await resolveDeploymentIdentity({ context: contextForCheck,
+        jobs: jobsPage.jobs, getDeployments, get });
+      const deployments = resolved.deployments;
+      contextForCheck.deploymentId = resolved.deploymentId;
+      const statuses = resolved.statuses;
       const handoff = await verifyEvidenceHandoff({ bytes, context, artifactId: evidenceArtifactId,
         artifactDigest: env.EVIDENCE_DIGEST, metadata: evidenceArtifact });
       if (!handoff.accepted) throw Error('Evidence handoff unavailable');
