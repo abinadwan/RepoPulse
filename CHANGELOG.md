@@ -1,6 +1,15 @@
 # Changelog
 
-## Unreleased — v0.1.1
+## Unreleased — v0.1.2
+
+- Add an explicit, default-off `selfMonitoring` opt-in for the installation repository, with numeric identity, public visibility, approved disclosure cutoff and separate read-only collector credential checks; retain rejection of implicit own-target collection.
+- Make partial target failures non-destructive; handle UTC observation boundaries and idempotent replay without dropping earlier approved observations.
+- Expand synthetic regressions for outbound state validity/size, concurrent writers, interrupted commits/lost responses, stale backup refusal, retained history and recovery; existing public schema v1 and state writer remain unchanged.
+- Document controlled recovery with paused writers, verified current revision and ancestry, reconciliation of newer observations and no force-push, reset or automatic reinitialization. Broaden synthetic CI pull-request triggers to the development branch; the live collection workflow remains unchanged.
+
+See the [v0.1.2 draft release notes](docs/RELEASE-v0.1.2.md). This entry is a candidate, not a published release or authorization to enable self-monitoring.
+
+## v0.1.1 — published 2026-12-18
 
 - Run public traffic collection, JSON history storage and GitHub Pages deployment in one installation repository. One opt-in workflow on `main` handles manual initialization, manual collection and daily runs.
 - Save only approved traffic in readable `history.json` on `repopulse-state`. Approving a target authorizes permanent disclosure of its eligible traffic in Git. Migration excludes private data and unrelated analytics; keep the original backup separate.
@@ -8,7 +17,7 @@
 - Pin repository identity with `expectedId`, set the first eligible date with the inclusive `publishFrom` cutoff, and recheck public visibility before deployment. Keep the credential-free demo and synthetic CI separate from live publication.
 - Link the first README badge to the latest stable GitHub Release. It tracks published releases, not this draft.
 
-See the [draft release notes and migration guidance](docs/RELEASE-v0.1.1.md).
+See the [v0.1.1 release notes and migration guidance](docs/RELEASE-v0.1.1.md). The historical draft status in those source notes is preserved; the authoritative [published release](https://github.com/abinadwan/RepoPulse/releases/tag/v0.1.1) is tagged at `f55f9d71cedff8ae2030ae20ed3c25f27ac385a8`.
 
 ## v0.1.0 development history
 

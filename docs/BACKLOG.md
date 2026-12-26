@@ -1,6 +1,6 @@
 # Next-version implementation backlog
 
-Planning artifact only. P00-01 documentation is validated and complete; implementation tasks are not complete. The [roadmap](ROADMAP.md) defines phases and gates. Historical v0.1.1 evidence in [PROJECT_STATE.md](PROJECT_STATE.md) must be reconciled with merged `main` before implementation. Each batch contains one to three related tasks. Do not treat target versions as released versions.
+Planning and task-status artifact, not a publication record. P00/P01/P02 were integrated into `develop/roadmap-vNext`; v0.1.2 release integration and publication remain gated. The [roadmap](ROADMAP.md) defines planned phases; [PROGRESS.md](PROGRESS.md) records current evidence and [RELEASE_PROCESS.md](RELEASE_PROCESS.md) defines mandatory release gates. Preserve historical v0.1.1 evidence in [PROJECT_STATE.md](PROJECT_STATE.md). Each batch contains one to three related tasks. Do not treat target versions as released versions.
 
 ## Task record convention
 
@@ -25,7 +25,7 @@ Every task has **Task ID**, **Priority**, **Target version**, **Scope**, **Depen
 ### Batch P01-A (2 tasks)
 
 **P01-01 — Design safe own-repository target**
-- **Task ID:** P01-01; **Priority:** P0; **Target version:** v0.1.2; **Completion status:** READY (separate implementation authorization required).
+- **Task ID:** P01-01; **Priority:** P0; **Target version:** v0.1.2; **Completion status:** DONE (PR #26, development integration).
 - **Scope:** Define explicit opt-in for the installation repository as a traffic target, reconciling the current exclusion of the writable installation. Separate read-only target collection from authorized state writing; assess traffic contamination caused by dashboard visits or automated verification.
 - **Dependencies:** P00-01.
 - **Expected deliverables:** Architecture decision, permissions matrix, disclosure contract, contamination assessment and failure model.
@@ -35,7 +35,7 @@ Every task has **Task ID**, **Priority**, **Target version**, **Scope**, **Depen
 - **Rollback considerations:** Disable own-target opt-in without resetting or silently deleting previously public history; document irreversibility of Git disclosures.
 
 **P01-02 — Implement own-target history and presentation**
-- **Task ID:** P01-02; **Priority:** P0; **Target version:** v0.1.2; **Completion status:** TODO.
+- **Task ID:** P01-02; **Priority:** P0; **Target version:** v0.1.2; **Completion status:** DONE (PR #26, development integration).
 - **Scope:** Collect views, unique viewers, clones and unique cloners for an explicitly approved own-repository target; retain daily history and support display, date filtering, comparison and CSV/JSON export using established semantics.
 - **Dependencies:** P01-01 and owner approval of its design.
 - **Expected deliverables:** Target configuration, collector integration, validated history projection, dashboard integration and updated operator instructions.
@@ -49,7 +49,7 @@ Every task has **Task ID**, **Priority**, **Target version**, **Scope**, **Depen
 ### Batch P02-A (2 tasks)
 
 **P02-01 — Harden collection and replay**
-- **Task ID:** P02-01; **Priority:** P0; **Target version:** v0.1.2; **Completion status:** TODO.
+- **Task ID:** P02-01; **Priority:** P0; **Target version:** v0.1.2; **Completion status:** DONE (PR #29, development integration).
 - **Scope:** Scheduled/manual runs, backfill, partial failures, retry and rate-limit bounds, artifacts, freshness, coverage, UTC overlap, idempotent replay and per-target errors.
 - **Dependencies:** P01-02.
 - **Expected deliverables:** Failure fixtures, collector safeguards and diagnostic contract.
@@ -59,7 +59,7 @@ Every task has **Task ID**, **Priority**, **Target version**, **Scope**, **Depen
 - **Rollback considerations:** Revert collector changes without rewinding valid history.
 
 **P02-02 — Protect state and recovery**
-- **Task ID:** P02-02; **Priority:** P0; **Target version:** v0.1.2; **Completion status:** TODO.
+- **Task ID:** P02-02; **Priority:** P0; **Target version:** v0.1.2; **Completion status:** DONE (PR #30, development integration).
 - **Scope:** Validate schema/size before writes, reject concurrent conflicts, preserve backups and rehearse recovery.
 - **Dependencies:** P02-01.
 - **Expected deliverables:** Concurrency and interrupted-write tests, recovery runbook updates.
@@ -141,7 +141,7 @@ P03-02 remains the existing health presentation task. Sequence P03-01 contract r
 **P05-01 — Audit expanded trust boundary**
 - **Task ID:** P05-01; **Priority:** P0; **Target version:** v0.1.5; **Completion status:** TODO.
 - **Scope:** Review security, regression, backward compatibility, migration rollback, self-monitoring, state publication, token paths, identity/visibility, XSS, CSV formulas, path safety and action provenance.
-- **Dependencies:** P01-02, P02-02, P04-02.
+- **Dependencies:** P01-02, P02-02, P04-02; v0.1.2 release readiness still requires independent code/security review of its actual release diff, not a claim that P05 is done.
 - **Expected deliverables:** Threat model, findings and mitigations.
 - **Acceptance criteria:** No unresolved material finding; public projection matches exact owner disclosure.
 - **Testing requirements:** Synthetic adversarial fixtures and independent security review.

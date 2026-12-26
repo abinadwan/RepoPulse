@@ -2,7 +2,7 @@
 
 ## Configuration and history
 
-The private [configuration](CONFIGURATION.md) is `{schemaVersion:1,repositories:[{owner,repo,expectedId,enabled,publishFrom}]}`. Pin each repository by its positive safe integer REST ID, supplied as a decimal string without leading zeros. IDs and case-insensitive names must be distinct across at most 100 entries. Enable at least one public target. Every target needs an inclusive UTC `publishFrom` date. The installation cannot monitor itself.
+The private [configuration](CONFIGURATION.md) is `{schemaVersion:1,repositories:[{owner,repo,expectedId,enabled,publishFrom}],selfMonitoring?:boolean}`. Pin each repository by its positive safe integer REST ID, supplied as a decimal string without leading zeros. IDs and case-insensitive names must be distinct across at most 100 entries. Enable at least one public target. Every target needs an inclusive UTC `publishFrom` date. The installation cannot monitor itself by default; `selfMonitoring: true` requires a separately approved exact installation slug and numeric ID, effective read-only target credential, visibility and disclosure cutoff. This optional private configuration field is not part of public history schema v1 and publishing support does not authorize activation.
 
 ## Public traffic history
 

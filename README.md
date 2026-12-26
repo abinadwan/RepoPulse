@@ -8,11 +8,11 @@
 
 [![Live Dashboard](https://img.shields.io/badge/Open-Live%20Dashboard-2EA44F?style=for-the-badge&logo=github)](https://abinadwan.github.io/RepoPulse/)
 
-The live site runs the current production deployment, not the unreleased v0.1.1 single-repository workflow.
+The live site runs the current production deployment; the v0.1.2 self-monitoring/reliability candidate is not yet published or activated.
 
 **Keep a longer view of your GitHub traffic.** RepoPulse records daily views and clones before GitHub's rolling 14-day window moves on. Explore and compare that retained history in a bilingual dashboard, with per-metric coverage and CSV or JSON exports.
 
-[Live Dashboard](https://abinadwan.github.io/RepoPulse/) · [Local Demo](#quick-start) · [Self-hosted Installation](docs/INSTALLATION.md) · [Configure targets](docs/CONFIGURATION.md) · [Release notes](docs/RELEASE-v0.1.1.md)
+[Live Dashboard](https://abinadwan.github.io/RepoPulse/) · [Local Demo](#quick-start) · [Self-hosted Installation](docs/INSTALLATION.md) · [Configure targets](docs/CONFIGURATION.md) · [v0.1.2 candidate notes](docs/RELEASE-v0.1.2.md)
 
 ![JavaScript ESM](https://img.shields.io/badge/JavaScript-ESM-F7DF1E?logo=javascript&logoColor=black)
 ![Node.js 24 / 26 LTS](https://img.shields.io/badge/Node.js-24%20%7C%2026%20LTS-339933?logo=nodedotjs&logoColor=white)
@@ -24,7 +24,7 @@ The live site runs the current production deployment, not the unreleased v0.1.1 
 
 ## Dashboard
 
-Open the [Live Dashboard](https://abinadwan.github.io/RepoPulse/) to see the current production site, or use the [Local Demo](#quick-start) for a credential-free synthetic preview. For a [self-hosted installation](docs/INSTALLATION.md), the unreleased v0.1.1 design uses one GitHub repository for collection, approved JSON history and Pages. The collector never writes to monitored repositories.
+Open the [Live Dashboard](https://abinadwan.github.io/RepoPulse/) to see the current production site, or use the [Local Demo](#quick-start) for a credential-free synthetic preview. For a [self-hosted installation](docs/INSTALLATION.md), the published v0.1.1 architecture uses one GitHub repository for collection, approved JSON history and Pages. The v0.1.2 candidate adds a separately gated opt-in to monitor the installation repository; the target collector never writes to monitored repositories.
 
 - **Inspect daily traffic.** See views, clones and daily unique counts where available. Gaps distinguish missing observations from zeroes.
 - **Compare repositories.** Apply one date range and check how many days each metric covers before comparing totals.
@@ -79,7 +79,7 @@ Follow the [installation guide](docs/INSTALLATION.md) for the full setup and the
 1. Put reviewed source on `main`. Restrict the `repopulse` and `github-pages` environments to `main`. Protect the state branch against deletion and force pushes. Choose **GitHub Actions** as the Pages source.
 2. Set two secrets in `repopulse`: `REPOPULSE_GITHUB_TOKEN` (a fine-grained PAT with read-only Metadata and Administration on selected targets) and `REPOPULSE_TARGETS_JSON` (pin each public repository with `expectedId` and approve its `publishFrom` date).
 3. **Already collecting?** Keep the workflow disabled and follow the [migration instructions](docs/INSTALLATION.md#offline-migration) instead. For a new installation, set the repository variable `REPOPULSE_ENABLED=true` when ready. Run **Actions → RepoPulse → Run workflow** on `main` with mode `initialize` once.
-4. After `initialize` creates empty `history.json`, run `collect` manually and verify the saved revision and Pages output. This is a live run, not a preview. The daily 02:23 UTC schedule can start late and never initializes history. The installation must not monitor itself.
+4. After `initialize` creates empty `history.json`, run `collect` manually and verify the saved revision and Pages output. This is a live run, not a preview. The daily 02:23 UTC schedule can start late and never initializes history. The installation does not monitor itself by default; the candidate's explicit `selfMonitoring` opt-in requires separate identity, permission, disclosure and production activation approval. Do not infer activation from publishing source.
 
 ### Live data pipeline
 
@@ -97,7 +97,7 @@ flowchart LR
 
 Treat both the state branch and Pages as public. Dashboard filters do not restrict access to either dataset. Never commit private history, credentials or configuration. If a site exposes unintended data, stop publication, take the site offline and review the Git history and artifacts separately.
 
-**Never clear or reinitialize history after a failure.** Pause runs, preserve `repopulse-state` and use the [recovery instructions](docs/INSTALLATION.md#recovery-and-rollback). Synthetic CI does not verify production token grants, deployment or scheduling; confirm the first unattended v0.1.1 run after authorized cutover.
+**Never clear or reinitialize history after a failure.** Pause runs, preserve `repopulse-state` and use the [recovery instructions](docs/INSTALLATION.md#recovery-and-rollback). Synthetic CI does not verify production token grants, deployment or scheduling; confirm the first unattended run after any separately authorized cutover.
 
 ## Data and limits
 
@@ -119,7 +119,7 @@ Read the [analytics rules](docs/ANALYTICS_RULES.md) and [API contracts](docs/API
 - [Architecture](docs/ARCHITECTURE.md) · [Design and brand assets](docs/DESIGN.md) · [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md)
 - [Security model](docs/SECURITY_MODEL.md) · [Report a vulnerability privately](SECURITY.md)
 - [Contributing](CONTRIBUTING.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [MIT license](LICENSE)
-- [Draft release notes](docs/RELEASE-v0.1.1.md) · [CI optimization audit](docs/audits/TEST_SUITE_CI_OPTIMIZATION.md) · [Test inventory](docs/audits/TEST_INVENTORY.md)
+- [v0.1.2 candidate notes](docs/RELEASE-v0.1.2.md) · [Release process](docs/RELEASE_PROCESS.md) · [CI optimization audit](docs/audits/TEST_SUITE_CI_OPTIMIZATION.md) · [Test inventory](docs/audits/TEST_INVENTORY.md)
 - [Historical migration](docs/INSTALLATION.md#offline-migration) · [Recovery and rollback](docs/INSTALLATION.md#recovery-and-rollback)
 
 ---

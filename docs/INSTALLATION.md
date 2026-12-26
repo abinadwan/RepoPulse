@@ -52,7 +52,7 @@ Use the [migration tool](../src/automation/migrate.mjs) on a trusted machine, no
 
 ## Upgrades
 
-Pause runs, wait for writers to stop and verify backups. Review the [changelog](../CHANGELOG.md), test with synthetic data and confirm state compatibility before updating source and workflow together. Preserve the state branch and target pins. Stop if the existing format is incompatible. Never initialize over historical data.
+Pause runs, wait for writers to stop and verify backups. Review the [changelog](../CHANGELOG.md), the current [v0.1.2 candidate notes](RELEASE-v0.1.2.md) and the [release process](RELEASE_PROCESS.md); test with synthetic data and confirm state compatibility before updating source and workflow together. v0.1.2 retains public history schema v1 and keeps own-target collection disabled unless explicitly configured and separately authorized. Preserve the state branch and target pins. Stop if the existing format is incompatible. Never initialize over historical data. Source installation, live activation and distribution are separate approvals.
 
 ## Recovery and rollback
 
