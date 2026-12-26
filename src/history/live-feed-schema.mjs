@@ -10,11 +10,23 @@ export function validateLiveFeed(feed) {
     : (state === 'partial' || state === 'missing') && total === null && uniques === null;
   const reject = () => { throw new TypeError('Invalid live feed'); };
 
-  if (!object(feed, ['schemaVersion', 'datasetKind', 'updatedAt', 'repositories']) ||
+  if (!(object(feed, ['schemaVersion', 'datasetKind', 'updatedAt', 'repositories']) || object(feed, ['schemaVersion', 'datasetKind', 'updatedAt', 'health', 'repositories'])) ||
       feed.schemaVersion !== 2 || feed.datasetKind !== 'approved-public' ||
       typeof feed.updatedAt !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(feed.updatedAt) ||
       !Number.isFinite(Date.parse(feed.updatedAt)) || new Date(feed.updatedAt).toISOString() !== feed.updatedAt ||
       !Array.isArray(feed.repositories) || feed.repositories.length > 100) reject();
+  const healthStamp = value => typeof value === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(value) && Number.isFinite(Date.parse(value)) && new Date(value).toISOString() === value;
+  if (feed.health !== undefined) {
+    if (!object(feed.health, ['overall', 'freshness', 'latest', 'rates', 'lastSuccessfulCollectionAt', 'lastSuccessfulDeploymentAt']) ||
+        !['healthy', 'degraded', 'critical', 'unknown'].includes(feed.health.overall) ||
+        !['fresh', 'stale', 'critical', 'unknown'].includes(feed.health.freshness) ||
+        !object(feed.health.latest, ['collection', 'deployment', 'pipeline']) ||
+        !['collection', 'deployment', 'pipeline'].every(key => ['success', 'failed', 'cancelled', 'timed_out', 'skipped', 'unknown'].includes(feed.health.latest[key])) ||
+        !object(feed.health.rates, ['collection', 'deployment', 'pipeline']) ||
+        !['collection', 'deployment', 'pipeline'].every(key => feed.health.rates[key] === null || feed.health.rates[key] !== undefined && typeof feed.health.rates[key] === 'object' && !Array.isArray(feed.health.rates[key]) && Object.keys(feed.health.rates[key]).length === 2 && Number.isSafeInteger(feed.health.rates[key].successful) && Number.isSafeInteger(feed.health.rates[key].eligible) && feed.health.rates[key].eligible > 0 && feed.health.rates[key].successful >= 0 && feed.health.rates[key].successful <= feed.health.rates[key].eligible) ||
+        (feed.health.lastSuccessfulCollectionAt !== null && !healthStamp(feed.health.lastSuccessfulCollectionAt)) ||
+        (feed.health.lastSuccessfulDeploymentAt !== null && !healthStamp(feed.health.lastSuccessfulDeploymentAt))) reject();
+  }
 
   const names = new Set();
   const lastDate = feed.updatedAt.slice(0, 10);

@@ -2,6 +2,7 @@ import { validatePublic } from './public-history.mjs';
 import { validateLiveFeed } from '../history/live-feed-schema.mjs';
 import { repositorySlug } from '../github/client.mjs';
 import { parseTargets } from './targets.mjs';
+import { validatePublicHealth } from '../health/public-projection.mjs';
 
 export const liveFeedBytes = 16 * 1024 * 1024;
 const utcDay = 86_400_000;
@@ -22,9 +23,9 @@ export function matchRepository(target, metadata) {
   return metadata.visibility === 'public' ? metadata.full_name : null;
 }
 
-export async function exportLiveFeed(history, configuration, { resolve, updatedAt }) {
+export async function exportLiveFeed(history, configuration, { resolve, updatedAt, health = null }) {
   validatePublic(history);
-  const output = validateLiveFeed({ schemaVersion: 2, datasetKind: 'approved-public', updatedAt, repositories: [] });
+  const output = validateLiveFeed({ schemaVersion: 2, datasetKind: 'approved-public', updatedAt, ...(health ? { health: validatePublicHealth(health) } : {}), repositories: [] });
   const first = new Date(Date.parse(updatedAt.slice(0, 10)) - 3659 * utcDay).toISOString().slice(0, 10);
   const last = updatedAt.slice(0, 10);
   for (const target of parseTargets(configuration)) {

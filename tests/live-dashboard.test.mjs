@@ -9,6 +9,7 @@ import { emptyPublic } from '../src/automation/public-history.mjs';
 import { validateLiveFeed } from '../src/history/live-feed-schema.mjs';
 import { exportLiveFeed, liveFeedBytes } from '../src/automation/export-live-feed.mjs';
 import { buildLivePages, readLiveFeed } from '../src/automation/pages.mjs';
+import { projectPublicHealth } from '../src/health/public-projection.mjs';
 
 const updatedAt = '2026-01-04T02:00:00.000Z';
 const day1 = '2026-01-02', day2 = '2026-01-04';
@@ -51,6 +52,29 @@ test('current metadata, configuration and pinned identities govern publication a
     updatedAt, resolve: async () => meta('old-name', 1, 'private')
   });
   assert.deepEqual(JSON.parse(revoked).repositories, []);
+});
+
+test('approved health projection is carried without internal evidence or traffic changes', async () => {
+  const health = { overall: 'degraded', freshness: 'stale', latest: { collection: 'success', deployment: 'unknown', pipeline: 'unknown' },
+    rates: { collection: { successful: 1, eligible: 2 }, deployment: null, pipeline: null },
+    lastSuccessfulCollectionAt: '2026-01-04T01:00:00.000Z', lastSuccessfulDeploymentAt: null };
+  const json = await exportLiveFeed(history, configuration(target('old-name', 1)), { updatedAt,
+    health, resolve: async () => meta('old-name', 1) });
+  const value = JSON.parse(json);
+  assert.deepEqual(value.health, health);
+  assert.equal(/evidence|token|runId|repositoryId/i.test(json), false);
+  assert.equal(value.repositories[0].daily[0].views, 12);
+});
+
+test('automatic collection fallback is conservative when no post-deployment evidence exists', () => {
+  const projected = projectPublicHealth({ health: {
+    latest: { collection: 'success', deployment: 'unknown', pipeline: 'unknown' },
+    freshness: { status: 'fresh' }, lastSuccessfulCollectionAt: updatedAt,
+    lastSuccessfulDeploymentAt: null, rates: { collection: null, deployment: null, pipeline: null }
+  } });
+  assert.equal(projected.overall, 'unknown');
+  assert.equal(projected.latest.deployment, 'unknown');
+  assert.equal(projected.rates.collection, null);
 });
 
 test('identity mismatch, unknown visibility, malformed configuration and infrastructure failures abort', async () => {

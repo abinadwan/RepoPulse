@@ -10,6 +10,8 @@ import { exportLiveFeed, matchRepository } from './export-live-feed.mjs';
 import { buildLivePages } from './pages.mjs';
 import { recordCollectionPersistence, recordStateReadback } from './collection-persistence.mjs';
 import { resolveCollectionIdentity } from './attempt-linkage.mjs';
+import { projectPublicHealth } from '../health/public-projection.mjs';
+import { acquireHistoricalHealth } from '../health/historical-artifacts.mjs';
 
 const requireValid = condition => { if (!condition) throw new Error('RepoPulse validation failed'); };
 const hash = value => createHash('sha256').update(value).digest('hex');
@@ -52,7 +54,7 @@ async function sample(targets, client, now) {
 }
 
 export async function run({ mode, config, token, store, repository, repositoryId, collectionIdentity,
-  onPersistence, transport = fetch, now = Date.now }) {
+  onPersistence, health = null, historicalHealth = null, transport = fetch, now = Date.now }) {
   const targets = parseTargets(config).filter(target => target.enabled);
   requireValid(targets.length && validToken(token));
   await store.checkMain();
@@ -83,8 +85,16 @@ export async function run({ mode, config, token, store, repository, repositoryId
   if (incomplete) {
     throw new Incomplete('Collection incomplete; state saved; publication withheld');
   }
+  const automaticHealth = health ?? historicalHealth?.health ?? {
+    latest: { collection: incomplete ? 'failed' : persistence ? 'success' : 'unknown', deployment: 'unknown', pipeline: 'unknown' },
+    freshness: { status: persistence && !incomplete ? 'fresh' : 'unknown' },
+    lastSuccessfulCollectionAt: persistence && !incomplete ? new Date(now()).toISOString() : null,
+    lastSuccessfulDeploymentAt: null,
+    rates: { collection: null, deployment: null, pipeline: null }
+  };
   const json = await exportLiveFeed(history, config, {
-    resolve: client.resolve, updatedAt: new Date(now()).toISOString()
+    resolve: client.resolve, updatedAt: new Date(now()).toISOString(),
+    health: projectPublicHealth({ health: automaticHealth, asOf: new Date(now()).toISOString() })
   });
   const pins = new Map(targets.map(t => [t.slug, t.pin]));
   const identities = JSON.parse(json).repositories.map(({ label }) => [repositorySlug(label), pins.get(repositorySlug(label))]);
@@ -159,7 +169,15 @@ if (import.meta.main) {
          jobName: env.GITHUB_JOB, token }) : null;
        if (collectionIdentity) await appendFile(env.GITHUB_OUTPUT,
          `collection-job-id=${collectionIdentity.jobId}\nworkflow-id=${collectionIdentity.workflowId}\n`);
-       const result = await run({ mode, store, repository, repositoryId, collectionIdentity,
+        const historicalHealth = await acquireHistoricalHealth({ currentRunId: Number(env.GITHUB_RUN_ID), transport: async (route, options) => {
+          const response = await fetch(`https://api.github.com${route}`, { redirect: 'error', signal: options?.signal,
+            headers: { authorization: `Bearer ${token}`, accept: 'application/vnd.github+json', 'x-github-api-version': '2026-03-10' } });
+          if (response.status !== 200) return { status: response.status };
+          const type = route.endsWith('/zip') ? 'bytes' : 'json';
+          if (type === 'bytes') return { status: 200, body: Buffer.from(await response.arrayBuffer()) };
+          return { status: 200, data: await response.json() };
+        }, now });
+        const result = await run({ mode, store, repository, repositoryId, collectionIdentity, historicalHealth,
          onPersistence: evidence => writeFile(join(env.RUNNER_TEMP, 'collection-persistence.json'),
            JSON.stringify(evidence) + '\n', { flag: 'wx', mode: 0o600 }),
          config: parseJson(env.REPOPULSE_TARGETS_JSON), token: env.REPOPULSE_GITHUB_TOKEN });
