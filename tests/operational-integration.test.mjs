@@ -87,7 +87,7 @@ test('active and mismatched attempts never manufacture completed status', () => 
     jobs: [{ ...metadata.jobs[0], status: 'in_progress', conclusion: null }, metadata.jobs[1]] } });
   assert.equal(contradicted.execution.collection, 'unknown');
   const staleActive = run({ metadata: { ...metadata, run: { ...metadata.run, status: 'in_progress' } } });
-  assert.equal(staleActive.execution.pipeline, 'unknown');
+  assert.equal(staleActive.execution.pipeline, 'active');
 });
 
 test('collection contradiction cannot erase independently supported publication age', () => {

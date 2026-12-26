@@ -97,7 +97,7 @@ export function calculateHealth(evidence, evaluationAt) {
     if (attempts.some((a, i) => i < attempts.length - 1 && (a.status !== 'completed' || stamp(a.completedAt) === null ||
       stamp(a.completedAt) < stamp(a.startedAt) || stamp(a.completedAt) > snapshotInstant ||
       stamp(a.completedAt) > stamp(attempts[i + 1].startedAt)))) { inconsistent = true; continue; }
-    if (last.status === 'queued' || last.status === 'in_progress') { active++; continue; }
+    if (['queued', 'in_progress', 'waiting', 'requested', 'pending'].includes(last.status)) { active++; continue; }
     if (last.status !== 'completed' || stamp(last.completedAt) === null || stamp(last.completedAt) < stamp(last.startedAt) ||
         stamp(last.completedAt) > snapshotInstant || stamp(last.completedAt) > at) { inconsistent = true; continue; }
     completed.push({ run: r, attempt: last, result: classify(last, at, snapshotInstant, evidence.inventoryComplete) });

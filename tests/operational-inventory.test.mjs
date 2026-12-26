@@ -37,6 +37,88 @@ function fixture(runs, overrides = {}) {
 }
 const acquire = (transport, extras = {}) => acquireOperationalInventory({ transport, token: 'synthetic', workflowId: 7,
   evaluationAt: at, ...extras });
+test('normalizes API UTC seconds and milliseconds before identity and reconciliation', async () => {
+  const created = '2026-12-23T23:59:57.000Z';
+  const started = '2026-12-23T23:59:58.000Z';
+  const completed = '2026-12-23T23:59:59.000Z';
+  const base = fixture([run(1, { created_at: created, run_started_at: started, updated_at: completed })]);
+  let pass = 0;
+  const result = await acquire(async (route, options) => {
+    const response = structuredClone(await base.transport(route, options));
+    if (route.includes('/workflows/')) pass++;
+    const records = response.data.workflow_runs ?? response.data.jobs ?? [response.data];
+    for (const record of records) {
+      if (response.data.jobs) Object.assign(record, { started_at: started, completed_at: completed });
+      // Listing and exact attempts deliberately use different equivalent forms.
+      if (pass === 1 ? route.includes('/workflows/') || !!response.data.jobs : !route.includes('/workflows/')) {
+        for (const key of ['created_at', 'updated_at', 'run_started_at', 'started_at', 'completed_at']) {
+          if (record[key]) record[key] = record[key].replace('.000Z', 'Z');
+        }
+      }
+    }
+    return response;
+  });
+  assert.equal(result.evaluationAt, at);
+  assert.equal(result.runs[0].createdAt, created);
+  assert.equal(result.runs[0].updatedAt, completed);
+  assert.equal(result.runs[0].attempts[0].startedAt, started);
+  assert.equal(result.runs[0].attempts[0].completedAt, completed);
+  assert.equal(result.runs[0].attempts[0].jobs[0].startedAt, started);
+  assert.equal(result.runs[0].attempts[0].jobs[0].completedAt, completed);
+  assert.ok(base.calls.filter(([route]) => route.includes('/workflows/')).every(([route]) => route === listRoute(1)));
+});
+test('strict UTC timestamp grammar rejects rollover, offsets and unsupported precision', async () => {
+  const invalid = ['2026-02-30T00:00:00Z', '2026-12-24T24:00:00Z', '2026-12-23T23:59:60Z',
+    '2026-12-24T00:00:00+00:00', '2026-12-24T00:00:00', '2026-12-24',
+    '2026-12-24T00:00:00.0Z', '2026-12-24T00:00:00.0000Z',
+    '2026-12-24t00:00:00z', ' 2026-12-24T00:00:00Z', '+002026-12-24T00:00:00.000Z', 0, {}];
+  for (const evaluationAt of [...invalid, at.replace('.000Z', 'Z')]) {
+    await assert.rejects(acquire(() => assert.fail('invalid boundary must not request'), { evaluationAt }),
+      e => e.code === 'invalid_boundary');
+  }
+  for (const [route, key, code] of [
+    [listRoute(1), 'created_at', 'run_identity'], [listRoute(1), 'updated_at', 'run_identity'],
+    [listRoute(1), 'run_started_at', 'run_identity'],
+    [`${root}/actions/runs/1/attempts/1`, 'created_at', 'attempt_gap'],
+    [`${root}/actions/runs/1/attempts/1`, 'run_started_at', 'attempt_gap'],
+    [`${root}/actions/runs/1/attempts/1`, 'updated_at', 'attempt_gap'],
+    [`${root}/actions/runs/1/attempts/1/jobs?per_page=100&page=1`, 'started_at', 'job_identity'],
+    [`${root}/actions/runs/1/attempts/1/jobs?per_page=100&page=1`, 'completed_at', 'job_identity']]) {
+    for (const value of invalid) {
+      const base = fixture([run(1)]);
+      await assert.rejects(acquire(async (requested, options) => {
+        const response = await base.transport(requested, options);
+        if (requested === route) (response.data.workflow_runs?.[0] ?? response.data.jobs?.[0] ?? response.data)[key] = value;
+        return response;
+      }), e => e.code === code, `${key}: ${JSON.stringify(value)}`);
+    }
+  }
+});
+test('seconds retain half-open window endpoints and valid leap-day milliseconds', async () => {
+  const base = fixture([run(1, { created_at: windowStart.replace('.000Z', 'Z') }),
+    run(2, { created_at: at.replace('.000Z', 'Z') })]);
+  const result = await acquire(base.transport);
+  assert.deepEqual(result.runs.map(r => r.id), [1]);
+  assert.equal(result.runs[0].createdAt, windowStart);
+  const empty = fixture([]);
+  const leap = await acquire(empty.transport, { evaluationAt: '2024-02-29T12:34:56.123Z' });
+  assert.equal(leap.evaluationAt, '2024-02-29T12:34:56.123Z');
+});
+test('normalization does not hide different creation instants or reconciliation changes', async () => {
+  const base = fixture([run(1)]);
+  await assert.rejects(acquire(async (route, options) => {
+    const response = await base.transport(route, options);
+    if (route.endsWith('/attempts/1')) response.data.created_at = '2026-12-23T23:59:58Z';
+    return response;
+  }), e => e.code === 'attempt_gap');
+  let reads = 0;
+  await assert.rejects(acquire(async (route, options) => {
+    const response = await base.transport(route, options);
+    if (route.endsWith('/attempts/1')) response.data.run_started_at = ++reads === 1 ?
+      '2026-12-23T23:59:59Z' : '2026-12-23T23:59:59.001Z';
+    return response;
+  }), e => e.code === 'inventory_unreconciled');
+});
 test('paginates fixed authenticated routes and maps every exact attempt and job', async () => {
   const runs = Array.from({ length: 101 }, (_, n) => run(n + 1, { run_attempt: n === 0 ? 2 : 1 }));
   const { transport, calls } = fixture(runs);
