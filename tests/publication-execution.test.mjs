@@ -130,7 +130,9 @@ test('publish-check writes both validated artifacts and next collection acquires
         if (route.endsWith('/actions/artifacts?per_page=100&page=1')) return { status: 200, data: { artifacts: [metadata] } };
         if (route.endsWith('/actions/artifacts/999/zip')) return { status: 200, body: archive };
         assert.ok(route.endsWith('/actions/runs/101') || route.endsWith('/actions/runs/101/attempts/1'));
-        return { status: 200, data: { ...f.run, status: 'completed', conclusion: 'success' } };
+        const created_at = route.endsWith('/attempts/1') ?
+          f.run.created_at.replace('Z', '.000Z') : f.run.created_at;
+        return { status: 200, data: { ...f.run, created_at, status: 'completed', conclusion: 'success' } };
       } });
     assert.equal(acquired.state, 'accepted');
     assert.deepEqual(acquired.health, envelope.health);
