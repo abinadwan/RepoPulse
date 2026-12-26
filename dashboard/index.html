@@ -91,6 +91,12 @@ main { padding-block: clamp(1.25rem, 4vw, 2.75rem) var(--s6); }
 .hero h1 { margin-block-end: var(--s1); }
 #selectedRepo { color: var(--muted); overflow-wrap: anywhere; }
 .status-row { flex-wrap: wrap; margin-block-end: var(--s4); }
+.health-panel { margin-block-end: var(--s4); }
+.health-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(10rem,1fr)); gap:var(--s2); }
+.health-item { border:1px solid var(--border); border-radius:var(--r1); padding:var(--s2) var(--s3); background:var(--surface); }
+.health-item::before { content:'●'; margin-inline-end:.4rem; }
+.health-item[data-state="success"], .health-item[data-state="fresh"], .health-item[data-state="healthy"] { color:var(--brand); }
+.health-item[data-state="failed"], .health-item[data-state="critical"], .health-item[data-state="cancelled"], .health-item[data-state="timed_out"] { color:var(--alert); }
 .hero .status-row { margin: 0; }
 #status { font-size: var(--sm); color: var(--muted); }
 #status[data-kind] { display: flex; align-items: center; gap: var(--s2); border: 1px solid var(--border); border-radius: 1.5rem; background: var(--signal); color: var(--brand); padding: var(--s1) var(--s3); }
@@ -210,6 +216,7 @@ footer { border-block-start: 1px solid var(--border); padding-block: var(--s4) v
     <div><h1 id="pageTitle"></h1><p id="selectedRepo"><bdi></bdi></p></div>
     <div class="status-row"><p id="status" role="status"></p><button id="retry" type="button" hidden></button></div>
   </div>
+  <section class="panel health-panel" id="health" aria-labelledby="healthTitle"><div class="panel-head"><h2 id="healthTitle"></h2></div><div id="healthGrid" class="health-grid" role="list" aria-live="polite"></div><p class="subtle" id="healthHelp"></p></section>
   <section class="panel filters" id="filters" aria-label="Filters" hidden>
     <label><span id="repoLabel"></span><select id="repo"></select></label>
     <label><span id="compareLabel"></span><select id="compare"><option value=""></option></select></label>
@@ -251,7 +258,7 @@ const copy = {
     compareLabel: 'Compare with', none: 'No comparison', startLabel: 'From (UTC)', endLabel: 'To (UTC)',
     resetDates: 'Reset dates', exports: 'Dates and exports', exportReady: format => format + ' download started.',
     chartTitle: 'Daily traffic', axisNote: 'Events per day · UTC', caption: 'Daily observations (UTC)',
-    dateHead: 'Date', viewsHead: 'Views', clonesHead: 'Clones', coverage: 'Days with data',
+    dateHead: 'Date', viewsHead: 'Views', clonesHead: 'Clones', coverage: 'Measured days / eligible UTC days',
     uniqueViewsHead: 'Unique visitors', uniqueClonesHead: 'Unique cloners', partialObservation: 'Partial',
     metricLabel: 'Measure', totalMetrics: 'Total counts', uniqueMetrics: 'Daily uniques', uniqueAxis: 'Daily uniques · UTC',
     uniqueTotals: 'Sum of daily uniques', updated: 'Last successful update', stale: 'Update is overdue', fresh: 'Updated within 48 hours',
@@ -262,8 +269,9 @@ const copy = {
     comparisonTitle: 'Repository comparison', comparisonNote: 'Totals use the selected date range. Check the days with data for each repository before comparing totals.',
     gapNote: 'A gap or dash means an observation is missing. Zero is a recorded value.',
     chartHint: 'Hover, tap or use the arrow keys to inspect a date.',
-    coverageNote: (observed, span) => observed + ' of ' + span + ' days with an observation in the chart window.',
-    excluded: 'RepoPulse · Daily views and clones from a limited traffic feed. Dates use UTC.'
+    coverageNote: (viewsLabel, views, clonesLabel, clones, span) => 'Measured ' + viewsLabel + ': ' + views + ' of ' + span + ' eligible UTC days · measured ' + clonesLabel + ': ' + clones + ' of ' + span + '.',
+    coverageUnknown: 'Coverage unknown: approved publication start is unavailable.',
+    excluded: 'RepoPulse · Daily views and clones from a limited traffic feed. Dates use UTC.', healthTitle: 'Operational health', healthHelp: 'Execution success does not prove that every traffic observation is complete. Traffic coverage remains separate; gaps are not zero.', healthOverall: 'Overall', healthFreshness: 'Data freshness', healthCollection: 'Collection', healthDeployment: 'Deployment', healthPipeline: 'Pipeline', healthy: 'Healthy', degraded: 'Degraded', critical: 'Critical', unknown: 'Unknown', fresh: 'Fresh', stale: 'Stale', failed: 'Failed', success: 'Success', cancelled: 'Cancelled', timed_out: 'Timed out', skipped: 'Not run', rate: 'success rate'
   },
   ar: {
     skip: 'انتقل إلى لوحة المعلومات', pageTitle: 'حركة المستودعات', langLabel: 'اللغة', themeLabel: 'المظهر',
@@ -271,7 +279,7 @@ const copy = {
     compareLabel: 'المقارنة مع', none: 'بدون مقارنة', startLabel: 'من (UTC)', endLabel: 'إلى (UTC)',
     resetDates: 'مسح التواريخ', exports: 'التواريخ والتصدير', exportReady: format => 'بدأ تنزيل ملف ' + format + '.',
     chartTitle: 'الحركة اليومية', axisNote: 'العمليات لكل يوم · UTC', caption: 'القياسات اليومية (UTC)',
-    dateHead: 'التاريخ', viewsHead: 'المشاهدات', clonesHead: 'عمليات الاستنساخ', coverage: 'الأيام ذات البيانات',
+    dateHead: 'التاريخ', viewsHead: 'المشاهدات', clonesHead: 'عمليات الاستنساخ', coverage: 'أيام القياس / الأيام المؤهلة بتوقيت UTC',
     uniqueViewsHead: 'الزوّار الفريدون', uniqueClonesHead: 'المستنسخون الفريدون', partialObservation: 'جزئي',
     metricLabel: 'المقياس', totalMetrics: 'إجمالي العمليات', uniqueMetrics: 'القيم الفريدة يوميًا', uniqueAxis: 'القيم الفريدة يوميًا · UTC',
     uniqueTotals: 'مجموع القيم الفريدة يوميًا', updated: 'آخر تحديث ناجح', stale: 'تأخّر تحديث البيانات', fresh: 'حُدّثت خلال ٤٨ ساعة',
@@ -282,8 +290,9 @@ const copy = {
     comparisonTitle: 'مقارنة المستودعات', comparisonNote: 'تخصّ الإجماليات الفترة المحدّدة. قبل مقارنة الإجماليات، راجع عدد الأيام ذات البيانات لكل مستودع.',
     gapNote: 'تشير الفجوة أو الشرطة إلى غياب القياس. الصفر قيمة مسجّلة.',
     chartHint: 'أشِر إلى تاريخ أو اضغط عليه أو استخدم مفاتيح الأسهم لاستعراضه.',
-    coverageNote: (observed, span) => 'تتوفّر قياسات في ' + observed + ' من أصل ' + span + ' يومًا في نطاق الرسم.',
-    excluded: 'RepoPulse · المشاهدات وعمليات الاستنساخ اليومية من موجز حركة محدود. جميع التواريخ بتوقيت UTC.'
+    coverageNote: (viewsLabel, views, clonesLabel, clones, span) => 'أيام ' + viewsLabel + ' المقاسة: ' + views + ' من أصل ' + span + ' يومًا مؤهلًا بتوقيت UTC · أيام ' + clonesLabel + ' المقاسة: ' + clones + ' من أصل ' + span + '.',
+    coverageUnknown: 'تغطية البيانات غير معروفة: نطاق النشر المؤهل غير متاح.',
+    excluded: 'RepoPulse · المشاهدات وعمليات الاستنساخ اليومية من موجز حركة محدود. جميع التواريخ بتوقيت UTC.', healthTitle: 'الصحة التشغيلية', healthHelp: 'نجاح التنفيذ لا يثبت اكتمال كل ملاحظات الزيارات. تظل تغطية الزيارات منفصلة؛ والفجوات ليست صفراً.', healthOverall: 'الحالة العامة', healthFreshness: 'حداثة البيانات', healthCollection: 'الجمع', healthDeployment: 'النشر', healthPipeline: 'المسار', healthy: 'سليم', degraded: 'متدهور', critical: 'حرج', unknown: 'غير معروف', fresh: 'حديث', stale: 'قديم', failed: 'فشل', success: 'نجاح', cancelled: 'ملغى', timed_out: 'انتهت المهلة', skipped: 'لم يُشغّل', rate: 'معدل النجاح'
   }
 };
 
@@ -307,7 +316,8 @@ const shape = (value, keys) => value && typeof value === 'object' && !Array.isAr
 const count = value => value === null || (Number.isSafeInteger(value) && value >= 0);
 function validate(value) {
   if (liveFeedValidator) return liveFeedValidator(value);
-  if (!shape(value,['schemaVersion','datasetKind','repositories']) || value.schemaVersion !== 1 || !['synthetic','approved-public'].includes(value.datasetKind) || !Array.isArray(value.repositories) || value.repositories.length > 100) throw Error();
+  if (!shape(value,['schemaVersion','datasetKind','repositories']) && !shape(value,['schemaVersion','datasetKind','health','repositories']) || value.schemaVersion !== 1 || !['synthetic','approved-public'].includes(value.datasetKind) || !Array.isArray(value.repositories) || value.repositories.length > 100) throw Error();
+  const h=value.health; if (h && (!['healthy','degraded','critical','unknown'].includes(h.overall) || !['fresh','stale','critical','unknown'].includes(h.freshness) || !h.latest || !h.rates || !['collection','deployment','pipeline'].every(k=>['success','failed','cancelled','timed_out','skipped','unknown'].includes(h.latest[k])))) throw Error();
   const labels=new Set();
   for (const repo of value.repositories) {
     if (!shape(repo,['label','daily']) || typeof repo.label !== 'string' || !repo.label.trim() || repo.label.length > 100 || labels.has(repo.label) || !Array.isArray(repo.daily) || repo.daily.length > 3660) throw Error();
@@ -531,6 +541,19 @@ function summarize(rows, key) {
   return { total, days };
 }
 
+function coverageForRange(rows, start, end, eligibleStart, eligibleEnd) {
+  if (!eligibleStart || !eligibleEnd) return null;
+  const first = start && start > eligibleStart ? start : eligibleStart;
+  const last = end && end < eligibleEnd ? end : eligibleEnd;
+  if (first > last) return null;
+  const days = 1 + Math.round((Date.parse(last) - Date.parse(first)) / 86_400_000);
+  const selected = rows.filter(row => row.date >= first && row.date <= last);
+  return { days, views: selected.filter(row => row.views !== null).length,
+    clones: selected.filter(row => row.clones !== null).length,
+    uniqueViews: selected.filter(row => row.uniqueViews !== null).length,
+    uniqueClones: selected.filter(row => row.uniqueClones !== null).length };
+}
+
 function selectRange(rows, start, end) {
   return rows.filter(row => (!start || row.date >= start) && (!end || row.date <= end));
 }
@@ -561,9 +584,12 @@ function renderComparison(selected, comparison, compared, formats) {
     const largest = primary.total > secondary.total ? primary.total : secondary.total;
     for (const [index, entry] of [primary, secondary].entries()) {
       const repository = index === 0 ? selected : comparison;
+      const coverage = coverageForRange(index === 0 ? current : compared, $('start').value, $('end').value,
+        repository?.eligibleStart ?? null, feed?.schemaVersion === 2 ? feed.updatedAt.slice(0, 10) : null);
       const item = textElement('div', '', 'compare-entry');
       item.append(textElement('bdi', repository.label),
-        textElement('p', (entry.days ? number.format(entry.total) : '—') + ' · ' + t.coverage + ': ' + number.format(entry.days)));
+        textElement('p', (entry.days ? number.format(entry.total) : '—') + ' · ' + t.coverage + ': ' +
+          (coverage ? number.format(coverage[key]) + ' / ' + number.format(coverage.days) : t.coverageUnknown)));
       if (largest) {
         const track = textElement('div', '', index ? 'track secondary' : 'track');
         const bar = document.createElement('span');
@@ -593,7 +619,7 @@ function render() {
   document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
   for (const id of ['skip', 'pageTitle', 'langLabel', 'themeLabel', 'repoLabel', 'compareLabel', 'startLabel',
     'endLabel', 'resetDates', 'chartTitle', 'axisNote', 'gapNote', 'caption', 'dateHead', 'viewsHead', 'clonesHead',
-    'excluded', 'retry', 'metricLabel', 'uniqueViewsHead', 'uniqueClonesHead']) $(id).textContent = t[id];
+    'excluded', 'retry', 'metricLabel', 'uniqueViewsHead', 'uniqueClonesHead', 'healthTitle', 'healthHelp']) $(id).textContent = t[id];
   $('filters').setAttribute('aria-label', t.filters);
   $('exports').setAttribute('aria-label', t.exports);
   $('compare').options[0].textContent = t.none;
@@ -610,7 +636,7 @@ function render() {
       dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC', calendar: 'gregory'
     }).format(Date.parse(feed.updatedAt));
     $('feedFreshness').textContent = t.updated + ': ' + timestamp + ' UTC · ' +
-      (Date.now() - Date.parse(feed.updatedAt) > 48 * 3_600_000 ? t.stale : t.fresh);
+      (Date.now() - Date.parse(feed.updatedAt) > 48 * 3_600_000 ? t.stale : t.fresh) + ' · 48 hours';
     $('axisNote').textContent = metrics === uniques ? t.uniqueAxis : t.axisNote;
   }
 
@@ -632,6 +658,22 @@ function render() {
   $('status').textContent = phase === 'ready' ? t[feed.datasetKind] : t[phase];
   $('status').dataset.state = phase;
   $('status').toggleAttribute('data-kind', phase === 'ready');
+  const health = feed?.health;
+  const healthGrid = $('healthGrid');
+  healthGrid.replaceChildren();
+  if (health) {
+    const items = [[t.healthOverall, health.overall], [t.healthFreshness, health.freshness],
+      [t.healthCollection, health.latest.collection], [t.healthDeployment, health.latest.deployment], [t.healthPipeline, health.latest.pipeline]];
+    for (const [label, value] of items) {
+      const item = textElement('div', label + ': ' + (t[value] ?? value), 'health-item');
+      item.dataset.state = value; item.setAttribute('role', 'listitem'); healthGrid.append(item);
+    }
+    for (const key of ['collection', 'deployment', 'pipeline']) {
+      const value = health.rates?.[key];
+      const item = textElement('div', (t['health' + key[0].toUpperCase() + key.slice(1)] ?? key) + ' ' + t.rate + ': ' + (value ? `${value.successful}/${value.eligible}` : '—'), 'health-item');
+      item.dataset.state = value ? 'success' : 'unknown'; item.setAttribute('role', 'listitem'); healthGrid.append(item);
+    }
+  }
   $('retry').hidden = phase !== 'error';
   $('filters').hidden = !selected;
   $('rangeMessage').textContent = phase !== 'ready' ? '' : !selected ? t.noRepos : !valid ? t.range : current.length ? '' : t.empty;
@@ -650,13 +692,16 @@ function render() {
   const comparison = valid && $('compare').value !== '' ? feed.repositories[Number($('compare').value)] : null;
   renderComparison(selected, comparison, comparison ? selectRange(comparison.daily, start, end) : [], formats);
 
+  const eligibleStart = selected?.eligibleStart ?? null;
+  const eligibleEnd = feed?.schemaVersion === 2 ? feed.updatedAt.slice(0, 10) : null;
+  const coverage = selected && valid ? coverageForRange(current, start, end, eligibleStart, eligibleEnd) : null;
   const cards = [];
   if (selected && valid) {
     for (const key of trafficMetrics()) {
       const { total, days } = summarize(current, key);
       const card = textElement('article', '', 'metric ' + seriesStyle(key));
       card.append(textElement('h2', t[key + 'Head'] + (uniques.includes(key) ? ' · ' + t.uniqueTotals : '')), textElement('strong', days ? number.format(total) : '—'),
-        textElement('small', t.coverage + ': ' + number.format(days)));
+        textElement('small', t.coverage + ': ' + (coverage ? number.format(coverage[key]) + ' / ' + number.format(coverage.days) : t.coverageUnknown)));
       cards.push(card);
     }
   }
@@ -671,10 +716,10 @@ function render() {
     records.append(tr);
   }
   $('rows').replaceChildren(records);
-  if (current.length) {
-    const chartDays = 1 + Math.round((Date.parse(current.at(-1).date) - Date.parse(current[0].date)) / day);
-    $('coverageNote').textContent = t.coverageNote(number.format(current.length), number.format(chartDays));
-  }
+  $('coverageNote').textContent = selected && valid ? coverage && coverage.days
+    ? t.coverageNote(t[metrics[0] + 'Head'], number.format(coverage[metrics[0]]),
+      t[metrics[1] + 'Head'], number.format(coverage[metrics[1]]), number.format(coverage.days))
+    : t.coverageUnknown : '';
   draw(current, formats);
 }
 

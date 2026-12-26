@@ -8,11 +8,11 @@
 
 [![Live Dashboard](https://img.shields.io/badge/Open-Live%20Dashboard-2EA44F?style=for-the-badge&logo=github)](https://abinadwan.github.io/RepoPulse/)
 
-The live site runs the current production deployment; the v0.1.2 self-monitoring/reliability candidate is not yet published or activated.
+The live site runs the current v0.1.2 production deployment; the v0.1.3 health candidate is not yet integrated, operationally accepted or published.
 
 **Keep a longer view of your GitHub traffic.** RepoPulse records daily views and clones before GitHub's rolling 14-day window moves on. Explore and compare that retained history in a bilingual dashboard, with per-metric coverage and CSV or JSON exports.
 
-[Live Dashboard](https://abinadwan.github.io/RepoPulse/) · [Local Demo](#quick-start) · [Self-hosted Installation](docs/INSTALLATION.md) · [Configure targets](docs/CONFIGURATION.md) · [v0.1.2 candidate notes](docs/RELEASE-v0.1.2.md)
+[Live Dashboard](https://abinadwan.github.io/RepoPulse/) · [Local Demo](#quick-start) · [Self-hosted Installation](docs/INSTALLATION.md) · [Configure targets](docs/CONFIGURATION.md) · [v0.1.3 candidate notes](docs/RELEASE-v0.1.3.md)
 
 ![JavaScript ESM](https://img.shields.io/badge/JavaScript-ESM-F7DF1E?logo=javascript&logoColor=black)
 ![Node.js 24 / 26 LTS](https://img.shields.io/badge/Node.js-24%20%7C%2026%20LTS-339933?logo=nodedotjs&logoColor=white)
@@ -24,7 +24,7 @@ The live site runs the current production deployment; the v0.1.2 self-monitoring
 
 ## Dashboard
 
-Open the [Live Dashboard](https://abinadwan.github.io/RepoPulse/) to see the current production site, or use the [Local Demo](#quick-start) for a credential-free synthetic preview. For a [self-hosted installation](docs/INSTALLATION.md), the published v0.1.1 architecture uses one GitHub repository for collection, approved JSON history and Pages. The v0.1.2 candidate adds a separately gated opt-in to monitor the installation repository; the target collector never writes to monitored repositories.
+Open the [Live Dashboard](https://abinadwan.github.io/RepoPulse/) to see the current production site, or use the [Local Demo](#quick-start) for a credential-free synthetic preview. The published v0.1.2 source retains one repository for collection, approved JSON history and Pages, with separately gated self-monitoring; the target collector never writes to monitored repositories. The v0.1.3 candidate adds bounded operational health and corrected coverage, but the production site is not evidence of those candidate features until separately accepted.
 
 - **Inspect daily traffic.** See views, clones and daily unique counts where available. Gaps distinguish missing observations from zeroes.
 - **Compare repositories.** Apply one date range and check how many days each metric covers before comparing totals.
@@ -119,7 +119,7 @@ Read the [analytics rules](docs/ANALYTICS_RULES.md) and [API contracts](docs/API
 - [Architecture](docs/ARCHITECTURE.md) · [Design and brand assets](docs/DESIGN.md) · [Roadmap](ROADMAP.md) · [Changelog](CHANGELOG.md)
 - [Security model](docs/SECURITY_MODEL.md) · [Report a vulnerability privately](SECURITY.md)
 - [Contributing](CONTRIBUTING.md) · [Code of conduct](CODE_OF_CONDUCT.md) · [MIT license](LICENSE)
-- [v0.1.2 candidate notes](docs/RELEASE-v0.1.2.md) · [Release process](docs/RELEASE_PROCESS.md) · [CI optimization audit](docs/audits/TEST_SUITE_CI_OPTIMIZATION.md) · [Test inventory](docs/audits/TEST_INVENTORY.md)
+- [v0.1.3 candidate notes](docs/RELEASE-v0.1.3.md) · [v0.1.2 release notes](docs/RELEASE-v0.1.2.md) · [Release process](docs/RELEASE_PROCESS.md) · [CI optimization audit](docs/audits/TEST_SUITE_CI_OPTIMIZATION.md) · [Test inventory](docs/audits/TEST_INVENTORY.md)
 - [Historical migration](docs/INSTALLATION.md#offline-migration) · [Recovery and rollback](docs/INSTALLATION.md#recovery-and-rollback)
 
 ---

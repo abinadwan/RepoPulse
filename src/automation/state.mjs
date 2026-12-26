@@ -38,7 +38,7 @@ async function bounded(response, limit) {
   return bytes.subarray(0, size);
 }
 
-export function stateStore({ repository, repositoryId, token, expectedMain, transport = fetch }) {
+export function stateStore({ repository, repositoryId, token, expectedMain, transport = fetch, now = Date.now }) {
   const slug = repositorySlug(repository), base = `https://api.github.com/repos/${repository}`;
   check(typeof repositoryId === 'string' && /^[1-9]\d{0,15}$/.test(repositoryId) && Number.isSafeInteger(Number(repositoryId)));
   check(typeof token === 'string' && /^[!-~]{1,4096}$/.test(token));
@@ -103,7 +103,7 @@ export function stateStore({ repository, repositoryId, token, expectedMain, tran
     return { history, revision };
   }
   const post = (route, body) => request(`/git/${route}`, { method: 'POST', body });
-  async function save(history, revision) {
+  async function save(history, revision, observe = {}) {
     check(revision === null || sha(revision));
     const snapshot = structuredClone(history);
     const bytes = canonical(snapshot);
@@ -114,6 +114,7 @@ export function stateStore({ repository, repositoryId, token, expectedMain, tran
       assertRetained(current.history, snapshot);
       if (isDeepStrictEqual(current.history, snapshot)) {
         check(await readRef(false) === revision);
+        observe.reused?.();
         return revision;
       }
     }
@@ -129,9 +130,23 @@ export function stateStore({ repository, repositoryId, token, expectedMain, tran
     const result = revision === null ? await post('refs', { ref, sha: commit.sha }) :
       await request(`/git/${ref}`, { method: 'PATCH', body: { sha: commit.sha, force: false } });
     check(revisionOf(result) === commit.sha);
+    observe.persisted?.();
     const saved = await load();
     check(saved.revision === commit.sha && isDeepStrictEqual(saved.history, snapshot));
+    observe.readback?.();
     return commit.sha;
   }
-  return { load, save, head: () => readRef(false), checkMain };
+  async function saveObserved(history, revision) {
+    let persistedAt = null, readbackAt = null, reused = false;
+    const saved = await save(history, revision, {
+      persisted: () => { persistedAt = new Date(now()).toISOString(); },
+      readback: () => { readbackAt = new Date(now()).toISOString(); },
+      reused: () => { reused = true; }
+    });
+    if (reused) return { revision: saved, readbackRevision: saved, persistedAt: null,
+      readbackAt: new Date(now()).toISOString(), wrote: false };
+    check(persistedAt !== null && readbackAt !== null && Date.parse(persistedAt) <= Date.parse(readbackAt));
+    return { revision: saved, readbackRevision: saved, persistedAt, readbackAt, wrote: true };
+  }
+  return { load, save, saveObserved, head: () => readRef(false), checkMain };
 }

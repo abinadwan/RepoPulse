@@ -11,7 +11,7 @@ Work in focused batches of one to three related tasks, with a reviewable result 
 | P00 — planning and baseline | Reconcile merged code with the historical checkpoint and define small batches, interfaces, evidence, and approval boundaries. | Owner accepts scope and ordering; no implementation or release is implied. |
 | P01 — self-monitoring | Safely observe the installation repository's own traffic with explicit opt-in while retaining the default exclusion. | Explicit architecture and permission decision, synthetic isolation tests, independent privacy/security review before opt-in live use. |
 | P02 — reliability | Make collection, state writes, replay, failure visibility, and recovery dependable. | Failure and concurrency cases pass; history is never silently reset or truncated. |
-| P03 — system health | Define and surface freshness, coverage, failure, and pipeline health without leaking private configuration. | Synthetic health signals match observed states and missing data is not called zero. |
+| P03 — system health | For v0.1.3, define and surface data freshness, data coverage, collection/deployment and pipeline health, failure visibility and privacy-safe reporting. Correct chart coverage and align available, partial, missing and genuine-zero observations with KPI coverage and English/Arabic terminology. | Synthetic health and coverage signals match observed states, chart/KPI claims agree, and missing data is not called zero. |
 | P04 — installation | Make new installation, migration, and upgrades reproducible and safe. | Documentation rehearsal verifies both fresh and migrating paths; no real migration without approval. |
 | P05 — security | Threat-model the expanded scope and independently verify credentials, publication, rendering, and provenance. | No unresolved material security finding and explicit privacy/disclosure decision. |
 | Phase 2 — extended collection | Evaluate Stars, Forks, Subscribers, referrers, popular paths and repository metadata; implement approved daily snapshots, growth/rates, storage and export. | Each selected metric has fixtures, contract and disclosure approval; no default expansion of live collection. |
@@ -24,12 +24,15 @@ Work in focused batches of one to three related tasks, with a reviewable result 
 
 ## Cross-phase rules
 
+- **Release order:** v0.1.2 P01/P02; v0.1.3 P03 System Health plus the approved coverage accuracy correction; v0.1.4 P04; v0.1.5 P05; v0.2.x extended collection; v0.3.x advanced dashboard; v0.4.x development analytics; v0.5.x release analytics; v0.6.x repository health; v0.7.x momentum and scoring; v1.0.0 stable. This addition does not expand later phases or constitute a separate patch release.
+- P03 implementation waits for the first scheduled collection and dependent deployment after v0.1.2 self-monitoring activation to pass independent production verification, or a separately recorded owner exception. Manual dispatch is not substitute evidence. Roadmap preparation is permitted while that gate is pending.
+
 - Current traffic-only behavior remains the baseline. Additional repository or metric collection is not implicitly authorized by this roadmap. P01's implemented self-monitoring opt-in retains default exclusion; shipping its source never authorizes live activation or broadens the writer's authority.
 - State and Pages are public; approval covers numeric repository ID, label, views, clones, daily uniques, observation states and dates from `publishFrom`. A later exclusion cannot retract prior commits. Never commit real metrics, private imports, credentials, configuration, or logs.
 - Treat GitHub's rolling traffic window, missing versus measured-zero observations, daily-unique sums, identity and visibility checks, replay and concurrent-write behavior as hard invariants. See [REQUIREMENTS.md](REQUIREMENTS.md), [ANALYTICS_RULES.md](ANALYTICS_RULES.md), and [SECURITY_MODEL.md](SECURITY_MODEL.md).
 - Test behavior first where practical; record candidate, environment, command and actual result. Fixture passes cannot certify live grants, scheduling, migration, deployment, or a release.
 
-## Feature map (planned release scopes; P01/P02 are development-integrated, not yet published in v0.1.2)
+## Feature map (planned scope; historical completed work is recorded in progress)
 
 - **Phase 1 / v0.1.x:** Target v0.1.2: P01 explicit own-repository opt-in and P02 collection/recovery reliability; target v0.1.3: P03 collection/deployment health; target v0.1.4: P04 English/Arabic installation and upgrade; target v0.1.5: P05 stability/security verification. Additional scope requires separate approval. Each target is a planned milestone, not a published release.
 - **Phase 2 / v0.2.x:** Stars, forks, actual subscribers, referrers, paths, repository metadata, daily snapshots and growth, API rate-limit and storage growth monitoring, extended CSV/JSON. Version schemas, preserve history and record per-metric coverage; never reinterpret a rolling 14-day top list as daily observations.
