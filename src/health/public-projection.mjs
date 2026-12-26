@@ -15,7 +15,7 @@ const metric = value => object(value) && ['available', 'partial', 'missing', 'un
   (value.value === null || Number.isSafeInteger(value.value) && value.value >= 0) ?
   { state: value.state, value: value.value } : { state: 'unknown', value: null };
 
-export function projectPublicHealth({ health, asOf = null } = {}) {
+export function projectPublicHealth({ health, asOf = null, historicalFacts = null } = {}) {
   if (!object(health)) throw new TypeError('Invalid health result');
   const latest = object(health.latest) ? health.latest : {};
   const rates = object(health.rates) ? health.rates : {};
@@ -32,7 +32,9 @@ export function projectPublicHealth({ health, asOf = null } = {}) {
     collection === 'unknown' || deployment === 'unknown' || pipeline === 'unknown' || freshnessStatus === 'unknown' ? 'unknown' : 'degraded';
   const result = {
     overall, freshness: freshnessStatus,
-    lastSuccessfulCollectionAt: stamp(health.lastSuccessfulCollectionAt) && latest.collection === 'success' ? health.lastSuccessfulCollectionAt : null,
+    lastSuccessfulCollectionAt: observed && (latest.collection === 'success' ||
+      ageHours !== null && historicalFacts?.collection?.completedAt === health.lastSuccessfulCollectionAt) ?
+      health.lastSuccessfulCollectionAt : null,
     lastSuccessfulDeploymentAt: stamp(health.lastSuccessfulDeploymentAt) ? health.lastSuccessfulDeploymentAt : null,
     latest: { collection, deployment, pipeline },
     rates: { collection: ratesCurrent ? rate(rates.collection) : null, deployment: ratesCurrent ? rate(rates.deployment) : null, pipeline: ratesCurrent ? rate(rates.pipeline) : null }

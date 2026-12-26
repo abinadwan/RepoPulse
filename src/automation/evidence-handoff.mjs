@@ -7,6 +7,10 @@ import { verifyPostDeployment } from '../health/post-deployment.mjs';
 import { resolveDeploymentIdentity } from '../health/deployment-identity.mjs';
 import { calculateOperationalHealth } from '../health/operational-integration.mjs';
 import { acquireOperationalInventory, OperationalInventoryError } from '../health/operational-inventory.mjs';
+import { normalizeApiTimestamp } from '../health/api-timestamp.mjs';
+import { acquireHistoricalHealth, acquireHistoricalModes, listHistoricalArtifacts } from '../health/historical-artifacts.mjs';
+import { matchHistoricalFacts } from '../health/operational-history.mjs';
+import { readHistoricalArtifact } from '../health/historical-transport.mjs';
 
 const positive = x => Number.isSafeInteger(x) && x > 0;
 const sha = x => typeof x === 'string' && /^[a-f0-9]{40}$/.test(x);
@@ -225,6 +229,36 @@ export async function executeEvidenceHandoff({ env = process.env, stage = proces
       });
       inventory.asOfVerified = false;
       const inventoryEndedAt = new Date(now()).toISOString();
+      const historySignal = AbortSignal.timeout(10000);
+      const readHistory = route => readHistoricalArtifact(route, env.GITHUB_TOKEN, historySignal, transport);
+      // A failed optional history read cannot attest to historical eligibility.
+      const artifacts = await listHistoricalArtifacts(readHistory).catch(() => null);
+      const [prior, olderModes] = await Promise.all([
+        acquireHistoricalHealth({ currentRunId: context.runId, now, transport: readHistory, artifacts }),
+        acquireHistoricalModes({ currentRunId: context.runId, inventory, artifacts, transport: readHistory })
+      ]);
+      for (const [key, mode] of olderModes) manualModes.set(key, mode);
+      const collectionProofs = new Map(), publicationProofs = new Map();
+      let lastVerifiedCollectionAt = null;
+      const priorFacts = matchHistoricalFacts(prior, inventory);
+      if (priorFacts) {
+        const { collection, publication } = priorFacts;
+        const { runId, attempt, headSha, workflowId } = prior.context;
+        const key = `${runId}:${attempt}`;
+        if (collection) {
+          collectionProofs.set(key, { verified: true, revisionMatches: true, readback: true,
+            wrote: collection.wrote, persistedAt: collection.persistedAt, readbackAt: collection.readbackAt });
+          lastVerifiedCollectionAt = { key, verified: true, completedAt: collection.completedAt };
+          if (collection.manualMode && !manualModes.has(key)) manualModes.set(key, { verified: true, runId, attempt, headSha,
+            workflowId, mode: collection.manualMode });
+        }
+        if (collection && publication) {
+          const digest = publication.feedDigest;
+          publicationProofs.set(key, { verified: true, generated: digest, uploaded: digest, deployed: digest,
+            served: digest, deploymentSucceeded: true, revisionMatches: true,
+            deploymentIdMatches: true, servedVerified: true });
+        }
+      }
       checkpoint = 'served-feed';
       const verdict = await verifyPostDeployment({ context: contextForCheck, evidence,
         metadata: { repository, run, workflow, jobs: jobsPage.jobs,
@@ -235,8 +269,21 @@ export async function executeEvidenceHandoff({ env = process.env, stage = proces
         metadata: { repository, run, workflow, jobs: jobsPage.jobs, artifacts: artifactsPage.artifacts },
         publication: verdict, handoff, inventory,
         observationStartedAt: inventoryStartedAt, observationEndedAt: inventoryEndedAt, manualModes,
+        collectionProofs, publicationProofs, lastVerifiedCollectionAt,
         evaluationAt });
-      const envelope = { schemaVersion: 1, purpose: 'verified-operational-health',
+      const persistence = evidence.persistence;
+      const provenance = verdict.provenance;
+      const deployCompletedAt = normalizeApiTimestamp(jobsPage.jobs.find(job => job.id === provenance?.deploymentJobId)?.completed_at);
+      const facts = {
+        collection: internal.facts.collectionVerified ? { jobId: context.jobId, revision: persistence.revision,
+          wrote: persistence.wrote, persistedAt: persistence.persistedAt, readbackAt: persistence.readbackAt,
+          completedAt: internal.facts.collectionCompletedAt, manualMode: evidence.mode?.mode ?? null } : null,
+        publication: internal.facts.publicationVerified && deployCompletedAt !== null ? {
+          jobId: provenance.deploymentJobId, deploymentId: provenance.deploymentId, artifactId: provenance.artifactId,
+          collectionJobId: provenance.collectionJobId, feedDigest: provenance.feedDigest, completedAt: deployCompletedAt,
+          servedAt: provenance.servedAt, source: provenance.source } : null
+      };
+      const envelope = { schemaVersion: 2, purpose: 'verified-operational-health', facts,
          context: { repository: 'abinadwan/RepoPulse', repositoryId: contextForCheck.repositoryId,
            workflowId: contextForCheck.workflowId, runId: contextForCheck.runId, attempt: contextForCheck.attempt,
            headSha: contextForCheck.headSha },
@@ -254,7 +301,7 @@ export async function executeEvidenceHandoff({ env = process.env, stage = proces
     // Report only fixed labels, even when a dependency throws an arbitrary error.
     const code = checkpoint === 'inventory' && error instanceof OperationalInventoryError &&
       ['run_identity', 'attempt_gap', 'job_identity', 'inventory_unreconciled', 'authentication',
-        'upstream', 'transport', 'deadline'].includes(error.code) ? error.code : 'stage_failed';
+        'upstream', 'transport', 'deadline', 'workflow_definition', 'search_limit'].includes(error.code) ? error.code : 'stage_failed';
     diagnostic(`Evidence handoff failed: ${checkpoint} (${code})`);
     return { ok: false, stage: checkpoint, code };
   }

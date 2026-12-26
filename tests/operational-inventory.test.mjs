@@ -18,7 +18,10 @@ function fixture(runs, overrides = {}) {
     const match = /page=(\d+)$/.exec(route);
     const page = Number(match?.[1]);
     let data;
-    if (route.includes('/workflows/')) {
+    if (route.includes('/contents/')) {
+      data = { type: 'file', path: '.github/workflows/live-pages.yml',
+        sha: '241ad5ca58b6a35169e930418c01f7769931a330' };
+    } else if (route.includes('/actions/workflows/')) {
       const filtered = runs.filter(r => Date.parse(r.created_at) >= Date.parse(windowStart) && Date.parse(r.created_at) <= Date.parse(at));
       data = { total_count: filtered.length,
         workflow_runs: filtered.slice((page - 1) * 100, page * 100) };
@@ -45,12 +48,12 @@ test('normalizes API UTC seconds and milliseconds before identity and reconcilia
   let pass = 0;
   const result = await acquire(async (route, options) => {
     const response = structuredClone(await base.transport(route, options));
-    if (route.includes('/workflows/')) pass++;
+    if (route.includes('/actions/workflows/')) pass++;
     const records = response.data.workflow_runs ?? response.data.jobs ?? [response.data];
     for (const record of records) {
       if (response.data.jobs) Object.assign(record, { started_at: started, completed_at: completed });
       // Listing and exact attempts deliberately use different equivalent forms.
-      if (pass === 1 ? route.includes('/workflows/') || !!response.data.jobs : !route.includes('/workflows/')) {
+      if (pass === 1 ? route.includes('/actions/workflows/') || !!response.data.jobs : !route.includes('/actions/workflows/')) {
         for (const key of ['created_at', 'updated_at', 'run_started_at', 'started_at', 'completed_at']) {
           if (record[key]) record[key] = record[key].replace('.000Z', 'Z');
         }
@@ -62,10 +65,10 @@ test('normalizes API UTC seconds and milliseconds before identity and reconcilia
   assert.equal(result.runs[0].createdAt, created);
   assert.equal(result.runs[0].updatedAt, completed);
   assert.equal(result.runs[0].attempts[0].startedAt, started);
-  assert.equal(result.runs[0].attempts[0].completedAt, completed);
+  assert.equal(result.runs[0].attempts[0].completionUpperBoundAt, completed);
   assert.equal(result.runs[0].attempts[0].jobs[0].startedAt, started);
   assert.equal(result.runs[0].attempts[0].jobs[0].completedAt, completed);
-  assert.ok(base.calls.filter(([route]) => route.includes('/workflows/')).every(([route]) => route === listRoute(1)));
+  assert.ok(base.calls.filter(([route]) => route.includes('/actions/workflows/')).every(([route]) => route === listRoute(1)));
 });
 test('strict UTC timestamp grammar rejects rollover, offsets and unsupported precision', async () => {
   const invalid = ['2026-02-30T00:00:00Z', '2026-12-24T24:00:00Z', '2026-12-23T23:59:60Z',
@@ -104,6 +107,44 @@ test('seconds retain half-open window endpoints and valid leap-day milliseconds'
   const leap = await acquire(empty.transport, { evaluationAt: '2024-02-29T12:34:56.123Z' });
   assert.equal(leap.evaluationAt, '2024-02-29T12:34:56.123Z');
 });
+test('binds first attempts and reruns with distinct logical and attempt creation instants', async () => {
+  const logical = '2026-12-18T11:47:50Z';
+  const rerun = '2026-12-18T11:50:53Z';
+  const first = '2026-12-17T15:53:37Z';
+  const base = fixture([run(1, { created_at: logical, run_attempt: 2 }), run(2, { created_at: first })], {
+    [`${root}/actions/runs/1/attempts/2`]: run(1, { run_attempt: 2, created_at: rerun,
+      run_started_at: '2026-12-18T11:50:52Z', updated_at: '2026-12-18T11:51:16Z' }),
+    [`${root}/actions/runs/2/attempts/1`]: run(2, { created_at: '2026-12-17T15:53:38Z',
+      run_started_at: first })
+  });
+  const result = await acquire(base.transport);
+  assert.equal(result.runs[0].createdAt, '2026-12-18T11:47:50.000Z');
+  assert.equal(result.runs[0].attempts[1].createdAt, '2026-12-18T11:50:53.000Z');
+  assert.equal(result.runs[1].attempts[0].createdAt, '2026-12-17T15:53:38.000Z');
+});
+
+test('accepts pinned legacy build deployments without classifying them as collection', async () => {
+  const key = `${root}/contents/.github/workflows/live-pages.yml?ref=${'a'.repeat(40)}`;
+  const jobs = [ { id: 91, run_id: 1, run_attempt: 1, name: 'build',
+    status: 'completed', conclusion: 'success' } ];
+  const base = fixture([run(1, { event: 'workflow_dispatch' })], {
+    [key]: { type: 'file', path: '.github/workflows/live-pages.yml', sha: '989e84b77d4897073780948686bbbc6e210529bd' },
+    [`${root}/actions/runs/1/attempts/1/jobs?per_page=100&page=1`]: { total_count: 1, jobs }
+  });
+  const result = await acquire(base.transport);
+  assert.equal(result.runs[0].workflowRole, 'legacy');
+  assert.equal(result.runs[0].attempts[0].jobs[0].name, 'build');
+  assert.equal(base.calls.filter(([route]) => route === key).length, 1);
+});
+
+test('unknown pinned workflow definitions do not authorize historical job roles', async () => {
+  const base = fixture([run(1)], {
+    [`${root}/contents/.github/workflows/live-pages.yml?ref=${'a'.repeat(40)}`]:
+      { type: 'file', path: '.github/workflows/live-pages.yml', sha: '0'.repeat(40) }
+  });
+  await assert.rejects(acquire(base.transport), e => e.code === 'workflow_definition');
+});
+
 test('normalization does not hide different creation instants or reconciliation changes', async () => {
   const base = fixture([run(1)]);
   await assert.rejects(acquire(async (route, options) => {
@@ -129,10 +170,18 @@ test('paginates fixed authenticated routes and maps every exact attempt and job'
   assert.equal(result.atomicSnapshot, false);
   assert.equal(result.runs.length, 101);
   assert.deepEqual(result.runs[0].attempts.map(a => a.number), [1, 2]);
-  assert.equal(calls.filter(([route]) => route.includes('/workflows/')).length, 4);
+  assert.equal(calls.filter(([route]) => route.includes('/actions/workflows/')).length, 4);
   assert.ok(calls.every(([route, opts]) => route.startsWith(root) && opts.token === 'synthetic'));
-  assert.ok(calls.filter(([route]) => route.includes('/workflows/')).every(([route]) => route === listRoute(1) || route === listRoute(2)));
+  assert.ok(calls.filter(([route]) => route.includes('/actions/workflows/')).every(([route]) => route === listRoute(1) || route === listRoute(2)));
 });
+test('rejects a GitHub filtered search at the result cap and enforces the request budget', async () => {
+  const capped = fixture([], { [listRoute(1)]: { total_count: 1000, workflow_runs: [] } });
+  await assert.rejects(acquire(capped.transport), e => e.code === 'search_limit');
+  const limited = fixture([run(1)]);
+  await assert.rejects(acquire(limited.transport, { budgets: { maxRequests: 1 } }), e => e.code === 'request_budget');
+  assert.equal(limited.calls.length, 1);
+});
+
 test('active and inclusive 30-day boundary remain raw evidence', async () => {
   const boundary = new Date(Date.parse(at) - 30 * 86400000).toISOString();
   const { transport } = fixture([run(1, { created_at: boundary, status: 'in_progress', conclusion: null }),
@@ -150,7 +199,7 @@ test('fails closed on missing pagination and second-pass changes', async () => {
   const stable = fixture([run(1)]);
   await assert.rejects(acquire(async (route, options) => {
     const response = await stable.transport(route, options);
-    if (route.includes('/workflows/') && ++reads === 2) response.data.workflow_runs[0] = run(1, { run_attempt: 2 });
+    if (route.includes('/actions/workflows/') && ++reads === 2) response.data.workflow_runs[0] = run(1, { updated_at: '2026-12-23T23:59:59Z' });
     return response;
   }), e => e.code === 'inventory_unreconciled');
 });
@@ -201,7 +250,7 @@ test('fails closed on stray historical records, response bytes, and an unrespons
   const historical = fixture([old]);
   await assert.rejects(acquire(async (route, options) => {
     const response = await historical.transport(route, options);
-    if (route.includes('/workflows/')) response.data = { total_count: 1, workflow_runs: [old] };
+    if (route.includes('/actions/workflows/')) response.data = { total_count: 1, workflow_runs: [old] };
     return response;
   }), e => e.code === 'out_of_window');
   const ordinary = fixture([run(2)]);

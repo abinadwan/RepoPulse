@@ -7,7 +7,7 @@ import { acquireHistoricalEvidenceArtifact, acquireHistoricalHealth, extractEvid
 const filename = 'collection-evidence-42-2.json';
 const sha = bytes => `sha256:${createHash('sha256').update(bytes).digest('hex')}`;
 const healthTransport = (metadata, body, run = producer, attempt = producer) => async route =>
-  route.includes('/artifacts?') ? { status: 200, data: { artifacts: [metadata] } } :
+  route.includes('/artifacts?') ? { status: 200, data: { total_count: 1, artifacts: [metadata] } } :
   route.endsWith('/zip') ? { status: 200, body } :
   route.endsWith('/attempts/1') ? { status: 200, data: attempt } :
   route.endsWith('/runs/42') ? { status: 200, data: run } : { status: 404 };
@@ -78,7 +78,8 @@ for (const [description, runTime, attemptTime, expected] of [
   ['identical invalid calendar dates', '2026-02-30T00:00:00Z', '2026-02-30T00:00:00Z', 'unknown'],
   ['identical missing timestamps', undefined, undefined, 'unknown'],
   ['an invalid attempt timestamp', seconds, '2026-01-03T00:00:00.0Z', 'unknown'],
-  ['different instants', seconds, '2026-01-03T00:00:00.001Z', 'unknown']
+  ['attempt creation predating logical creation', milliseconds, '2026-01-02T23:59:59.999Z', 'unknown'],
+  ['distinct first-attempt creation', seconds, '2026-01-03T00:00:01Z', 'accepted']
 ]) {
   test(`historical health handles ${description}`, async () => {
     const body = zip(historicalEnvelope, 'internal-health.json', { deflate: true });
@@ -101,7 +102,7 @@ test('matching envelope and artifact from unapproved workflow are rejected', asy
   const sha40 = 'a'.repeat(40);
   const body = Buffer.from(JSON.stringify({ schemaVersion: 1, purpose: 'verified-operational-health', context: { repository: 'abinadwan/RepoPulse', repositoryId: 1489047638, workflowId: 123456, runId: 42, attempt: 1, headSha: sha40 }, observation: { startedAt: '2026-01-03T00:00:00.000Z', endedAt: '2026-01-03T00:01:00.000Z' }, health }));
   const metadata = { id: 77, name: 'internal-health-42-1', workflow_run: { id: 42, repository_id: 1489047638, workflow_id: 123456, run_attempt: 1, head_sha: sha40 }, expired: false, size_in_bytes: body.length, digest: sha(body), created_at: '2026-01-03T01:00:00.000Z' };
-  const result = await acquireHistoricalHealth({ currentRunId: 99, now: () => Date.parse('2026-01-04T00:00:00.000Z'), transport: async route => route.includes('/artifacts?') ? { status: 200, data: { artifacts: [metadata] } } : route.endsWith('/zip') ? { status: 200, body } : { status: 200, data: { id: 42, run_attempt: 1, repository: { id: 1489047638, full_name: 'abinadwan/RepoPulse' }, workflow_id: 123456, head_sha: sha40, path: '.github/workflows/other.yml', head_branch: 'main', event: 'schedule' } } });
+  const result = await acquireHistoricalHealth({ currentRunId: 99, now: () => Date.parse('2026-01-04T00:00:00.000Z'), transport: async route => route.includes('/artifacts?') ? { status: 200, data: { total_count: 1, artifacts: [metadata] } } : route.endsWith('/zip') ? { status: 200, body } : { status: 200, data: { id: 42, run_attempt: 1, repository: { id: 1489047638, full_name: 'abinadwan/RepoPulse' }, workflow_id: 123456, head_sha: sha40, path: '.github/workflows/other.yml', head_branch: 'main', event: 'schedule' } } });
   assert.equal(result.state, 'unknown');
 });
 

@@ -78,6 +78,15 @@ test('latest attempt deduplicates reruns and active rerun excludes earlier termi
   assert.equal(r.latest.pipeline, 'unknown');
 });
 
+test('newer queued attempts with an authenticated creation time displace older latest success', () => {
+  const queued = run('queued', [attempt(1, { status: 'queued', startedAt: null, createdAt: ago(0.1),
+    completedAt: null, collection: null, deployment: null })], { createdAt: ago(0.1) });
+  const actual = health(evidence([run('older'), queued], { inventoryCutoffAt: T }));
+  assert.equal(actual.latest.pipeline, 'unknown');
+  assert.equal(actual.rates.active, 1);
+  assert.deepEqual(actual.rates.pipeline, { successful: 1, eligible: 1 });
+});
+
 test('rolling interval is half-open and filters workflow, event, mode and ref', () => {
   const start = new Date(Date.parse(T) - 30 * 86400000).toISOString();
   const runs = [run('at-start', [attempt()], { createdAt: start }), run('at-end', [attempt()], { createdAt: T }), run('before', [attempt()], { createdAt: new Date(Date.parse(start) - 1).toISOString() }), run('pr', [attempt()], { event: 'pull_request' }), run('init', [attempt()], { event: 'workflow_dispatch', mode: 'initialize' }), run('other-ref', [attempt()], { ref: 'refs/heads/other' })];
