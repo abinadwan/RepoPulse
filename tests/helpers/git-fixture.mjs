@@ -10,7 +10,7 @@ const digest = (type, bytes) => createHash('sha1').update(`${type} ${bytes.lengt
 export function fixture() {
   const blobs = new Map(), trees = new Map(), commits = new Map(), calls = [];
   const db = {
-    blobs, trees, commits, calls, head: null,
+    blobs, trees, commits, calls, transport, head: null,
     metadata: { id: 345, full_name: options.repository, default_branch: 'main', archived: false },
     store: overrides => stateStore({ ...options, transport, ...overrides }),
     seed(bytes) {
