@@ -7,6 +7,9 @@ const positive = n => Number.isSafeInteger(n) && n > 0;
 const digest = value => canonicalDigest(value) !== null;
 const hash = bytes => `sha256:${createHash('sha256').update(bytes).digest('hex')}`;
 const stamp = value => typeof value === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(value) && Number.isFinite(Date.parse(value)) && new Date(value).toISOString() === value;
+const APPROVED_REPOSITORY_ID = 1489047638;
+const APPROVED_WORKFLOW_ID = 451487303;
+const APPROVED_WORKFLOW_PATH = '.github/workflows/live-pages.yml';
 
 // Only stored (method 0), single-file ZIP archives are supported. Reject ambiguous
 // archives, data descriptors, ZIP64, paths, trailing bytes and oversized entries.
@@ -110,6 +113,7 @@ export async function acquireHistoricalHealth({ currentRunId, transport, now = D
       Number.isFinite(Date.parse(item.created_at)) && Date.parse(item.created_at) <= now())
       .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
     for (const metadata of candidates) {
+      if (!positive(metadata.id) || !positive(metadata.workflow_run?.id)) continue;
       const route = `/repos/abinadwan/RepoPulse/actions/artifacts/${metadata.id}`;
       const response = await transport(`${route}/zip`);
       if (response?.status !== 200 || !Buffer.isBuffer(response.body) || response.body.length !== metadata.size_in_bytes ||
@@ -121,16 +125,29 @@ export async function acquireHistoricalHealth({ currentRunId, transport, now = D
       try { envelope = JSON.parse(text); } catch { continue; }
       const context = envelope?.context, interval = envelope?.observation;
       const producer = metadata.workflow_run;
+      let validHealth = false;
+      try { validHealth = Boolean(validateHealthResult(envelope?.health)); } catch { /* Try an older artifact. */ }
       if (envelope?.schemaVersion !== 1 || envelope.purpose !== 'verified-operational-health' ||
           metadata.name !== `internal-health-${context?.runId}-${context?.attempt}` ||
-          producer?.run_attempt !== context?.attempt ||
           context?.repository !== 'abinadwan/RepoPulse' || !positive(context.runId) || !positive(context.attempt) ||
-          context.runId !== producer?.id || context.repositoryId !== producer?.repository_id ||
-          context.workflowId !== producer?.workflow_id || context.headSha !== producer?.head_sha ||
-          !positive(context.repositoryId) || !positive(context.workflowId) ||
+          context.runId !== producer?.id || context.repositoryId !== APPROVED_REPOSITORY_ID ||
+          context.workflowId !== APPROVED_WORKFLOW_ID || context.headSha !== producer?.head_sha ||
           !/^[0-9a-f]{40}$/.test(context.headSha ?? '') ||
           !stamp(interval?.startedAt) || !stamp(interval?.endedAt) || Date.parse(interval.startedAt) > Date.parse(interval.endedAt) ||
-          !validateHealthResult(envelope.health)) continue;
+          !validHealth) continue;
+      const runRoute = `/repos/abinadwan/RepoPulse/actions/runs/${context.runId}`;
+      const attemptRoute = `${runRoute}/attempts/${context.attempt}`;
+      const [runResponse, attemptResponse] = await Promise.all([transport(runRoute), transport(attemptRoute)]);
+      const run = runResponse?.status === 200 ? runResponse.data : null;
+      const attempt = attemptResponse?.status === 200 ? attemptResponse.data : null;
+      const trusted = record => record?.id === context.runId && record.workflow_id === APPROVED_WORKFLOW_ID &&
+        record.repository?.id === APPROVED_REPOSITORY_ID && record.repository?.full_name === context.repository &&
+        record.head_sha === context.headSha && (record.path === APPROVED_WORKFLOW_PATH ||
+          record.path === `abinadwan/RepoPulse/${APPROVED_WORKFLOW_PATH}@refs/heads/main`) &&
+        record.head_branch === 'main' && ['schedule', 'workflow_dispatch'].includes(record.event);
+      if (!trusted(run) || !trusted(attempt) || !positive(run.run_attempt) ||
+          run.run_attempt < context.attempt || attempt.run_attempt !== context.attempt ||
+          attempt.created_at !== run.created_at || attempt.event !== run.event) continue;
       return { state: 'accepted', health: envelope.health, observedAt: interval.endedAt, artifactId: metadata.id };
     }
   } catch { return unknown; }

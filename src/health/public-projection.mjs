@@ -23,7 +23,9 @@ export function projectPublicHealth({ health, asOf = null } = {}) {
   const now = stamp(asOf) ? Date.parse(asOf) : null;
   const ageHours = observed && now !== null && now >= Date.parse(health.lastSuccessfulCollectionAt) ? (now - Date.parse(health.lastSuccessfulCollectionAt)) / 3600000 : null;
   const freshnessStatus = ageHours === null ? 'unknown' : ageHours <= 30 ? 'fresh' : ageHours <= 48 ? 'stale' : 'critical';
-  const ratesCurrent = now !== null && stamp(health.asOf) && Date.parse(health.asOf) <= now && now - Date.parse(health.asOf) <= 30 * 86400000;
+  // Aggregates are calculated for a precise rolling window; without the
+  // underlying evidence, even a one-millisecond shift cannot be recomputed.
+  const ratesCurrent = now !== null && stamp(health.asOf) && Date.parse(health.asOf) === now;
   const collection = status(latest.collection), deployment = status(latest.deployment), pipeline = status(latest.pipeline);
   const overall = pipeline === 'success' && freshnessStatus === 'fresh' ? 'healthy' :
     [collection, deployment, pipeline, freshnessStatus].some(value => ['failed', 'cancelled', 'timed_out', 'critical'].includes(value)) ? 'critical' :

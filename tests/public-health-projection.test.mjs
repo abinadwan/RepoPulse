@@ -54,3 +54,10 @@ test('missing timestamp cannot reuse stored fresh status by default', () => {
   assert.equal(result.freshness, 'unknown');
   assert.equal(result.overall, 'unknown');
 });
+
+test('shifted 30-day window cannot reuse historical aggregate rates', () => {
+  const source = { ...base, asOf: '2026-01-06T01:00:00.000Z' };
+  const result = projectPublicHealth({ health: source, asOf: '2026-01-06T01:00:00.001Z' });
+  assert.deepEqual(result.rates, { collection: null, deployment: null, pipeline: null });
+  assert.deepEqual(projectPublicHealth({ health: source, asOf: source.asOf }).rates.collection, base.rates.collection);
+});
