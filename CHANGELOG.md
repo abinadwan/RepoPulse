@@ -1,13 +1,22 @@
 # Changelog
 
-## Unreleased — v0.1.2
+## Unreleased — v0.1.3
+
+- Add owner-approved, narrowly projected collection/deployment/pipeline health to the v2 feed and bilingual dashboard, retaining `unknown` where authenticated evidence is unavailable. Freshness is based on a verified collection timestamp, not the feed update clock; a shifted rolling window cannot reuse prior 30-day aggregate rates.
+- Link retained post-deployment health to a subsequent publication through authenticated Actions repository, workflow, run, attempt and HEAD metadata, artifact digest and bounded evidence validation. No new PAT, repository or infrastructure is needed.
+- Correct selected-date coverage for independent views/clones observations, partial/missing states and genuine zeros using the approved eligible UTC-day denominator. Preserve legacy v2 unknown-coverage handling and existing state history.
+- Keep P03-02 TODO until separately authorized operational acceptance of collection, state persistence, served-feed integrity, historical handoff and dashboard rendering on `main`.
+
+See the [v0.1.3 draft release notes](docs/RELEASE-v0.1.3.md). This candidate is not a deployment, operational acceptance or published release.
+
+## v0.1.2 — published 2026-12-19
 
 - Add an explicit, default-off `selfMonitoring` opt-in for the installation repository, with numeric identity, public visibility, approved disclosure cutoff and separate read-only collector credential checks; retain rejection of implicit own-target collection.
 - Make partial target failures non-destructive; handle UTC observation boundaries and idempotent replay without dropping earlier approved observations.
 - Expand synthetic regressions for outbound state validity/size, concurrent writers, interrupted commits/lost responses, stale backup refusal, retained history and recovery; existing public schema v1 and state writer remain unchanged.
 - Document controlled recovery with paused writers, verified current revision and ancestry, reconciliation of newer observations and no force-push, reset or automatic reinitialization. Broaden synthetic CI pull-request triggers to the development branch; the live collection workflow remains unchanged.
 
-See the [v0.1.2 draft release notes](docs/RELEASE-v0.1.2.md). This entry is a candidate, not a published release or authorization to enable self-monitoring.
+See the [v0.1.2 release notes](docs/RELEASE-v0.1.2.md) and [published release](https://github.com/abinadwan/RepoPulse/releases/tag/v0.1.2), tagged at `100baa774362d7a40632c2100ad72080b3243616`. Publication alone did not authorize self-monitoring activation.
 
 ## v0.1.1 — published 2026-12-18
 
