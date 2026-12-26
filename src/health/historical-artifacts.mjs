@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { crc32, inflateRawSync } from 'node:zlib';
 import { evidenceFilename, validateEvidence } from '../automation/evidence-handoff.mjs';
 import { canonicalDigest } from '../automation/b5-rehearsal.mjs';
 import { validateHealthResult } from './calculate.mjs';
@@ -11,42 +12,53 @@ const APPROVED_REPOSITORY_ID = 1489047638;
 const APPROVED_WORKFLOW_ID = 451487303;
 const APPROVED_WORKFLOW_PATH = '.github/workflows/live-pages.yml';
 
-// Only stored (method 0), single-file ZIP archives are supported. Reject ambiguous
-// archives, data descriptors, ZIP64, paths, trailing bytes and oversized entries.
+// Accept one bounded JSON entry, stored or deflated, with an optional signed
+// data descriptor from streaming ZIP writers. Never write archive contents to disk.
 export function extractEvidenceZip(bytes, filename, maxBytes = 65536) {
-  if (!Buffer.isBuffer(bytes) || bytes.length > maxBytes || bytes.length < 30 ||
-      bytes.readUInt32LE(0) !== 0x04034b50 || !/^[a-z0-9-]+\.json$/.test(filename)) return null;
+  if (!Buffer.isBuffer(bytes) || bytes.length > maxBytes || bytes.length < 98 ||
+      bytes.readUInt32LE(0) !== 0x04034b50 || typeof filename !== 'string' || !/^[a-z0-9-]+\.json$/.test(filename)) return null;
+  const eocd = bytes.length - 22;
+  const central = bytes.readUInt32LE(eocd + 16);
+  const name = Buffer.from(filename);
+  if (bytes.readUInt32LE(eocd) !== 0x06054b50 || bytes.readUInt32LE(eocd + 4) !== 0 ||
+      bytes.readUInt16LE(eocd + 8) !== 1 || bytes.readUInt16LE(eocd + 10) !== 1 ||
+      bytes.readUInt16LE(eocd + 20) !== 0 || central < 30 + name.length ||
+      central + 46 + name.length !== eocd || bytes.readUInt32LE(eocd + 12) !== eocd - central ||
+      bytes.readUInt32LE(central) !== 0x02014b50 || !bytes.subarray(central + 46, eocd).equals(name)) return null;
+
   const flags = bytes.readUInt16LE(6), method = bytes.readUInt16LE(8);
-  const compressed = bytes.readUInt32LE(18), expanded = bytes.readUInt32LE(22);
-  const nameLength = bytes.readUInt16LE(26), extraLength = bytes.readUInt16LE(28);
-  const start = 30 + nameLength + extraLength, end = start + compressed;
-  if (flags !== 0 || method !== 0 || compressed !== expanded || compressed > 8192 ||
-      start > bytes.length || end > bytes.length || bytes.subarray(30, 30 + nameLength).toString('utf8') !== filename ||
-      bytes.subarray(30 + nameLength, start).length !== 0 || end + 46 > bytes.length ||
-      bytes.readUInt32LE(end) !== 0x02014b50 || bytes.readUInt16LE(end + 8) !== 0 ||
-      bytes.readUInt16LE(end + 10) !== 0 || bytes.readUInt16LE(end + 12) !== 0 ||
-      bytes.readUInt32LE(end + 16) !== bytes.readUInt32LE(14) ||
-      bytes.readUInt32LE(end + 20) !== compressed || bytes.readUInt32LE(end + 24) !== expanded ||
-      bytes.readUInt16LE(end + 28) !== nameLength || bytes.readUInt16LE(end + 30) !== 0 ||
-      bytes.readUInt16LE(end + 32) !== 0 || bytes.readUInt16LE(end + 34) !== 0 ||
-      bytes.readUInt32LE(end + 42) !== 0) return null;
-  const centralEnd = end + 46 + nameLength;
-  if (centralEnd + 22 !== bytes.length || bytes.subarray(end + 46, centralEnd).toString('utf8') !== filename ||
-      bytes.readUInt32LE(centralEnd) !== 0x06054b50 || bytes.readUInt16LE(centralEnd + 4) !== 0 ||
-      bytes.readUInt16LE(centralEnd + 6) !== 0 || bytes.readUInt16LE(centralEnd + 8) !== 1 ||
-      bytes.readUInt16LE(centralEnd + 10) !== 1 || bytes.readUInt32LE(centralEnd + 12) !== centralEnd - end ||
-      bytes.readUInt32LE(centralEnd + 16) !== end || bytes.readUInt16LE(centralEnd + 20) !== 0) return null;
-  const content = bytes.subarray(start, end);
-  // CRC32 is an integrity check, not authentication; authentication belongs to
-  // the externally obtained metadata digest and authenticated transport.
-  let crc = 0xffffffff;
-  for (const octet of content) {
-    crc ^= octet;
-    for (let i = 0; i < 8; i++) crc = (crc >>> 1) ^ (crc & 1 ? 0xedb88320 : 0);
-  }
-  if (((crc ^ 0xffffffff) >>> 0) !== bytes.readUInt32LE(14)) return null;
-  const text = content.toString('utf8');
-  return Buffer.from(text, 'utf8').equals(content) ? text : null;
+  const hasDescriptor = (flags & 8) !== 0;
+  const expectedCrc = bytes.readUInt32LE(central + 16);
+  const compressed = bytes.readUInt32LE(central + 20), expanded = bytes.readUInt32LE(central + 24);
+  const maxEntryBytes = 8192;
+  const start = 30 + name.length, end = start + compressed;
+  if ((flags & ~0x0808) !== 0 || (method !== 0 && method !== 8) ||
+      expanded > maxEntryBytes || (method === 0 && expanded !== compressed) ||
+      end + (hasDescriptor ? 16 : 0) !== central ||
+      bytes.readUInt16LE(26) !== name.length || bytes.readUInt16LE(28) !== 0 ||
+      !bytes.subarray(30, start).equals(name) ||
+      bytes.readUInt16LE(central + 8) !== flags || bytes.readUInt16LE(central + 10) !== method ||
+      bytes.readUInt16LE(central + 28) !== name.length || bytes.readUInt16LE(central + 30) !== 0 ||
+      bytes.readUInt16LE(central + 32) !== 0 || bytes.readUInt16LE(central + 34) !== 0 ||
+      bytes.readUInt32LE(central + 42) !== 0) return null;
+  if (hasDescriptor) {
+    if (bytes.readUInt32LE(14) !== 0 || bytes.readUInt32LE(18) !== 0 || bytes.readUInt32LE(22) !== 0 ||
+        bytes.readUInt32LE(end) !== 0x08074b50 || bytes.readUInt32LE(end + 4) !== expectedCrc ||
+        bytes.readUInt32LE(end + 8) !== compressed || bytes.readUInt32LE(end + 12) !== expanded) return null;
+  } else if (bytes.readUInt32LE(14) !== expectedCrc || bytes.readUInt32LE(18) !== compressed ||
+             bytes.readUInt32LE(22) !== expanded) return null;
+
+  try {
+    let content = bytes.subarray(start, end);
+    if (method === 8) {
+      const inflated = inflateRawSync(content, { maxOutputLength: maxEntryBytes, info: true });
+      if (inflated.engine.bytesWritten !== compressed) return null;
+      content = inflated.buffer;
+    }
+    // The authenticated archive digest is checked by the caller before extraction.
+    if (content.length !== expanded || crc32(content) !== expectedCrc) return null;
+    return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(content);
+  } catch { return null; }
 }
 
 // The caller injects an authenticated, read-only Actions transport returning
@@ -77,7 +89,7 @@ export async function acquireHistoricalEvidenceArtifact({ source, context, artif
     if (zipResponse?.status !== 200 || !Buffer.isBuffer(archive) || archive.length > maxBytes ||
        archive.length !== metadata.size_in_bytes || controller.signal.aborted || hash(archive) !== canonicalDigest(metadata.digest))
       return unknown;
-    // The workflow uploads unarchived JSON; also accept a verified stored ZIP.
+    // The workflow uploads unarchived JSON; also accept a verified single-entry ZIP.
     // Never reinterpret an unsupported archive as JSON.
     const raw = archive[0] === 0x7b && archive.length <= 8192;
     const bytes = raw ? archive.toString('utf8') : extractEvidenceZip(archive, metadata.name, maxBytes);
