@@ -1,6 +1,6 @@
 # Changelog
 
-## v0.1.3 — production accepted 2026-12-27
+## v0.1.3 — published 2026-12-27
 
 - Add owner-approved, narrowly projected collection/deployment/pipeline health to the v2 feed and bilingual dashboard, retaining `unknown` where authenticated evidence is unavailable. Freshness is based on a verified collection timestamp, not the feed update clock. Time-qualified historical rates retain their original inventory-cutoff window and calculation time; a later publication cannot rebase them.
 - Link retained post-deployment health to a subsequent publication through authenticated Actions repository, workflow, run, attempt and HEAD metadata, artifact digest and bounded evidence validation. No new PAT, repository or infrastructure is needed.
