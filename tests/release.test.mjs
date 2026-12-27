@@ -10,7 +10,7 @@ test('package, approved release entry and notes agree on the planned stable tag'
   const tag = `v${version}`;
   const path = `docs/RELEASE-${tag}.md`;
   const changelog = await read('CHANGELOG.md');
-  assert.equal(changelog.match(/^## (.+)$/m)?.[1], `${tag} — production accepted 2026-12-27`);
+  assert.equal(changelog.match(/^## (.+)$/m)?.[1], `${tag} — published 2026-12-27`);
   assert.ok(changelog.includes(`](${path})`));
   const notes = await read(path);
   assert.equal(notes.split(/\r?\n/, 1)[0], `# RepoPulse ${tag} — System Health`);
