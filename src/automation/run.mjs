@@ -12,6 +12,7 @@ import { recordCollectionPersistence, recordStateReadback } from './collection-p
 import { resolveCollectionIdentity } from './attempt-linkage.mjs';
 import { projectPublicHealth } from '../health/public-projection.mjs';
 import { acquireHistoricalHealth } from '../health/historical-artifacts.mjs';
+import { readHistoricalArtifact } from '../health/historical-transport.mjs';
 
 const requireValid = condition => { if (!condition) throw new Error('RepoPulse validation failed'); };
 const hash = value => createHash('sha256').update(value).digest('hex');
@@ -86,15 +87,20 @@ export async function run({ mode, config, token, store, repository, repositoryId
     throw new Incomplete('Collection incomplete; state saved; publication withheld');
   }
   const automaticHealth = health ?? historicalHealth?.health ?? {
-    latest: { collection: incomplete ? 'failed' : persistence ? 'success' : 'unknown', deployment: 'unknown', pipeline: 'unknown' },
-    freshness: { status: persistence && !incomplete ? 'fresh' : 'unknown' },
-    lastSuccessfulCollectionAt: persistence && !incomplete ? new Date(now()).toISOString() : null,
+    latest: { collection: 'unknown', deployment: 'unknown', pipeline: 'unknown' },
+    freshness: { status: 'unknown' },
+    lastSuccessfulCollectionAt: null,
     lastSuccessfulDeploymentAt: null,
     rates: { collection: null, deployment: null, pipeline: null }
   };
   const json = await exportLiveFeed(history, config, {
     resolve: client.resolve, updatedAt: new Date(now()).toISOString(),
-    health: projectPublicHealth({ health: automaticHealth, asOf: new Date(now()).toISOString() })
+    health: projectPublicHealth({ health: automaticHealth, asOf: new Date(now()).toISOString(),
+      currentAttempt: collectionIdentity && { runId: collectionIdentity.runId, attempt: collectionIdentity.attempt },
+      historicalContext: !health && historicalHealth?.state === 'accepted' ? historicalHealth.context : null,
+      historicalCompleted: !health && historicalHealth?.state === 'accepted' && historicalHealth.completedAttempt === true,
+      historicalObservedAt: !health && historicalHealth?.state === 'accepted' ? historicalHealth.facts?.publication?.servedAt : null,
+      historicalFacts: !health && historicalHealth?.state === 'accepted' ? historicalHealth.facts : null })
   });
   const pins = new Map(targets.map(t => [t.slug, t.pin]));
   const identities = JSON.parse(json).repositories.map(({ label }) => [repositorySlug(label), pins.get(repositorySlug(label))]);
@@ -145,13 +151,16 @@ export async function recheck({ input, output, digest, revision, proof, head, re
   }});
 }
 
+
 if (import.meta.main) {
   const env = process.env;
   const repository = env.GITHUB_REPOSITORY, token = env.GITHUB_TOKEN;
   const [command] = process.argv.slice(2);
+  let stage = 'preflight';
   try {
     requireValid(env.GITHUB_REF === 'refs/heads/main' && process.argv.length === 3);
     if (command === 'recheck') {
+      stage = 'pages-recheck';
       await recheck({ token, repository, head: env.GITHUB_SHA, revision: env.STATE_REVISION,
         proof: env.IDENTITY_PROOF, digest: env.FEED_DIGEST, input: join(env.RUNNER_TEMP, 'input'),
         output: join(env.RUNNER_TEMP, 'site'), filename: `feed-${env.GITHUB_RUN_ID}-${env.GITHUB_RUN_ATTEMPT}.json` });
@@ -160,30 +169,31 @@ if (import.meta.main) {
       requireValid(command === 'run' && ['schedule', 'workflow_dispatch'].includes(env.GITHUB_EVENT_NAME));
       requireValid(env.REPOPULSE_TARGETS_JSON && Buffer.byteLength(env.REPOPULSE_TARGETS_JSON) <= 48 * 1024);
       requireValid(token !== env.REPOPULSE_GITHUB_TOKEN);
-       const repositoryId = env.GITHUB_REPOSITORY_ID;
-       requireValid(sha(env.GITHUB_SHA));
-       const store = stateStore({ repository, repositoryId, token, expectedMain: env.GITHUB_SHA });
-       const collectionIdentity = mode === 'collect' ? await resolveCollectionIdentity({
-         repository, repositoryId: Number(repositoryId), runId: Number(env.GITHUB_RUN_ID),
-         attempt: Number(env.GITHUB_RUN_ATTEMPT), workflowRef: env.GITHUB_WORKFLOW_REF,
-         jobName: env.GITHUB_JOB, token }) : null;
-       if (collectionIdentity) await appendFile(env.GITHUB_OUTPUT,
-         `collection-job-id=${collectionIdentity.jobId}\nworkflow-id=${collectionIdentity.workflowId}\n`);
-        const historicalHealth = await acquireHistoricalHealth({ currentRunId: Number(env.GITHUB_RUN_ID), transport: async (route, options) => {
-          const response = await fetch(`https://api.github.com${route}`, { redirect: 'error', signal: options?.signal,
-            headers: { authorization: `Bearer ${token}`, accept: 'application/vnd.github+json', 'x-github-api-version': '2026-03-10' } });
-          if (response.status !== 200) return { status: response.status };
-          const type = route.endsWith('/zip') ? 'bytes' : 'json';
-          if (type === 'bytes') return { status: 200, body: Buffer.from(await response.arrayBuffer()) };
-          return { status: 200, data: await response.json() };
-        }, now });
-        const result = await run({ mode, store, repository, repositoryId, collectionIdentity, historicalHealth,
-         onPersistence: evidence => writeFile(join(env.RUNNER_TEMP, 'collection-persistence.json'),
-           JSON.stringify(evidence) + '\n', { flag: 'wx', mode: 0o600 }),
-         config: parseJson(env.REPOPULSE_TARGETS_JSON), token: env.REPOPULSE_GITHUB_TOKEN });
+      const repositoryId = env.GITHUB_REPOSITORY_ID;
+      requireValid(sha(env.GITHUB_SHA));
+      const store = stateStore({ repository, repositoryId, token, expectedMain: env.GITHUB_SHA });
+      stage = 'collection-identity';
+      const collectionIdentity = mode === 'collect' ? await resolveCollectionIdentity({
+        repository, repositoryId: Number(repositoryId), runId: Number(env.GITHUB_RUN_ID),
+        attempt: Number(env.GITHUB_RUN_ATTEMPT), workflowRef: env.GITHUB_WORKFLOW_REF,
+        jobName: env.GITHUB_JOB, token }) : null;
+      if (collectionIdentity) await appendFile(env.GITHUB_OUTPUT,
+        `collection-job-id=${collectionIdentity.jobId}\nworkflow-id=${collectionIdentity.workflowId}\n`);
+      stage = 'collect-and-persist';
+      let historicalHealth = null;
+      if (collectionIdentity) {
+        const signal = AbortSignal.timeout(10000);
+        historicalHealth = await acquireHistoricalHealth({ currentRunId: collectionIdentity.runId, now: Date.now,
+          transport: route => readHistoricalArtifact(route, token, signal) });
+      }
+      const result = await run({ mode, store, repository, repositoryId, collectionIdentity, historicalHealth,
+        onPersistence: evidence => writeFile(join(env.RUNNER_TEMP, 'collection-persistence.json'),
+          JSON.stringify(evidence) + '\n', { flag: 'wx', mode: 0o600 }),
+        config: parseJson(env.REPOPULSE_TARGETS_JSON), token: env.REPOPULSE_GITHUB_TOKEN });
       if (result) {
-         await writeFile(join(env.RUNNER_TEMP, `feed-${env.GITHUB_RUN_ID}-${env.GITHUB_RUN_ATTEMPT}.json`),
-           result.json, { flag: 'wx', mode: 0o600 });
+        stage = 'feed-output';
+        await writeFile(join(env.RUNNER_TEMP, `feed-${env.GITHUB_RUN_ID}-${env.GITHUB_RUN_ATTEMPT}.json`),
+          result.json, { flag: 'wx', mode: 0o600 });
         await appendFile(env.GITHUB_OUTPUT, `revision=${result.revision}\ndigest=${result.digest}\nproof=${result.proof}\n`);
       }
     }
@@ -191,8 +201,8 @@ if (import.meta.main) {
     const status = error instanceof ApiError ? error.httpStatus : null;
     const detail = Number.isInteger(status) && status >= 100 && status <= 599
       ? ` (HTTP ${status}${error.quotaExhausted ? '; quota exhausted' : ''})` : '';
-    const stage = command === 'recheck' ? 'Pages verification refused' : 'Collection or storage refused';
-    console.error(error instanceof Incomplete ? error.message : stage + detail);
+    const message = command === 'recheck' ? 'Pages verification refused' : 'Collection or storage refused';
+    console.error(error instanceof Incomplete ? error.message : `${message} [${stage}]${detail}`);
     process.exitCode = error instanceof Incomplete ? 2 : 1;
   }
 }

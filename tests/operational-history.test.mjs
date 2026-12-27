@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { adaptOperationalHistory } from '../src/health/operational-history.mjs';
+import { adaptOperationalHistory, matchHistoricalFacts } from '../src/health/operational-history.mjs';
 import { calculateHealth } from '../src/health/calculate.mjs';
 
 const at = '2026-01-31T12:00:00.000Z';
@@ -9,14 +9,15 @@ const attempt = (number = 1, changes = {}) => ({ number, status: 'completed', st
   jobs: [{ name: 'collect', status: 'completed', conclusion: 'success', completedAt: time(2) },
     { name: 'deploy', status: 'completed', conclusion: 'success', completedAt: time(1) }], ...changes });
 const run = (changes = {}) => ({ id: 41, workflowId: 81, headSha: 'a'.repeat(40), runAttempt: 1, headBranch: 'main', event: 'schedule', createdAt: time(24), attempts: [attempt()], ...changes });
+const cutoff = time(0.02);
 const inventory = (runs = [run()]) => ({ complete: true, reconciledListing: true, atomicSnapshot: false,
-  evaluationAt: at, windowStart: new Date(Date.parse(at) - 30 * 86400000).toISOString(), runs });
+  evaluationAt: cutoff, windowStart: new Date(Date.parse(cutoff) - 30 * 86400000).toISOString(), runs });
 const collection = { verified: true, revisionMatches: true, readback: true, persistedAt: time(2.5),
   readbackAt: time(2.25), completeness: 'partial', metrics: { views: { state: 'available', value: 0 }, clones: { state: 'missing', value: null } } };
 const publication = { verified: true, generated: 'digest', uploaded: 'digest', deployed: 'digest', served: 'digest',
   deploymentSucceeded: true, revisionMatches: true, deploymentIdMatches: true, servedVerified: true };
 const adapt = (other = {}) => adaptOperationalHistory({ inventory: inventory(), evaluationAt: at,
-  observationStartedAt: time(0.1), observationEndedAt: at, ...other });
+  observationStartedAt: time(0.025), observationEndedAt: at, ...other });
 
 test('verified collection retains zero and missing; publication is never inferred from job success', () => {
   const facts = new Map([['41:1', collection]]);
@@ -77,4 +78,26 @@ test('collection chronology outside job end rejects verified status', () => {
   assert.equal(calculateHealth(adapt({ collectionProofs: new Map([['41:1', bad]]) }), at).latest.collection, 'unknown');
   assert.equal(calculateHealth(adapt({ collectionProofs: new Map([['41:1', collection]]),
     publicationProofs: new Map([['41:1', { ...publication, verified: false }]]) }), at).latest.deployment, 'unknown');
+});
+
+
+test('archived facts must match the reconciled head, job identities and completion timestamps', () => {
+  const context = { repositoryId: 21, workflowId: 81, runId: 41, attempt: 2, headSha: 'a'.repeat(40) };
+  const completedAt = '2026-12-20T12:00:00.000Z';
+  const collection = { jobId: 992, completedAt };
+  const publication = { jobId: 993, collectionJobId: 992, completedAt };
+  const prior = { context, facts: { collection, publication } };
+  const jobs = [['collect', 992], ['deploy', 993]].map(([name, id]) => ({
+    name, id, runId: context.runId, attempt: 2, status: 'completed', conclusion: 'success', completedAt
+  }));
+  const inventory = { reconciledListing: true, runs: [{
+    id: 41, repositoryId: 21, workflowId: 81, headSha: context.headSha, headBranch: 'main',
+    workflowRole: 'collection', attempts: [{ number: 2, status: 'completed', jobs }]
+  }] };
+  assert.deepEqual(matchHistoricalFacts(prior, inventory), { collection, publication });
+  assert.equal(matchHistoricalFacts({ ...prior, context: { ...context, headSha: 'b'.repeat(40) } }, inventory), null);
+  assert.equal(matchHistoricalFacts({ ...prior, facts: { ...prior.facts, collection: { ...collection, jobId: 991 } } }, inventory), null);
+  assert.deepEqual(matchHistoricalFacts({ ...prior, facts: {
+    ...prior.facts, publication: { ...publication, completedAt: '2026-12-20T12:00:01.000Z' }
+  } }, inventory), { collection, publication: null });
 });
