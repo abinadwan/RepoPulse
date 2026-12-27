@@ -1,6 +1,6 @@
 # RepoPulse v0.1.3 — System Health
 
-Planned Git tag: `v0.1.3` · Package version: `0.1.3` · Status: **Approved for publication; tag and Release pending verification**
+Git tag: `v0.1.3` · Package version: `0.1.3` · Production status: **Accepted** · Publication record: [GitHub Release](https://github.com/abinadwan/RepoPulse/releases/tag/v0.1.3)
 
 The owner accepted production `main` at `be46d5f198f82885b2531c5b77f58f6cb4553bbe`, closed P03-02 and authorized official publication. Production run [`52144334083`](https://github.com/abinadwan/RepoPulse/actions/runs/52144334083), attempt 1, passed collection of all eight approved repositories, history preservation, dependent deployment and independent served-feed verification. The feed artifact and served bytes matched at SHA-256 `e477b8b56cd6817928d5e646af8bbb554e467f878e9d1d7f2f210c4c05a718f7`. The latest published stable release remains [v0.1.2](https://github.com/abinadwan/RepoPulse/releases/tag/v0.1.2) until the v0.1.3 tag, assets and GitHub Release are verified.
 

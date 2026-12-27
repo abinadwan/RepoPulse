@@ -10,12 +10,12 @@ test('package, approved release entry and notes agree on the planned stable tag'
   const tag = `v${version}`;
   const path = `docs/RELEASE-${tag}.md`;
   const changelog = await read('CHANGELOG.md');
-  assert.equal(changelog.match(/^## (.+)$/m)?.[1], `${tag} — approved for publication 2026-12-27`);
+  assert.equal(changelog.match(/^## (.+)$/m)?.[1], `${tag} — production accepted 2026-12-27`);
   assert.ok(changelog.includes(`](${path})`));
   const notes = await read(path);
   assert.equal(notes.split(/\r?\n/, 1)[0], `# RepoPulse ${tag} — System Health`);
-  assert.ok(notes.includes('Status: **Approved for publication; tag and Release pending verification**'));
-  assert.ok(notes.includes(`Planned Git tag: \`${tag}\``));
+  assert.ok(notes.includes('Production status: **Accepted**'));
+  assert.ok(notes.includes(`Git tag: \`${tag}\``));
   assert.ok(notes.includes(`Package version: \`${version}\``));
 });
 
@@ -48,7 +48,7 @@ test('the first README badge links to the latest official stable release, not a 
   const live = `https://${owner}.github.io/${repo}/`;
   assert.ok(readme.includes(`[Live Dashboard](${live})`));
   assert.ok(readme.includes(`<a href="${live}">`));
-  assert.match(readme, /owner-accepted v0\.1\.3 production deployment\. The official v0\.1\.3 GitHub Release is approved and pending publication/);
+  assert.match(readme, /owner-accepted v0\.1\.3 production deployment\. See the latest official GitHub Release for the published version and assets/);
 });
 
 test('installation and release guidance disclose public Git history and the two-secret setup', async () => {
