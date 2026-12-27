@@ -9,14 +9,15 @@ const attempt = (number = 1, changes = {}) => ({ number, status: 'completed', st
   jobs: [{ name: 'collect', status: 'completed', conclusion: 'success', completedAt: time(2) },
     { name: 'deploy', status: 'completed', conclusion: 'success', completedAt: time(1) }], ...changes });
 const run = (changes = {}) => ({ id: 41, workflowId: 81, headSha: 'a'.repeat(40), runAttempt: 1, headBranch: 'main', event: 'schedule', createdAt: time(24), attempts: [attempt()], ...changes });
+const cutoff = time(0.02);
 const inventory = (runs = [run()]) => ({ complete: true, reconciledListing: true, atomicSnapshot: false,
-  evaluationAt: at, windowStart: new Date(Date.parse(at) - 30 * 86400000).toISOString(), runs });
+  evaluationAt: cutoff, windowStart: new Date(Date.parse(cutoff) - 30 * 86400000).toISOString(), runs });
 const collection = { verified: true, revisionMatches: true, readback: true, persistedAt: time(2.5),
   readbackAt: time(2.25), completeness: 'partial', metrics: { views: { state: 'available', value: 0 }, clones: { state: 'missing', value: null } } };
 const publication = { verified: true, generated: 'digest', uploaded: 'digest', deployed: 'digest', served: 'digest',
   deploymentSucceeded: true, revisionMatches: true, deploymentIdMatches: true, servedVerified: true };
 const adapt = (other = {}) => adaptOperationalHistory({ inventory: inventory(), evaluationAt: at,
-  observationStartedAt: time(0.1), observationEndedAt: at, ...other });
+  observationStartedAt: time(0.025), observationEndedAt: at, ...other });
 
 test('verified collection retains zero and missing; publication is never inferred from job success', () => {
   const facts = new Map([['41:1', collection]]);

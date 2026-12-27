@@ -178,3 +178,27 @@ test('job-scoped internal calculation consumes reconciled history without promot
   assert.equal(result.execution.collection, 'success');
   assert.equal(result.health.served.ageHours, 1);
 });
+
+test('production-shaped inventory and calculation clocks retain historical as-of rates', () => {
+  const cutoff = '2026-12-27T09:04:06.254Z';
+  const observedEnd = '2026-12-27T09:04:19.195Z';
+  const calculatedAt = '2026-12-27T09:04:20.531Z';
+  const inventory = { complete: true, reconciledListing: true, atomicSnapshot: false,
+    cutoffAt: cutoff, evaluationAt: cutoff,
+    windowStart: new Date(Date.parse(cutoff) - 30 * 86400000).toISOString(), runs: [{ id: 202,
+      repositoryId: 21, workflowId: 81, headSha: 'e'.repeat(40), headBranch: 'main',
+      workflowRole: 'collection', event: 'schedule', createdAt: '2026-12-26T09:00:00.000Z', attempts: [{
+        number: 1, status: 'completed', startedAt: '2026-12-26T09:01:00.000Z',
+        completionUpperBoundAt: '2026-12-26T09:04:00.000Z', jobs: [{ name: 'collect', status: 'completed',
+          conclusion: 'success', completedAt: '2026-12-26T09:02:00.000Z' }, { name: 'deploy',
+          status: 'completed', conclusion: 'failure', completedAt: '2026-12-26T09:03:00.000Z' }] }] }] };
+  const proof = { verified: true, revisionMatches: true, readback: true, wrote: false,
+    persistedAt: null, readbackAt: '2026-12-26T09:01:30.000Z' };
+  const actual = run({ inventory, collectionProofs: new Map([['202:1', proof]]),
+    observationStartedAt: cutoff, observationEndedAt: observedEnd, evaluationAt: calculatedAt,
+    handoff: { accepted: true } });
+  assert.equal(actual.health.windowEnd, cutoff);
+  assert.equal(actual.health.asOf, calculatedAt);
+  assert.deepEqual(actual.health.rates.collection, { successful: 1, eligible: 1 });
+  assert.deepEqual(actual.health.rates.pipeline, { successful: 0, eligible: 1 });
+});
