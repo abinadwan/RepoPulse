@@ -1,13 +1,13 @@
 # Changelog
 
-## Unreleased — v0.1.3
+## v0.1.3 — approved for publication 2026-12-27
 
-- Add owner-approved, narrowly projected collection/deployment/pipeline health to the v2 feed and bilingual dashboard, retaining `unknown` where authenticated evidence is unavailable. Freshness is based on a verified collection timestamp, not the feed update clock; a shifted rolling window cannot reuse prior 30-day aggregate rates.
+- Add owner-approved, narrowly projected collection/deployment/pipeline health to the v2 feed and bilingual dashboard, retaining `unknown` where authenticated evidence is unavailable. Freshness is based on a verified collection timestamp, not the feed update clock. Time-qualified historical rates retain their original inventory-cutoff window and calculation time; a later publication cannot rebase them.
 - Link retained post-deployment health to a subsequent publication through authenticated Actions repository, workflow, run, attempt and HEAD metadata, artifact digest and bounded evidence validation. No new PAT, repository or infrastructure is needed.
 - Correct selected-date coverage for independent views/clones observations, partial/missing states and genuine zeros using the approved eligible UTC-day denominator. Preserve legacy v2 unknown-coverage handling and existing state history.
-- Keep P03-02 TODO until separately authorized operational acceptance of collection, state persistence, served-feed integrity, historical handoff and dashboard rendering on `main`.
+- Close P03-02 after production run `52144334083` attempt 1 on `be46d5f198f82885b2531c5b77f58f6cb4553bbe`: collection of all eight approved repositories, history preservation, dependent deployment, independently verified served bytes, historical attempt attribution and the English/Arabic public presentation passed. Current statuses remain Unknown because the producing feed precedes its own completion; a separately authenticated completed predecessor appears as `lastVerified`. Numeric 30-day rates remain unavailable when older manual-run eligibility and stage proofs are insufficient, rather than asserting a false denominator.
 
-See the [v0.1.3 draft release notes](docs/RELEASE-v0.1.3.md). This candidate is not a deployment, operational acceptance or published release.
+See the [v0.1.3 release notes](docs/RELEASE-v0.1.3.md). This source checkpoint records owner-approved publication; the GitHub Release and exact tag remain the authoritative publication record.
 
 ## v0.1.2 — published 2026-12-19
 

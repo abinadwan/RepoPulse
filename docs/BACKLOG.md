@@ -99,7 +99,7 @@ Every task has **Task ID**, **Priority**, **Target version**, **Scope**, **Depen
 ### Batch P03-C (1 task; after P03-03 review)
 
 **P03-02 — Surface operational health**
-- **Task ID:** P03-02; **Priority:** P1; **Target version:** v0.1.3; **Completion status:** TODO.
+- **Task ID:** P03-02; **Priority:** P1; **Target version:** v0.1.3; **Completion status:** DONE (owner-approved closure after production acceptance of PR #45, run `52144334083` attempt 1 on `be46d5f198f82885b2531c5b77f58f6cb4553bbe`).
 - **Scope:** Add privacy-safe operator and dashboard collection/deployment/pipeline health indicators where approved; surface freshness, coverage, failed and unknown states without implying that workflow success proves data completeness.
 - **Dependencies:** P03-01 and P03-03 coverage correction; approved public-health disclosure decision before exposing additional metadata.
 - **Expected deliverables:** Indicators, troubleshooting links and automated state tests.
@@ -108,7 +108,7 @@ Every task has **Task ID**, **Priority**, **Target version**, **Scope**, **Depen
 - **Security considerations:** Explicit review before exposing operational metadata through Pages.
 - **Rollback considerations:** Revert UI/diagnostics independently of saved traffic.
 
-P03-02 remains the existing health presentation task. Sequence P03-01 contract review, P03-03 correction, then P03-02 health implementation; finish with a separate quality/release-readiness review checkpoint. The scheduled production acceptance gate precedes *all* P03 feature implementation; planning does not satisfy it.
+P03-02 closes the existing health presentation task, after P03-01 contract review and P03-03 coverage correction. The authenticated post-merge collection, dependent Pages deployment, independent served-byte inspection and eight-repository history preservation passed; the public current attempt remains Unknown and a verified predecessor is separately time-qualified. The three 30-day success rates remain unavailable because some historical manual attempts lack retained mode/eligibility evidence. This is the approved fail-closed contract, not a numeric failure or an inferred 100% rate. Release publication remains a separate gate from task closure.
 
 ## P04 — installation
 

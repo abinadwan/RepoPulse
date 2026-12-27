@@ -1,5 +1,11 @@
 # Project state
 
+## v0.1.3 production acceptance and P03-02 closure — 2026-12-27
+
+The owner accepted production `main` `be46d5f198f82885b2531c5b77f58f6cb4553bbe` and approved P03-02 closure and separate v0.1.3 publication. [Run 52144334083](https://github.com/abinadwan/RepoPulse/actions/runs/52144334083), attempt 1, used that exact SHA; collection, dependent deployment and independent publication inspection succeeded. The uploaded feed artifact `17989960997` and served feed were byte-identical (SHA-256 `e477b8b56cd6817928d5e646af8bbb554e467f878e9d1d7f2f210c4c05a718f7`). All eight public approved repository entries and their previously published historical rows were preserved. The attempt-bound internal health and predecessor attestation validated; the predecessor's independently verified served time is `2026-12-27T09:04:20.531Z`. The current feed's `latest` and overall remain Unknown because it is written before its own completion. Historical manual runs without retained attempt-specific mode evidence prevent a trustworthy 30-day denominator, so all three rates remain null under the approved conservative contract. The workflow remains active with `REPOPULSE_ENABLED=true` and unchanged `23 2 * * *` UTC schedule. This closure is not permission to infer numerical rates or modify state. The release tag/URL and asset hashes are to be verified at publication, not guessed in advance.
+
+Historical checkpoints below retain their original candidate-era wording and must not be read as the current release status.
+
 ## P03-02 operational compatibility candidate
 
 The v0.1.3 production baseline remains paused. Operational inventory binds logical runs and attempts using their common identity and independently validated creation timestamps. Historical job roles are selected using the authenticated workflow file's Git blob at the run head. A changed workflow definition requires an explicitly reviewed profile before it can contribute operational evidence.
