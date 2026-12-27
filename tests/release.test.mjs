@@ -4,18 +4,18 @@ import { readFile } from 'node:fs/promises';
 
 const read = path => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
 
-test('package, Unreleased entry and draft agree on the planned stable tag', async () => {
+test('package, approved release entry and notes agree on the planned stable tag', async () => {
   const { version } = JSON.parse(await read('package.json'));
   assert.equal(version, '0.1.3');
   const tag = `v${version}`;
   const path = `docs/RELEASE-${tag}.md`;
   const changelog = await read('CHANGELOG.md');
-  assert.equal(changelog.match(/^## (.+)$/m)?.[1], `Unreleased — ${tag}`);
+  assert.equal(changelog.match(/^## (.+)$/m)?.[1], `${tag} — production accepted 2026-12-27`);
   assert.ok(changelog.includes(`](${path})`));
   const notes = await read(path);
   assert.equal(notes.split(/\r?\n/, 1)[0], `# RepoPulse ${tag} — System Health`);
-  assert.ok(notes.includes('Status: **Unreleased**'));
-  assert.ok(notes.includes(`Planned Git tag: \`${tag}\``));
+  assert.ok(notes.includes('Production status: **Accepted**'));
+  assert.ok(notes.includes(`Git tag: \`${tag}\``));
   assert.ok(notes.includes(`Package version: \`${version}\``));
 });
 
@@ -48,7 +48,7 @@ test('the first README badge links to the latest official stable release, not a 
   const live = `https://${owner}.github.io/${repo}/`;
   assert.ok(readme.includes(`[Live Dashboard](${live})`));
   assert.ok(readme.includes(`<a href="${live}">`));
-  assert.match(readme, /current v0\.1\.2 production deployment; the v0\.1\.3 health candidate is not yet integrated, operationally accepted or published/);
+  assert.match(readme, /owner-accepted v0\.1\.3 production deployment\. See the latest official GitHub Release for the published version and assets/);
 });
 
 test('installation and release guidance disclose public Git history and the two-secret setup', async () => {

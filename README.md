@@ -8,7 +8,7 @@
 
 [![Live Dashboard](https://img.shields.io/badge/Open-Live%20Dashboard-2EA44F?style=for-the-badge&logo=github)](https://abinadwan.github.io/RepoPulse/)
 
-The live site runs the current v0.1.2 production deployment; the v0.1.3 health candidate is not yet integrated, operationally accepted or published.
+The live site runs the owner-accepted v0.1.3 production deployment. See the latest official GitHub Release for the published version and assets.
 
 **Keep a longer view of your GitHub traffic.** RepoPulse records daily views and clones before GitHub's rolling 14-day window moves on. Explore and compare that retained history in a bilingual dashboard, with per-metric coverage and CSV or JSON exports.
 
