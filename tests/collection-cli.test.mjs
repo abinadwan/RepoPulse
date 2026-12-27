@@ -66,7 +66,10 @@ test('collection CLI publishes verified historical health from a redirected Defl
   assert.ok(result.requests.some(([, host]) => host === 'synthetic.blob.core.windows.net'));
   assert.ok(result.requests.some(([, , path]) => path.endsWith('/runs/42/attempts/1')));
   const health = JSON.parse(result.feed).health;
-  assert.equal(health.latest.deployment, 'success');
+  assert.deepEqual(health.latest, { collection: 'unknown', deployment: 'unknown', pipeline: 'unknown' },
+    'an active producer cannot relabel its archived predecessor as its own completed deployment');
+  assert.equal(health.overall, 'unknown');
+  assert.equal(health.statusObservedAt, null);
   assert.equal(health.freshness, 'unknown');
   assert.deepEqual(health.rates, { collection: null, deployment: null, pipeline: null });
 });

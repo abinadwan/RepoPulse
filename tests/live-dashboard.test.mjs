@@ -77,6 +77,25 @@ test('automatic collection fallback is conservative when no post-deployment evid
   assert.equal(projected.rates.collection, null);
 });
 
+test('qualified health rejects future status observation and unsupported rate provenance', () => {
+  const feed = { schemaVersion: 2, datasetKind: 'approved-public', updatedAt,
+    repositories: [], health: { overall: 'unknown', freshness: 'fresh',
+      lastSuccessfulCollectionAt: null, lastSuccessfulDeploymentAt: null,
+      latest: { collection: 'success', deployment: 'unknown', pipeline: 'unknown' },
+      rates: { collection: null, deployment: null, pipeline: null },
+      statusObservedAt: '2027-01-01T00:00:00.000Z', rateWindow: null, lastVerified: null } };
+  assert.throws(() => validateLiveFeed(feed));
+  assert.throws(() => validateLiveFeed({ ...feed, health: { ...feed.health,
+    statusObservedAt: null, rateWindow: { start: '2025-12-03T00:00:00.000Z',
+      end: '2026-01-02T00:00:00.000Z', calculatedAt: '2026-01-02T00:00:01.000Z' } } }));
+  assert.throws(() => validateLiveFeed({ ...feed, health: { ...feed.health,
+    statusObservedAt: null, lastVerified: { collection: 'unknown', deployment: 'unknown',
+      pipeline: 'unknown', observedAt: '2026-01-04T01:00:00.000Z' } } }));
+  assert.throws(() => validateLiveFeed({ ...feed, health: { ...feed.health,
+    statusObservedAt: null, lastVerified: { collection: 'success', deployment: 'success',
+      pipeline: 'success', observedAt: '2026-01-02T00:00:00.000Z' } } }));
+});
+
 test('identity mismatch, unknown visibility, malformed configuration and infrastructure failures abort', async () => {
   const cfg = configuration(target('old-name', 1));
   for (const resolve of [

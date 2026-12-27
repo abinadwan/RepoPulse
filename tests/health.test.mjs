@@ -87,6 +87,20 @@ test('newer queued attempts with an authenticated creation time displace older l
   assert.deepEqual(actual.rates.pipeline, { successful: 1, eligible: 1 });
 });
 
+test('a rerun first observed after inventory cutoff cannot silently remove its predecessor from rates', () => {
+  const cutoff = ago(0.05), after = ago(0.025);
+  const previous = attempt(1, { startedAt: ago(4), completedAt: ago(2) });
+  const future = attempt(2, { status: 'in_progress', createdAt: after, startedAt: after,
+    completedAt: null, collection: null, deployment: null });
+  const r = health(evidence([run('rerun', [previous, future], { createdAt: ago(5) })], {
+    inventoryCutoffAt: cutoff, observationStartedAt: ago(0.06), observationEndedAt: T,
+    asOfVerified: false, observationModel: 'reconciled', atomicSnapshot: false }));
+  assert.equal(r.rates.collection, null);
+  assert.equal(r.rates.deployment, null);
+  assert.equal(r.rates.pipeline, null);
+  assert.equal(r.rates.active, 0, 'a post-cutoff rerun is not an active attempt in the cutoff inventory');
+});
+
 test('rolling interval is half-open and filters workflow, event, mode and ref', () => {
   const start = new Date(Date.parse(T) - 30 * 86400000).toISOString();
   const runs = [run('at-start', [attempt()], { createdAt: start }), run('at-end', [attempt()], { createdAt: T }), run('before', [attempt()], { createdAt: new Date(Date.parse(start) - 1).toISOString() }), run('pr', [attempt()], { event: 'pull_request' }), run('init', [attempt()], { event: 'workflow_dispatch', mode: 'initialize' }), run('other-ref', [attempt()], { ref: 'refs/heads/other' })];
@@ -173,6 +187,73 @@ test('historical snapshot cannot produce current rolling rates', () => {
   assert.equal(r.rates.collection, null);
   assert.equal(r.rates.deployment, null);
   assert.equal(r.rates.pipeline, null);
+});
+
+test('reconciled cutoff, observation end and calculation time remain distinct', () => {
+  const cutoff = T;
+  const observedEnd = new Date(Date.parse(T) + 12_000).toISOString();
+  const evaluated = new Date(Date.parse(observedEnd) + 1_336).toISOString();
+  const result = health(evidence([run('run-a')], {
+    snapshotAt: observedEnd, observationStartedAt: ago(0.01), observationEndedAt: observedEnd,
+    observationModel: 'reconciled', atomicSnapshot: false, asOfVerified: false,
+    inventoryCutoffAt: cutoff
+  }), evaluated);
+  assert.equal(result.windowEnd, cutoff);
+  assert.equal(result.windowStart, new Date(Date.parse(cutoff) - 30 * 86400000).toISOString());
+  assert.equal(result.asOf, evaluated);
+  assert.deepEqual(result.rates.pipeline, { successful: 1, eligible: 1 });
+  assert.equal(result.latest.pipeline, 'success');
+});
+
+test('reconciled historical calculation expires without rebasing its rate window', () => {
+  const observedEnd = new Date(Date.parse(T) + 12_000).toISOString();
+  const input = evidence([run('run-a')], { snapshotAt: observedEnd,
+    observationStartedAt: ago(0.01), observationEndedAt: observedEnd,
+    observationModel: 'reconciled', atomicSnapshot: false, asOfVerified: false, inventoryCutoffAt: T });
+  const delayed = health(input, new Date(Date.parse(T) + 30 * 3600000 + 1).toISOString());
+  assert.equal(delayed.windowEnd, T);
+  assert.equal(delayed.latest.pipeline, 'unknown');
+  assert.equal(delayed.rates.pipeline, null);
+  const delayedObservation = health(input, new Date(Date.parse(T) + 30 * 3600000).toISOString());
+  assert.deepEqual(delayedObservation.rates.pipeline, { successful: 1, eligible: 1 });
+  for (const conflict of [
+    { observationStartedAt: new Date(Date.parse(T) + 1).toISOString() },
+    { observationEndedAt: new Date(Date.parse(T) + 30 * 3600000 + 2).toISOString() },
+    { observationEndedAt: new Date(Date.parse(T) + 121_000).toISOString(), snapshotAt: new Date(Date.parse(T) + 121_000).toISOString() },
+    { inventoryComplete: false }, { atomicSnapshot: true }
+  ]) {
+    const invalid = health({ ...input, ...conflict }, new Date(Date.parse(T) + 30 * 3600000 + 1).toISOString());
+    assert.equal(invalid.rates.pipeline, null);
+    assert.equal(invalid.latest.pipeline, 'unknown');
+  }
+  const oversizedObservation = health({ ...input,
+    observationEndedAt: new Date(Date.parse(T) + 121_000).toISOString(),
+    snapshotAt: new Date(Date.parse(T) + 121_000).toISOString()
+  }, new Date(Date.parse(T) + 122_000).toISOString());
+  assert.equal(oversizedObservation.rates.pipeline, null);
+  assert.equal(oversizedObservation.latest.pipeline, 'unknown');
+});
+
+test('legacy health result validates without windowEnd but rejects contradictory provenance', () => {
+  const result = health(evidence());
+  const { windowEnd, ...legacy } = result;
+  assert.equal(validateHealthResult(legacy), legacy);
+  assert.throws(() => validateHealthResult({ ...result, windowEnd: new Date(Date.parse(result.asOf) + 1).toISOString() }));
+  assert.throws(() => validateHealthResult({ ...result, windowStart: result.asOf }));
+});
+
+test('cutoff determines half-open membership, not the later calculation instant', () => {
+  const end = new Date(Date.parse(T) + 12_000).toISOString();
+  const at = new Date(Date.parse(end) + 1_336).toISOString();
+  const start = new Date(Date.parse(T) - 30 * 86400000).toISOString();
+  const input = evidence([
+    run('inside', [attempt()], { createdAt: start }),
+    run('after-cutoff', [attempt()], { createdAt: new Date(Date.parse(T) + 1).toISOString() })
+  ], { snapshotAt: end, observationStartedAt: ago(0.01), observationEndedAt: end,
+    observationModel: 'reconciled', atomicSnapshot: false, asOfVerified: false, inventoryCutoffAt: T });
+  const result = health(input, at);
+  assert.deepEqual(result.rates.collection, { successful: 1, eligible: 1 });
+  assert.equal(result.windowStart, start);
 });
 
 test('most recent verified collection governs freshness regardless of evidence source order', () => {

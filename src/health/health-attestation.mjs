@@ -18,6 +18,8 @@ export function validateHealthAttestation({ envelope, jobs, artifactCreatedAt, e
   const { startedAt, endedAt } = observation;
   const created = normalizeApiTimestamp(artifactCreatedAt);
   if (!canonical(startedAt) || !canonical(endedAt) || !canonical(health.asOf) ||
+      (health.windowEnd !== undefined && (!canonical(health.windowEnd) ||
+        health.windowEnd < startedAt || health.windowEnd > endedAt)) ||
       created === null || startedAt > endedAt || endedAt > health.asOf || !withinObservedUpperBound(health.asOf, artifactCreatedAt) ||
       !keys(facts, ['collection', 'publication'])) return false;
   if (!Array.isArray(jobs) || new Set(jobs.map(job => job.name)).size !== jobs.length ||

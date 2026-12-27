@@ -17,7 +17,11 @@ export function validateLiveFeed(feed) {
       !Array.isArray(feed.repositories) || feed.repositories.length > 100) reject();
   const healthStamp = value => typeof value === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(value) && Number.isFinite(Date.parse(value)) && new Date(value).toISOString() === value;
   if (feed.health !== undefined) {
-    if (!object(feed.health, ['overall', 'freshness', 'latest', 'rates', 'lastSuccessfulCollectionAt', 'lastSuccessfulDeploymentAt']) ||
+    const legacyHealth = object(feed.health, ['overall', 'freshness', 'latest', 'rates', 'lastSuccessfulCollectionAt', 'lastSuccessfulDeploymentAt']);
+    const qualifiedHealth = object(feed.health, ['overall', 'freshness', 'latest', 'rates', 'lastSuccessfulCollectionAt', 'lastSuccessfulDeploymentAt', 'rateWindow', 'statusObservedAt', 'lastVerified']);
+    const window = feed.health.rateWindow;
+    const hasRates = ['collection', 'deployment', 'pipeline'].some(key => feed.health.rates?.[key] !== null);
+    if ((!legacyHealth && !qualifiedHealth) ||
         !['healthy', 'degraded', 'critical', 'unknown'].includes(feed.health.overall) ||
         !['fresh', 'stale', 'critical', 'unknown'].includes(feed.health.freshness) ||
         !object(feed.health.latest, ['collection', 'deployment', 'pipeline']) ||
@@ -25,7 +29,24 @@ export function validateLiveFeed(feed) {
         !object(feed.health.rates, ['collection', 'deployment', 'pipeline']) ||
         !['collection', 'deployment', 'pipeline'].every(key => feed.health.rates[key] === null || feed.health.rates[key] !== undefined && typeof feed.health.rates[key] === 'object' && !Array.isArray(feed.health.rates[key]) && Object.keys(feed.health.rates[key]).length === 2 && Number.isSafeInteger(feed.health.rates[key].successful) && Number.isSafeInteger(feed.health.rates[key].eligible) && feed.health.rates[key].eligible > 0 && feed.health.rates[key].successful >= 0 && feed.health.rates[key].successful <= feed.health.rates[key].eligible) ||
         (feed.health.lastSuccessfulCollectionAt !== null && !healthStamp(feed.health.lastSuccessfulCollectionAt)) ||
-        (feed.health.lastSuccessfulDeploymentAt !== null && !healthStamp(feed.health.lastSuccessfulDeploymentAt))) reject();
+        (feed.health.lastSuccessfulDeploymentAt !== null && !healthStamp(feed.health.lastSuccessfulDeploymentAt)) ||
+        (qualifiedHealth && ((feed.health.statusObservedAt !== null && (!healthStamp(feed.health.statusObservedAt) || feed.health.statusObservedAt > feed.updatedAt ||
+          Object.values(feed.health.latest).every(value => value === 'unknown'))) ||
+          (feed.health.lastVerified !== null && (!object(feed.health.lastVerified, ['collection', 'deployment', 'pipeline', 'observedAt']) ||
+            !['collection', 'deployment', 'pipeline'].every(key => ['success', 'failed', 'cancelled', 'timed_out', 'skipped', 'unknown'].includes(feed.health.lastVerified[key])) ||
+            !healthStamp(feed.health.lastVerified.observedAt) || feed.health.lastVerified.observedAt > feed.updatedAt ||
+            Date.parse(feed.updatedAt) - Date.parse(feed.health.lastVerified.observedAt) > 30 * 3_600_000 ||
+            !['collection', 'deployment', 'pipeline'].some(key => feed.health.lastVerified[key] !== 'unknown') ||
+            (feed.health.lastVerified.pipeline === 'success' &&
+              (feed.health.lastVerified.collection !== 'success' || feed.health.lastVerified.deployment !== 'success' ||
+               !healthStamp(feed.health.lastSuccessfulCollectionAt) || !healthStamp(feed.health.lastSuccessfulDeploymentAt) ||
+               feed.health.lastSuccessfulCollectionAt > feed.health.lastSuccessfulDeploymentAt ||
+               feed.health.lastSuccessfulDeploymentAt > feed.health.lastVerified.observedAt)))) ||
+          (window !== null && (!object(window, ['start', 'end', 'calculatedAt']) ||
+            !healthStamp(window.start) || !healthStamp(window.end) || !healthStamp(window.calculatedAt) ||
+            Date.parse(window.start) !== Date.parse(window.end) - 30 * 86_400_000 ||
+            window.end > window.calculatedAt || window.calculatedAt > feed.updatedAt)) ||
+          (hasRates && window === null) || (window !== null && !hasRates)))) reject();
   }
 
   const names = new Set();

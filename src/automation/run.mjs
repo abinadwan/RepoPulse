@@ -87,15 +87,19 @@ export async function run({ mode, config, token, store, repository, repositoryId
     throw new Incomplete('Collection incomplete; state saved; publication withheld');
   }
   const automaticHealth = health ?? historicalHealth?.health ?? {
-    latest: { collection: incomplete ? 'failed' : persistence ? 'success' : 'unknown', deployment: 'unknown', pipeline: 'unknown' },
-    freshness: { status: persistence && !incomplete ? 'fresh' : 'unknown' },
-    lastSuccessfulCollectionAt: persistence && !incomplete ? new Date(now()).toISOString() : null,
+    latest: { collection: 'unknown', deployment: 'unknown', pipeline: 'unknown' },
+    freshness: { status: 'unknown' },
+    lastSuccessfulCollectionAt: null,
     lastSuccessfulDeploymentAt: null,
     rates: { collection: null, deployment: null, pipeline: null }
   };
   const json = await exportLiveFeed(history, config, {
     resolve: client.resolve, updatedAt: new Date(now()).toISOString(),
     health: projectPublicHealth({ health: automaticHealth, asOf: new Date(now()).toISOString(),
+      currentAttempt: collectionIdentity && { runId: collectionIdentity.runId, attempt: collectionIdentity.attempt },
+      historicalContext: !health && historicalHealth?.state === 'accepted' ? historicalHealth.context : null,
+      historicalCompleted: !health && historicalHealth?.state === 'accepted' && historicalHealth.completedAttempt === true,
+      historicalObservedAt: !health && historicalHealth?.state === 'accepted' ? historicalHealth.facts?.publication?.servedAt : null,
       historicalFacts: !health && historicalHealth?.state === 'accepted' ? historicalHealth.facts : null })
   });
   const pins = new Map(targets.map(t => [t.slug, t.pin]));

@@ -224,7 +224,8 @@ export async function acquireHistoricalHealth({ currentRunId, transport, artifac
         return { state: 'accepted', health: { ...envelope.health,
           lastSuccessfulCollectionAt: facts.collection?.completedAt ?? null,
           lastSuccessfulDeploymentAt: facts.publication?.completedAt ?? null },
-          facts, context, observedAt: interval.endedAt, artifactId: metadata.id };
+          facts, context, observedAt: interval.endedAt, artifactId: metadata.id,
+          completedAttempt: attempt.status === 'completed' && attempt.conclusion === 'success' };
       }
       return { state: 'accepted', health: envelope.health, observedAt: interval.endedAt, artifactId: metadata.id };
     }
