@@ -92,11 +92,22 @@ main { padding-block: clamp(1.25rem, 4vw, 2.75rem) var(--s6); }
 #selectedRepo { color: var(--muted); overflow-wrap: anywhere; }
 .status-row { flex-wrap: wrap; margin-block-end: var(--s4); }
 .health-panel { margin-block-end: var(--s4); }
-.health-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(10rem,1fr)); gap:var(--s2); }
-.health-item { border:1px solid var(--border); border-radius:var(--r1); padding:var(--s2) var(--s3); background:var(--surface); }
-.health-item::before { content:'●'; margin-inline-end:.4rem; }
-.health-item[data-state="success"], .health-item[data-state="fresh"], .health-item[data-state="healthy"] { color:var(--brand); }
-.health-item[data-state="failed"], .health-item[data-state="critical"], .health-item[data-state="cancelled"], .health-item[data-state="timed_out"] { color:var(--alert); }
+.health-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start; gap:var(--s3); }
+.health-group { min-inline-size:0; border:1px solid var(--border); border-radius:var(--r1); padding:var(--s3); background:var(--raised); }
+.health-group--lead, .health-group--rates { grid-column:1/-1; }
+.health-group--lead { display:flex; align-items:baseline; justify-content:space-between; flex-wrap:wrap; gap:var(--s2); background:var(--signal); }
+.health-group h3 { font-size:var(--sm); color:var(--muted); margin-block-end:var(--s2); }
+.health-group--lead h3 { margin:0; }
+.health-summary { display:flex; flex-wrap:wrap; gap:var(--s2) var(--s4); align-items:baseline; }
+.health-readout { min-inline-size:0; overflow-wrap:anywhere; }
+.health-readout bdi { white-space:normal; overflow-wrap:anywhere; }
+.health-label { color:var(--muted); font-size:var(--sm); display:block; }
+.health-value { font-weight:700; }
+.health-value[data-state="success"], .health-value[data-state="fresh"], .health-value[data-state="healthy"] { color:var(--brand); }
+.health-value[data-state="failed"], .health-value[data-state="critical"], .health-value[data-state="cancelled"], .health-value[data-state="timed_out"], .health-value[data-state="stale"] { color:var(--alert); }
+.health-value[data-state="unknown"], .health-value[data-state="unavailable"] { color:var(--muted); }
+.health-detail { margin-block-start:var(--s2); color:var(--muted); font-size:var(--sm); overflow-wrap:anywhere; }
+@media (max-width: 40rem) { .health-grid { grid-template-columns:minmax(0,1fr); } .health-group { grid-column:1; } }
 .hero .status-row { margin: 0; }
 #status { font-size: var(--sm); color: var(--muted); }
 #status[data-kind] { display: flex; align-items: center; gap: var(--s2); border: 1px solid var(--border); border-radius: 1.5rem; background: var(--signal); color: var(--brand); padding: var(--s1) var(--s3); }
@@ -216,7 +227,7 @@ footer { border-block-start: 1px solid var(--border); padding-block: var(--s4) v
     <div><h1 id="pageTitle"></h1><p id="selectedRepo"><bdi></bdi></p></div>
     <div class="status-row"><p id="status" role="status"></p><button id="retry" type="button" hidden></button></div>
   </div>
-  <section class="panel health-panel" id="health" aria-labelledby="healthTitle"><div class="panel-head"><h2 id="healthTitle"></h2></div><div id="healthGrid" class="health-grid" role="list" aria-live="polite"></div><p class="subtle" id="healthHelp"></p></section>
+  <section class="panel health-panel" id="health" aria-labelledby="healthTitle"><div class="panel-head"><h2 id="healthTitle"></h2></div><div id="healthGrid" class="health-grid" aria-live="polite"></div><p class="subtle" id="healthHelp"></p></section>
   <section class="panel filters" id="filters" aria-label="Filters" hidden>
     <label><span id="repoLabel"></span><select id="repo"></select></label>
     <label><span id="compareLabel"></span><select id="compare"><option value=""></option></select></label>
@@ -271,10 +282,10 @@ const copy = {
     chartHint: 'Hover, tap or use the arrow keys to inspect a date.',
     coverageNote: (viewsLabel, views, clonesLabel, clones, span) => 'Measured ' + viewsLabel + ': ' + views + ' of ' + span + ' eligible UTC days · measured ' + clonesLabel + ': ' + clones + ' of ' + span + '.',
     coverageUnknown: 'Coverage unknown: approved publication start is unavailable.',
-    excluded: 'RepoPulse · Daily views and clones from a limited traffic feed. Dates use UTC.', healthTitle: 'Operational health', healthHelp: 'Latest statuses describe a verified observation, not an unfinished deployment or completed pipeline. Execution success does not prove traffic completeness; gaps are not zero.', healthOverall: 'Overall', healthFreshness: 'Data freshness', healthCollection: 'Collection', healthDeployment: 'Deployment', healthPipeline: 'Pipeline', healthy: 'Healthy', degraded: 'Degraded', critical: 'Critical', unknown: 'Unknown', fresh: 'Fresh', stale: 'Stale', failed: 'Failed', success: 'Success', cancelled: 'Cancelled', timed_out: 'Timed out', skipped: 'Not run', rate: 'success rate',
+    excluded: 'RepoPulse · Daily views and clones from a limited traffic feed. Dates use UTC.', healthTitle: 'Operational health', healthHelp: 'The latest operation may be unverified; a previously verified operation is shown separately. Execution success does not prove traffic completeness; gaps are not zero.', healthOverall: 'Overall', healthFreshness: 'Data freshness', healthCollection: 'Collection', healthDeployment: 'Deployment', healthPipeline: 'Pipeline', healthy: 'Healthy', degraded: 'Degraded', critical: 'Critical', unknown: 'Unknown', fresh: 'Fresh', stale: 'Stale', failed: 'Failed', success: 'Success', cancelled: 'Cancelled', timed_out: 'Timed out', skipped: 'Not run', rate: 'success rate',
     statusObserved: 'Latest operation observed at', statusUnverified: 'No verified latest operation',
     collectionVerified: 'Last verified successful collection', deploymentVerified: 'Last verified successful deployment',
-    priorVerified: 'Previously verified completed operation',
+    priorVerified: 'Previously verified completed operation', currentStatus: 'Current status', latestOperation: 'Latest operation', verifiedOperation: 'Verified operation', successRates: 'Success rates',
     rateWindow: 'Success rates for the UTC window', rateCalculated: 'calculated at', noRate: 'No verified rate available'
   },
   ar: {
@@ -296,10 +307,10 @@ const copy = {
     chartHint: 'أشِر إلى تاريخ أو اضغط عليه أو استخدم مفاتيح الأسهم لاستعراضه.',
     coverageNote: (viewsLabel, views, clonesLabel, clones, span) => 'أيام ' + viewsLabel + ' المقاسة: ' + views + ' من أصل ' + span + ' يومًا مؤهلًا بتوقيت UTC · أيام ' + clonesLabel + ' المقاسة: ' + clones + ' من أصل ' + span + '.',
     coverageUnknown: 'تغطية البيانات غير معروفة: نطاق النشر المؤهل غير متاح.',
-    excluded: 'RepoPulse · المشاهدات وعمليات الاستنساخ اليومية من موجز حركة محدود. جميع التواريخ بتوقيت UTC.', healthTitle: 'الصحة التشغيلية', healthHelp: 'تصف الحالات الأخيرة رصدًا موثّقًا، لا نشرًا غير مكتمل أو مسارًا اكتمل. نجاح التنفيذ لا يثبت اكتمال بيانات الحركة؛ والفجوات ليست صفراً.', healthOverall: 'الحالة العامة', healthFreshness: 'حداثة البيانات', healthCollection: 'الجمع', healthDeployment: 'النشر', healthPipeline: 'المسار', healthy: 'سليم', degraded: 'متدهور', critical: 'حرج', unknown: 'غير معروف', fresh: 'حديث', stale: 'قديم', failed: 'فشل', success: 'نجاح', cancelled: 'ملغى', timed_out: 'انتهت المهلة', skipped: 'لم يُشغّل', rate: 'معدل النجاح',
+    excluded: 'RepoPulse · المشاهدات وعمليات الاستنساخ اليومية من موجز حركة محدود. جميع التواريخ بتوقيت UTC.', healthTitle: 'الصحة التشغيلية', healthHelp: 'قد لا يكون التحقّق من آخر عملية مكتملًا؛ وتُعرض العملية السابقة المتحقّق منها بشكل مستقل. نجاح التنفيذ لا يثبت اكتمال بيانات الحركة؛ والفجوات ليست صفراً.', healthOverall: 'الحالة العامة', healthFreshness: 'حداثة البيانات', healthCollection: 'الجمع', healthDeployment: 'النشر', healthPipeline: 'المسار', healthy: 'سليم', degraded: 'متدهور', critical: 'حرج', unknown: 'غير معروف', fresh: 'حديث', stale: 'قديم', failed: 'فشل', success: 'نجاح', cancelled: 'ملغى', timed_out: 'انتهت المهلة', skipped: 'لم يُشغّل', rate: 'معدل النجاح',
     statusObserved: 'آخر رصد تشغيلي موثّق في', statusUnverified: 'لا يوجد رصد تشغيلي حديث موثّق',
     collectionVerified: 'آخر جمع ناجح موثّق', deploymentVerified: 'آخر نشر ناجح موثّق',
-    priorVerified: 'عملية سابقة مكتملة ومتحقق منها',
+    priorVerified: 'عملية سابقة مكتملة ومتحقق منها', currentStatus: 'الحالة الحالية', latestOperation: 'آخر عملية', verifiedOperation: 'عملية متحقّق منها', successRates: 'معدلات النجاح',
     rateWindow: 'فترة معدلات النجاح بتوقيت UTC', rateCalculated: 'حُسبت في', noRate: 'لا يوجد معدل موثّق متاح'
   }
 };
@@ -673,47 +684,74 @@ function render() {
     const utc = value => new Intl.DateTimeFormat(lang, {
       dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC', calendar: 'gregory'
     }).format(Date.parse(value)) + ' UTC';
-    const timing = (label, value) => {
-      const item = textElement('div', label + ': ', 'health-item');
-      const rendered = value ? textElement('bdi', utc(value)) : textElement('span', '—');
-      if (value) rendered.dir = 'ltr';
-      item.append(rendered); item.setAttribute('role', 'listitem'); healthGrid.append(item);
+    const group = (title, modifier = '') => {
+      const section = textElement('section', '', 'health-group' + modifier);
+      section.append(textElement('h3', title));
+      healthGrid.append(section);
+      return section;
     };
-    const items = [[t.healthOverall, health.overall], [t.healthFreshness, health.freshness],
-      [t.healthCollection, health.latest.collection], [t.healthDeployment, health.latest.deployment], [t.healthPipeline, health.latest.pipeline]];
-    for (const [label, value] of items) {
-      const item = textElement('div', label + ': ' + (t[value] ?? value), 'health-item');
-      item.dataset.state = value; item.setAttribute('role', 'listitem'); healthGrid.append(item);
-    }
-    timing(health.statusObservedAt ? t.statusObserved : t.statusUnverified, health.statusObservedAt);
-    timing(t.collectionVerified, health.lastSuccessfulCollectionAt);
-    timing(t.deploymentVerified, health.lastSuccessfulDeploymentAt);
+    const readout = (parent, label, value, state = null, ltr = false) => {
+      const item = textElement('div', '', 'health-readout');
+      item.append(textElement('span', label, 'health-label'));
+      const rendered = textElement(ltr ? 'bdi' : 'span', value, 'health-value');
+      if (ltr) rendered.dir = 'ltr';
+      if (state) rendered.dataset.state = state;
+      item.append(rendered);
+      parent.append(item);
+    };
+    const time = (parent, label, value) => {
+      const item = textElement('div', '', 'health-readout');
+      item.append(textElement('span', label, 'health-label'));
+      const rendered = textElement(value ? 'bdi' : 'span', value ? utc(value) : '—', 'health-value');
+      if (value) rendered.dir = 'ltr';
+      item.append(rendered);
+      parent.append(item);
+    };
+    const status = (parent, label, value) => readout(parent, label, t[value] ?? t.unknown, value);
+    const lead = group(t.currentStatus, ' health-group--lead');
+    const leadSummary = textElement('div', '', 'health-summary');
+    status(leadSummary, t.healthFreshness, health.freshness);
+    status(leadSummary, t.healthOverall, health.overall);
+    lead.append(leadSummary);
+    const latest = group(t.latestOperation);
+    const latestSummary = textElement('div', '', 'health-summary');
+    for (const key of ['collection', 'deployment', 'pipeline']) status(latestSummary, t['health' + key[0].toUpperCase() + key.slice(1)], health.latest[key]);
+    latest.append(latestSummary);
+    const observed = textElement('div', '', 'health-detail');
+    observed.append(document.createTextNode((health.statusObservedAt ? t.statusObserved : t.statusUnverified) + ': '));
+    const observedTime = textElement(health.statusObservedAt ? 'bdi' : 'span', health.statusObservedAt ? utc(health.statusObservedAt) : '—');
+    if (health.statusObservedAt) observedTime.dir = 'ltr';
+    observed.append(observedTime); latest.append(observed);
+    const verified = group(health.lastVerified ? t.priorVerified : t.verifiedOperation);
     if (health.lastVerified) {
-      const item = textElement('div', t.priorVerified + ': ' +
-        [t.healthCollection, t.healthDeployment, t.healthPipeline].map((label, index) =>
-          label + ' ' + (t[health.lastVerified[['collection', 'deployment', 'pipeline'][index]]] ?? 'Unknown')).join(' · ') + ' · ', 'health-item');
-      const when = textElement('bdi', utc(health.lastVerified.observedAt));
-      when.dir = 'ltr'; item.append(when); item.setAttribute('role', 'listitem'); healthGrid.append(item);
+      const verifiedSummary = textElement('div', '', 'health-summary');
+      for (const key of ['collection', 'deployment', 'pipeline']) status(verifiedSummary, t['health' + key[0].toUpperCase() + key.slice(1)], health.lastVerified[key]);
+      verified.append(verifiedSummary);
+      time(verified, t.verifiedOperation, health.lastVerified.observedAt);
     }
+    const verifiedTimes = textElement('div', '', 'health-summary');
+    time(verifiedTimes, t.collectionVerified, health.lastSuccessfulCollectionAt);
+    time(verifiedTimes, t.deploymentVerified, health.lastSuccessfulDeploymentAt);
+    verified.append(verifiedTimes);
     const rateWindow = health.rateWindow;
+    const rates = group(t.successRates, ' health-group--rates');
     if (rateWindow && Object.values(health.rates).some(value => value !== null)) {
-      const item = textElement('div', t.rateWindow + ': ', 'health-item');
+      const item = textElement('div', t.rateWindow + ': ', 'health-detail');
       const interval = textElement('bdi', '[' + utc(rateWindow.start) + ', ' + utc(rateWindow.end) + ')');
       interval.dir = 'ltr';
       const calculated = textElement('bdi', utc(rateWindow.calculatedAt));
       calculated.dir = 'ltr';
       item.append(interval, document.createTextNode(' · ' + t.rateCalculated + ': '), calculated);
-      item.setAttribute('role', 'listitem'); healthGrid.append(item);
+      rates.append(item);
     }
+    const ratesSummary = textElement('div', '', 'health-summary');
     for (const key of ['collection', 'deployment', 'pipeline']) {
       const value = health.rates?.[key];
-      const item = textElement('div', (t['health' + key[0].toUpperCase() + key.slice(1)] ?? key) + ' ' + t.rate + ': ', 'health-item');
       const available = value && rateWindow && Object.hasOwn(rateWindow, 'calculatedAt');
-      const readout = textElement(available ? 'bdi' : 'span', available ? `${value.successful}/${value.eligible}` : t.noRate);
-      if (available) readout.dir = 'ltr';
-      item.append(readout);
-      item.dataset.state = available ? 'success' : 'unknown'; item.setAttribute('role', 'listitem'); healthGrid.append(item);
+      readout(ratesSummary, t['health' + key[0].toUpperCase() + key.slice(1)] + ' ' + t.rate,
+        available ? `${value.successful}/${value.eligible}` : t.noRate, available ? 'success' : 'unavailable', available);
     }
+    rates.insertBefore(ratesSummary, rates.children[1] ?? null);
   }
   $('retry').hidden = phase !== 'error';
   $('filters').hidden = !selected;
