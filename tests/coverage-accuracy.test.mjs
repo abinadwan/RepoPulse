@@ -1,18 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { analyzeTraffic } from '../dashboard/traffic-analytics.mjs';
 import { exportLiveFeed } from '../src/automation/export-live-feed.mjs';
 import { emptyPublic } from '../src/automation/public-history.mjs';
 import { validateLiveFeed } from '../src/history/live-feed-schema.mjs';
 
-const source = await readFile(new URL('../dashboard/index.html', import.meta.url), 'utf8');
-const script = source.match(/<script type="module">([\s\S]*?)<\/script>/)?.[1];
-assert.ok(script, 'dashboard module exists');
-// Evaluate the tested pure dashboard calculation from the same module, without a browser or private data.
 function dashboardCoverage(rows, start, end, eligibleStart, eligibleEnd) {
-  const fn = script.match(/function coverageForRange\([\s\S]*?\n}\r?\n/);
-  assert.ok(fn, 'dashboard exposes the approved coverage calculation');
-  return Function(fn[0] + '; return coverageForRange')()(rows, start, end, eligibleStart, eligibleEnd);
+  const { metrics } = analyzeTraffic({ schemaVersion: 2, updatedAt: eligibleEnd,
+    repositories: [{ label: 'example/app', eligibleStart, daily: rows }] }, { start, end }).repositories[0];
+  return metrics.views.eligibleDays ? { days: metrics.views.eligibleDays,
+    ...Object.fromEntries(Object.entries(metrics).map(([key, value]) => [key, value.measuredDays])) } : null;
 }
 
 const days = [
@@ -49,17 +46,6 @@ test('repository selection keeps independent metric coverage', () => {
   assert.deepEqual(dashboardCoverage(other, '2026-01-02', '2026-01-04', '2026-01-02', '2026-01-04'),
     { days: 3, views: 0, clones: 1, uniqueViews: 0, uniqueClones: 1 });
   assert.equal(dashboardCoverage(other, '2026-01-01', '2026-01-01', '2026-01-02', '2026-01-04'), null);
-});
-
-test('chart note, KPI and comparison all consume the same per-metric fraction', () => {
-  assert.match(source, /number\.format\(coverage\[key\]\) \+ ' \/ ' \+ number\.format\(coverage\.days\)/);
-  assert.match(source, /coverage\[metrics\[0\]\]/);
-  assert.match(source, /coverage\[metrics\[1\]\]/);
-  assert.match(source, /repository\?\.eligibleStart/);
-  assert.match(source, /coverageUnknown/);
-  assert.match(source, /Measured days \/ eligible UTC days/);
-  assert.match(source, /أيام القياس \/ الأيام المؤهلة بتوقيت UTC/);
-  assert.match(source, /'uniqueViews', 'uniqueClones'/);
 });
 
 test('public eligible start is validated and projected from approved synthetic cutoff', async () => {

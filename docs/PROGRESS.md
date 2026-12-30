@@ -1,5 +1,13 @@
 # vNext session checkpoint
 
+## P04-04 verification candidate — 2026-12-30
+
+P04-03 is integrated through PR #50 at `3f1d4979d2f2a495a32fdff5d414b49b8640a21e`. P04-04 is ready for draft review, not marked DONE. Local synthetic verification passed 318 Node tests and three Edge browser tests; the latter exercised EN/AR, responsive rendering, solid-background text contrast, original CSV/JSON exports, and operational health. Independent review prompted caching and disabling unused daily arrays in the dashboard, clear labeling of known zero eligible days, and documentation of legacy open-bound behavior. Hosted checks and owner acceptance remain separate gates. P04-05, P04-01 and P04-02 remain pending.
+
+## v0.1.4 P04-B KPI scope — 2026-12-30
+
+The local P04-04 worktree (`feature/v014-p04-b-kpi`) starts at `3f1d4979d2f2a495a32fdff5d414b49b8640a21e`. The approved [KPI calculation contract](ANALYTICS_RULES.md#p04-04-dashboard-kpi-contract) covers equal UTC windows, observed counts and coverage, comparable growth, consolidated traffic, peak ties and rankings. Scope is dashboard-only; the public feed, collection, state, health and primary CSV/JSON exports are unchanged by this contract. P04-04 remains TODO at this documentation checkpoint; implementation evidence, synthetic checks and independent review are pending. P04-05, P04-01 and P04-02 remain TODO. The stable release remains v0.1.3; this checkpoint records no production operation or release.
+
 ## v0.1.4 P04-A candidate — 2026-12-30
 
 Owner-approved planning order is P04-03, then P04-04/P04-05, then P04-01/P04-02. P04-03 is DONE as a development task, subject to the final PR checks and integration gate; the other four tasks remain TODO. The worktree starts at `24e0951db6c64ca3c801a34f8656c37cab0d0217`. An authenticated `git ls-remote` confirmed that exact remote development SHA before the feature push. PR #50 initial reviewed head was `5ee94dc3b99ff47e84d39f50dc6d0737bb3427ba`. No production or state branch was changed.

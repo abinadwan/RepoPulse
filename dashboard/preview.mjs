@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 const files = new Map([
   ['/', ['index.html', 'text/html; charset=utf-8']],
   ['/feed.json', ['feed.json', 'application/json; charset=utf-8']],
+  ['/traffic-analytics.mjs', ['traffic-analytics.mjs', 'text/javascript; charset=utf-8']],
 ]);
 const port = Number(process.argv[2] ?? 4173);
 if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new RangeError('Invalid preview port');

@@ -130,17 +130,27 @@ button:disabled { cursor: default; color: var(--muted); border-color: var(--bord
 .actions button { flex: 1; }
 #resetDates { white-space: nowrap; }
 #actionStatus { color: var(--muted); font-size: var(--sm); margin-block: var(--s2); }
-.cards { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: var(--s3); margin-block: var(--s4); }
+.cards { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,15rem),1fr)); gap: var(--s3); margin-block: var(--s3); }
 .cards:empty { display: none; }
 .metric { padding: clamp(.75rem, 2vw, 1.25rem); }
-.metric h2 { display: flex; align-items: center; gap: var(--s2); font-size: var(--sm); color: var(--muted); }
+.metric h3 { display: flex; align-items: center; gap: var(--s2); font-size: var(--sm); color: var(--muted); }
 .metric strong { display: block; margin-block: .2rem; font-size: clamp(1.5rem, 4vw, 2.75rem); font-weight: 720; line-height: 1.15; }
 .metric small { display: block; color: var(--muted); font-size: var(--sm); }
 .metric strong, .readout, table { font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.metric h2::before, .legend span::before { content: ""; inline-size: .62rem; block-size: .62rem; background: var(--series); border-radius: 50%; flex: none; }
+.metric h3::before, .legend span::before { content: ""; inline-size: .62rem; block-size: .62rem; background: var(--series); border-radius: 50%; flex: none; }
 .views { --series: var(--views); }
 .clones { --series: var(--clones); }
-.clones h2::before, .legend .clones::before { border-radius: 1px; }
+.clones h3::before, .legend .clones::before { border-radius: 1px; }
+.analytics { margin-block: var(--s4); }
+.analytics .metric, .compare-entry { min-inline-size: 0; overflow-wrap: anywhere; }
+.metric dl { margin-block: var(--s3) 0; font-size: var(--sm); }
+.metric dt { color: var(--muted); margin-block-start: var(--s2); }
+.metric dd { margin-inline-start: 0; }
+.metric dd details { margin-block-start: var(--s1); }
+.rankings, .compare-entries { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: var(--s3); }
+.rankings { grid-template-columns: repeat(auto-fit,minmax(min(100%,15rem),1fr)); }
+.rankings ol { padding-inline-start: 1.55rem; overflow-wrap: anywhere; }
+.rankings li { margin-block: var(--s2); }
 .workspace { display: grid; gap: var(--s4); align-items: start; }
 .workspace[data-compare] { grid-template-columns: minmax(0,1fr) minmax(16rem,.42fr); }
 .panel-head { align-items: flex-start; flex-wrap: wrap; gap: var(--s2); }
@@ -166,7 +176,7 @@ button:disabled { cursor: default; color: var(--muted); border-color: var(--bord
 #comparison .subtle { margin-block-end: var(--s4); }
 .compare-item + .compare-item { border-block-start: 1px solid var(--border); padding-block-start: var(--s3); margin-block-start: var(--s4); }
 .compare-entry { margin-block-start: var(--s3); }
-.compare-entry bdi { display: block; overflow-wrap: anywhere; font-size: var(--sm); font-weight: 650; }
+.compare-entry > bdi { display: block; overflow-wrap: anywhere; font-size: var(--sm); font-weight: 650; }
 .compare-entry p { font-size: var(--sm); color: var(--muted); margin-block: var(--s1); }
 .track { block-size: .4rem; background: var(--raised); border-radius: var(--r1); }
 .track span { display: block; block-size: 100%; border-radius: inherit; background: var(--series); }
@@ -242,7 +252,10 @@ footer { border-block-start: 1px solid var(--border); padding-block: var(--s4) v
   <p class="notice" id="rangeMessage" role="status"></p>
   <p id="actionStatus" role="status"></p>
   <p id="feedFreshness" class="subtle" role="status" hidden></p>
-  <div id="cards" class="cards"></div>
+  <section class="analytics" id="individual" aria-labelledby="individualTitle" hidden>
+    <h2 id="individualTitle"></h2><div id="individualWindow" class="subtle"></div>
+    <div id="cards" class="cards"></div>
+  </section>
   <div class="workspace" id="workspace">
     <section class="panel" id="details" aria-labelledby="chartTitle" hidden>
       <div class="panel-head"><div><h2 id="chartTitle"></h2><p class="subtle" id="axisNote"></p></div><label id="metricModeLabel" hidden><span id="metricLabel"></span><select id="metricMode"><option value="totals"></option><option value="uniques"></option></select></label><div class="legend" id="legend"></div></div>
@@ -255,12 +268,19 @@ footer { border-block-start: 1px solid var(--border); padding-block: var(--s4) v
     </section>
     <section class="panel" id="comparison" aria-labelledby="comparisonTitle" hidden></section>
   </div>
+  <section class="panel analytics" id="overview" aria-labelledby="overviewTitle" hidden>
+    <h2 id="overviewTitle"></h2><div id="overviewWindow" class="subtle"></div>
+    <p class="subtle" id="overviewNote"></p><div id="overviewCards" class="cards"></div>
+    <h3 id="rankingsTitle"></h3><p class="subtle" id="rankingsNote"></p><div id="rankings" class="rankings"></div>
+  </section>
   <section class="panel" id="records" aria-labelledby="caption" hidden>
     <table><caption id="caption"></caption><thead><tr><th id="dateHead" scope="col"></th><th id="viewsHead" scope="col"></th><th id="clonesHead" scope="col"></th><th id="uniqueViewsHead" scope="col" hidden></th><th id="uniqueClonesHead" scope="col" hidden></th></tr></thead><tbody id="rows"></tbody></table>
   </section>
 </main>
 <footer class="shell"><p id="excluded"></p></footer>
 <script type="module">
+import { analyzeTraffic } from './traffic-analytics.mjs';
+
 const $ = id => document.getElementById(id);
 const copy = {
   en: {
@@ -286,7 +306,12 @@ const copy = {
     statusObserved: 'Latest operation observed at', statusUnverified: 'No verified latest operation',
     collectionVerified: 'Last verified successful collection', deploymentVerified: 'Last verified successful deployment',
     priorVerified: 'Previously verified completed operation', currentStatus: 'Current status', latestOperation: 'Latest operation', verifiedOperation: 'Verified operation', successRates: 'Success rates',
-    rateWindow: 'Success rates for the UTC window', rateCalculated: 'calculated at', noRate: 'No verified rate available'
+    rateWindow: 'Success rates for the UTC window', rateCalculated: 'calculated at', noRate: 'No verified rate available',
+    individualTitle: 'Selected repository KPIs', overviewTitle: 'All repositories', overviewNote: 'Totals sum observed values. Averages and peaks use only days measured in every repository. Coverage also counts individual repository-day observations.',
+    rankingsTitle: 'Repository rankings', rankingsNote: 'Rankings include only repositories with full coverage of the selected UTC window for that metric.', noRanks: 'No repositories qualify.',
+    window: 'Selected window', priorWindow: 'Previous window', windowUnavailable: 'No date window available', unavailable: 'Unavailable', noMeasurements: 'No measurements', uniqueUnavailable: 'Not reported in this feed',
+    noEligible: 'No eligible days', eligibilityUnknown: 'Eligible days unknown', fullDays: 'Fully measured days / eligible UTC days', cells: 'Measured / eligible repository-days', utcDays: 'UTC days',
+    average: 'Average per measured UTC day', peak: 'Peak daily value', peakDates: 'Peak dates (UTC)', priorTotal: 'Previous observed total', priorCoverage: 'Previous coverage', change: 'Change from previous window', changeUnavailable: 'No comparable period', percentUnavailable: 'Percentage unavailable', notComparable: 'No bars: both repositories need full coverage of this window.',
   },
   ar: {
     skip: 'انتقل إلى لوحة المعلومات', pageTitle: 'حركة المستودعات', langLabel: 'اللغة', themeLabel: 'المظهر',
@@ -311,7 +336,12 @@ const copy = {
     statusObserved: 'آخر رصد تشغيلي موثّق في', statusUnverified: 'لا يوجد رصد تشغيلي حديث موثّق',
     collectionVerified: 'آخر جمع ناجح موثّق', deploymentVerified: 'آخر نشر ناجح موثّق',
     priorVerified: 'عملية سابقة مكتملة ومتحقق منها', currentStatus: 'الحالة الحالية', latestOperation: 'آخر عملية', verifiedOperation: 'عملية متحقّق منها', successRates: 'معدلات النجاح',
-    rateWindow: 'فترة معدلات النجاح بتوقيت UTC', rateCalculated: 'حُسبت في', noRate: 'لا يوجد معدل موثّق متاح'
+    rateWindow: 'فترة معدلات النجاح بتوقيت UTC', rateCalculated: 'حُسبت في', noRate: 'لا يوجد معدل موثّق متاح',
+    individualTitle: 'مؤشرات المستودع المحدّد', overviewTitle: 'جميع المستودعات', overviewNote: 'تجمع الإجماليات القيم المُقاسة. تقتصر المتوسطات والقيم القصوى على الأيام المقاسة في جميع المستودعات. وتحسب التغطية أيضًا قياسات كل مستودع على حدة لكل يوم.',
+    rankingsTitle: 'ترتيب المستودعات', rankingsNote: 'يشمل الترتيب فقط المستودعات ذات التغطية الكاملة للفترة المحدّدة بتوقيت UTC لكل مقياس.', noRanks: 'لا توجد مستودعات مؤهلة للترتيب.',
+    window: 'الفترة المحدّدة', priorWindow: 'الفترة السابقة', windowUnavailable: 'لا تتوفر فترة زمنية', unavailable: 'غير متاح', noMeasurements: 'لا توجد قياسات', uniqueUnavailable: 'لا يتضمن الموجز هذا المقياس',
+    noEligible: 'لا توجد أيام مؤهلة', eligibilityUnknown: 'الأيام المؤهلة غير معروفة', fullDays: 'أيام القياس المكتملة / الأيام المؤهلة بتوقيت UTC', cells: 'أيام المستودعات المقاسة / المؤهلة', utcDays: 'يومًا بتوقيت UTC',
+    average: 'المتوسط لكل يوم قياس بتوقيت UTC', peak: 'أعلى قيمة يومية', peakDates: 'تواريخ أعلى قيمة (UTC)', priorTotal: 'الإجمالي المقاس سابقًا', priorCoverage: 'التغطية السابقة', change: 'التغيّر عن الفترة السابقة', changeUnavailable: 'لا توجد فترة قابلة للمقارنة', percentUnavailable: 'النسبة المئوية غير متاحة', notComparable: 'لا تظهر الأعمدة إلا عند اكتمال تغطية الفترة لكلا المستودعين.',
   }
 };
 
@@ -327,6 +357,7 @@ const systemTheme = matchMedia('(prefers-color-scheme: dark)');
 let feed;
 let phase = 'loading';
 let current = [];
+let analyticsCache;
 let chartSize;
 let chartResizeFrame = null;
 let downloadFormat;
@@ -364,6 +395,9 @@ function formatters() {
   return {
     t: copy[lang],
     number: new Intl.NumberFormat(locale),
+    decimal: new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }),
+    signed: new Intl.NumberFormat(locale, { signDisplay: 'exceptZero' }),
+    percent: new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 2, signDisplay: 'exceptZero' }),
     compact: new Intl.NumberFormat(locale, { notation: 'compact', maximumSignificantDigits: 3 }),
     date: new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC', calendar: 'gregory' }),
     shortDate: includeYear => new Intl.DateTimeFormat(locale, {
@@ -549,34 +583,6 @@ new ResizeObserver(() => {
   });
 }).observe($('chart'));
 
-function summarize(rows, key) {
-  let total = 0n;
-  let days = 0;
-  for (const row of rows) {
-    if (row[key] === null) continue;
-    total += BigInt(row[key]);
-    days++;
-  }
-  return { total, days };
-}
-
-function coverageForRange(rows, start, end, eligibleStart, eligibleEnd) {
-  if (!eligibleStart || !eligibleEnd) return null;
-  const first = start && start > eligibleStart ? start : eligibleStart;
-  const last = end && end < eligibleEnd ? end : eligibleEnd;
-  if (first > last) return null;
-  const days = 1 + Math.round((Date.parse(last) - Date.parse(first)) / 86_400_000);
-  const selected = rows.filter(row => row.date >= first && row.date <= last);
-  return { days, views: selected.filter(row => row.views !== null).length,
-    clones: selected.filter(row => row.clones !== null).length,
-    uniqueViews: selected.filter(row => row.uniqueViews !== null).length,
-    uniqueClones: selected.filter(row => row.uniqueClones !== null).length };
-}
-
-function selectRange(rows, start, end) {
-  return rows.filter(row => (!start || row.date >= start) && (!end || row.date <= end));
-}
-
 function textElement(tag, text, className) {
   const node = document.createElement(tag);
   node.textContent = text;
@@ -584,8 +590,123 @@ function textElement(tag, text, className) {
   return node;
 }
 
-function renderComparison(selected, comparison, compared, formats) {
+function isolated(text) {
+  const node = textElement('bdi', text);
+  node.dir = 'ltr';
+  return node;
+}
+
+function metricTitle(key, t) {
+  return t[key + 'Head'] + (uniques.includes(key) ? ' · ' + t.uniqueTotals : '');
+}
+
+function periodLine(label, period, { t, number, date }) {
+  const line = textElement('p', label + ': ');
+  line.append(period ? isolated(`${date.format(Date.parse(period.start))} – ${date.format(Date.parse(period.end))} UTC`) : t.windowUnavailable);
+  if (period) line.append(' · ', isolated(number.format(period.days)), ' ' + t.utcDays);
+  return line;
+}
+
+function coverageValue(measured, eligible, { t, number }) {
+  if (eligible == null) return isolated(number.format(measured) + ' / —');
+  return isolated(number.format(measured) + ' / ' + number.format(eligible));
+}
+
+function totalValue(metric, key, { t, number }, overview = false) {
+  if (uniques.includes(key) && feed.schemaVersion === 1) return t.uniqueUnavailable;
+  const observed = overview ? metric.observedCells : metric.measuredDays;
+  return observed ? isolated(number.format(metric.total)) : t.noMeasurements;
+}
+
+function coverageLine(metric, formats, overview = false) {
+  const { t } = formats;
+  const line = textElement('small', (overview ? t.fullDays : t.coverage) + ': ');
+  line.append(coverageValue(metric.measuredDays, metric.eligibleDays, formats));
+  if (metric.eligibleDays == null) line.append(' · ' + t.eligibilityUnknown);
+  else if (metric.eligibleDays === 0) line.append(' · ' + t.noEligible);
+  else if (metric.availability === 'partial' || metric.measuredDays < metric.eligibleDays) line.append(' · ' + t.partialObservation);
+  return line;
+}
+
+function metricCards(metrics, formats, overview = false) {
+  const { t, number, decimal, signed, percent } = formats;
+  return allMetrics.map(key => {
+    const metric = metrics[key];
+    const card = textElement('article', '', 'metric ' + seriesStyle(key));
+    card.dataset.metric = key;
+    card.dataset.availability = metric.availability;
+    const total = document.createElement('strong');
+    total.append(totalValue(metric, key, formats, overview));
+    card.append(textElement('h3', metricTitle(key, t)), total, coverageLine(metric, formats, overview));
+    if (overview) {
+      const cells = textElement('small', t.cells + ': ');
+      cells.append(coverageValue(metric.observedCells, metric.eligibleCells, formats));
+      if (metric.eligibleCells == null) cells.append(' · ' + t.eligibilityUnknown);
+      else if (metric.observedCells < metric.eligibleCells) cells.append(' · ' + t.partialObservation);
+      card.append(cells);
+    }
+    const details = document.createElement('dl');
+    const field = (name, value, ...rest) => {
+      const entry = document.createElement('dd');
+      entry.append(value, ...rest);
+      details.append(textElement('dt', name), entry);
+      return entry;
+    };
+    if (totals.includes(key)) field(t.average, metric.average == null ? t.unavailable : isolated(decimal.format(metric.average)));
+    const peak = metric.peak;
+    const peakEntry = field(t.peak, peak ? isolated(number.format(peak.value)) : t.unavailable);
+    if (peak?.dates.length === 1) peakEntry.append(' · ', isolated(peak.dates[0]));
+    if (peak?.dates.length > 1) {
+      const dates = document.createElement('details');
+      const summary = textElement('summary', t.peakDates + ' (');
+      summary.append(isolated(number.format(peak.dates.length)), ')');
+      dates.append(summary, isolated(peak.dates.join(', ')));
+      peakEntry.append(dates);
+    }
+    const prior = metric.comparison;
+    field(t.priorTotal, prior?.previousTotal == null ? t.unavailable : isolated(number.format(prior.previousTotal)));
+    field(overview ? t.priorCoverage + ' · ' + t.fullDays : t.priorCoverage, prior ? coverageValue(prior.previousMeasuredDays, prior.previousEligibleDays, formats) : t.unavailable,
+      ...(!prior || prior.previousEligibleDays != null ? [] : [' · ' + t.eligibilityUnknown]));
+    if (overview && prior) field(t.priorCoverage + ' · ' + t.cells,
+      coverageValue(prior.previousObservedCells, prior.previousEligibleCells, formats),
+      ...(prior.previousEligibleCells != null ? [] : [' · ' + t.eligibilityUnknown]));
+    if (prior?.absolute == null) field(t.change, t.changeUnavailable);
+    else field(t.change, isolated(signed.format(prior.absolute)), ' · ',
+      prior.percent == null ? t.percentUnavailable : isolated(percent.format(prior.percent / 100)));
+    card.append(details);
+    return card;
+  });
+}
+
+function renderAnalytics(analysis, selected, formats) {
   const { t, number } = formats;
+  $('individual').hidden = $('overview').hidden = !selected;
+  if (!selected) return;
+  $('individualWindow').replaceChildren(periodLine(t.window, analysis.period, formats), periodLine(t.priorWindow, analysis.previousPeriod, formats));
+  $('overviewWindow').replaceChildren(periodLine(t.window, analysis.period, formats), periodLine(t.priorWindow, analysis.previousPeriod, formats));
+  $('cards').replaceChildren(...metricCards(selected.metrics, formats));
+  $('overviewCards').replaceChildren(...metricCards(analysis.overview.metrics, formats, true));
+  $('rankings').replaceChildren(...totals.map(key => {
+    const block = document.createElement('div');
+    block.dataset.metric = key;
+    block.append(textElement('h4', t[key + 'Head']));
+    const entries = analysis.rankings[key];
+    if (!entries.length) block.append(textElement('p', t.noRanks, 'subtle'));
+    else {
+      const list = document.createElement('ol');
+      for (const entry of entries) {
+        const item = document.createElement('li');
+        item.append(textElement('bdi', entry.label), ' · ', isolated(number.format(entry.total)));
+        list.append(item);
+      }
+      block.append(list);
+    }
+    return block;
+  }));
+}
+
+function renderComparison(selected, comparison, period, formats) {
+  const { t } = formats;
   const panel = $('comparison');
   panel.hidden = !comparison;
   $('workspace').toggleAttribute('data-compare', Boolean(comparison && current.length));
@@ -593,22 +714,22 @@ function renderComparison(selected, comparison, compared, formats) {
   if (!comparison) return;
   const heading = textElement('h2', t.comparisonTitle);
   heading.id = 'comparisonTitle';
-  panel.append(heading, textElement('p', t.comparisonNote, 'subtle'));
+  panel.append(heading, periodLine(t.window, period, formats), textElement('p', t.comparisonNote, 'subtle'));
 
-  for (const key of trafficMetrics()) {
+  for (const key of allMetrics) {
     const block = textElement('div', '', 'compare-item ' + seriesStyle(key));
-    block.append(textElement('h3', t[key + 'Head']));
-    const primary = summarize(current, key);
-    const secondary = summarize(compared, key);
-    const largest = primary.total > secondary.total ? primary.total : secondary.total;
-    for (const [index, entry] of [primary, secondary].entries()) {
-      const repository = index === 0 ? selected : comparison;
-      const coverage = coverageForRange(index === 0 ? current : compared, $('start').value, $('end').value,
-        repository?.eligibleStart ?? null, feed?.schemaVersion === 2 ? feed.updatedAt.slice(0, 10) : null);
+    block.dataset.metric = key;
+    block.append(textElement('h3', metricTitle(key, t)));
+    const entries = [selected.metrics[key], comparison.metrics[key]];
+    const comparable = Boolean(period && entries.every(metric => metric.eligibleDays === period.days && metric.measuredDays === period.days));
+    const largest = comparable && (entries[0].total > entries[1].total ? entries[0].total : entries[1].total);
+    const columns = textElement('div', '', 'compare-entries');
+    for (const [index, entry] of entries.entries()) {
+      const repository = index ? comparison : selected;
       const item = textElement('div', '', 'compare-entry');
-      item.append(textElement('bdi', repository.label),
-        textElement('p', (entry.days ? number.format(entry.total) : '—') + ' · ' + t.coverage + ': ' +
-          (coverage ? number.format(coverage[key]) + ' / ' + number.format(coverage.days) : t.coverageUnknown)));
+      const value = document.createElement('p');
+      value.append(totalValue(entry, key, formats));
+      item.append(textElement('bdi', repository.label), value, coverageLine(entry, formats));
       if (largest) {
         const track = textElement('div', '', index ? 'track secondary' : 'track');
         const bar = document.createElement('span');
@@ -617,8 +738,10 @@ function renderComparison(selected, comparison, compared, formats) {
         track.append(bar);
         item.append(track);
       }
-      block.append(item);
+      columns.append(item);
     }
+    block.append(columns);
+    if (!comparable) block.append(textElement('p', t.notComparable, 'subtle'));
     panel.append(block);
   }
 }
@@ -638,7 +761,8 @@ function render() {
   document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
   for (const id of ['skip', 'pageTitle', 'langLabel', 'themeLabel', 'repoLabel', 'compareLabel', 'startLabel',
     'endLabel', 'resetDates', 'chartTitle', 'axisNote', 'gapNote', 'caption', 'dateHead', 'viewsHead', 'clonesHead',
-    'excluded', 'retry', 'metricLabel', 'uniqueViewsHead', 'uniqueClonesHead', 'healthTitle', 'healthHelp']) $(id).textContent = t[id];
+    'excluded', 'retry', 'metricLabel', 'uniqueViewsHead', 'uniqueClonesHead', 'healthTitle', 'healthHelp',
+    'individualTitle', 'overviewTitle', 'overviewNote', 'rankingsTitle', 'rankingsNote']) $(id).textContent = t[id];
   $('filters').setAttribute('aria-label', t.filters);
   $('exports').setAttribute('aria-label', t.exports);
   $('compare').options[0].textContent = t.none;
@@ -664,7 +788,12 @@ function render() {
   const end = $('end').value;
   const valid = !$('start').validity.badInput && !$('end').validity.badInput &&
     (!start || date(start)) && (!end || date(end)) && (!start || !end || start <= end);
-  current = valid && selected ? selectRange(selected.daily, start, end) : [];
+  if (valid && selected && (analyticsCache?.feed !== feed || analyticsCache.start !== start || analyticsCache.end !== end)) {
+    analyticsCache = { feed, start, end, result: analyzeTraffic(feed, { start, end, includeDaily: false }) };
+  }
+  const analytics = valid && selected ? analyticsCache.result : null;
+  const selectedAnalytics = analytics?.repositories[Number($('repo').value)];
+  current = selectedAnalytics?.rows ?? [];
   const selectedLabel = $('selectedRepo').firstElementChild;
   selectedLabel.textContent = selected?.label ?? '';
   if (live && selected) {
@@ -768,23 +897,9 @@ function render() {
   const compareValue = $('compare').value;
   for (const option of $('compare').options) option.disabled = option.value !== '' && option.value === $('repo').value;
   if (compareValue === $('repo').value) $('compare').value = '';
-  const comparison = valid && $('compare').value !== '' ? feed.repositories[Number($('compare').value)] : null;
-  renderComparison(selected, comparison, comparison ? selectRange(comparison.daily, start, end) : [], formats);
-
-  const eligibleStart = selected?.eligibleStart ?? null;
-  const eligibleEnd = feed?.schemaVersion === 2 ? feed.updatedAt.slice(0, 10) : null;
-  const coverage = selected && valid ? coverageForRange(current, start, end, eligibleStart, eligibleEnd) : null;
-  const cards = [];
-  if (selected && valid) {
-    for (const key of trafficMetrics()) {
-      const { total, days } = summarize(current, key);
-      const card = textElement('article', '', 'metric ' + seriesStyle(key));
-      card.append(textElement('h2', t[key + 'Head'] + (uniques.includes(key) ? ' · ' + t.uniqueTotals : '')), textElement('strong', days ? number.format(total) : '—'),
-        textElement('small', t.coverage + ': ' + (coverage ? number.format(coverage[key]) + ' / ' + number.format(coverage.days) : t.coverageUnknown)));
-      cards.push(card);
-    }
-  }
-  $('cards').replaceChildren(...cards);
+  const comparison = $('compare').value !== '' ? analytics?.repositories[Number($('compare').value)] : null;
+  renderComparison(selectedAnalytics, comparison, analytics?.period, formats);
+  renderAnalytics(analytics, selectedAnalytics, formats);
   const records = document.createDocumentFragment();
   for (const row of current) {
     const tr = document.createElement('tr');
@@ -795,10 +910,11 @@ function render() {
     records.append(tr);
   }
   $('rows').replaceChildren(records);
-  $('coverageNote').textContent = selected && valid ? coverage && coverage.days
-    ? t.coverageNote(t[metrics[0] + 'Head'], number.format(coverage[metrics[0]]),
-      t[metrics[1] + 'Head'], number.format(coverage[metrics[1]]), number.format(coverage.days))
-    : t.coverageUnknown : '';
+  const [first, second] = metrics.map(key => selectedAnalytics?.metrics[key]);
+  $('coverageNote').textContent = selectedAnalytics ? first.eligibleDays
+    ? t.coverageNote(t[metrics[0] + 'Head'], number.format(first.measuredDays),
+      t[metrics[1] + 'Head'], number.format(second.measuredDays), number.format(first.eligibleDays))
+    : first.eligibleDays === 0 ? t.noEligible : t.coverageUnknown : '';
   draw(current, formats);
 }
 

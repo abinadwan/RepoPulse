@@ -7,6 +7,7 @@ import { chromium } from 'playwright-core';
 
 const root = new URL('../../', import.meta.url);
 const current = await readFile(new URL('dashboard/index.html', root));
+const analytics = await readFile(new URL('dashboard/traffic-analytics.mjs', root));
 const screenshots = process.env.P04_SCREENSHOTS;
 const screenshotBaselineSha = '24e0951db6c64ca3c801a34f8656c37cab0d0217';
 const baseline = screenshots ? execFileSync('git', ['show', `${screenshotBaselineSha}:dashboard/index.html`], { cwd: new URL(root) }) : current;
@@ -19,6 +20,8 @@ const feed = JSON.parse(await readFile(new URL('dashboard/feed.json', root), 'ut
 const server = createServer((request, response) => {
   if (request.url?.endsWith('/feed.json')) {
     response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(feed));
+  } else if (request.url === '/after/traffic-analytics.mjs') {
+    response.writeHead(200, { 'Content-Type': 'text/javascript' }).end(analytics);
   } else if (request.url === '/before/' || request.url === '/after/') {
     response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' })
       .end(request.url === '/before/' ? baseline : current);
