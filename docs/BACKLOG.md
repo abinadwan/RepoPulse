@@ -110,14 +110,48 @@ Every task has **Task ID**, **Priority**, **Target version**, **Scope**, **Depen
 
 P03-02 closes the existing health presentation task, after P03-01 contract review and P03-03 coverage correction. The authenticated post-merge collection, dependent Pages deployment, independent served-byte inspection and eight-repository history preservation passed; the public current attempt remains Unknown and a verified predecessor is separately time-qualified. The three 30-day success rates remain unavailable because some historical manual attempts lack retained mode/eligibility evidence. This is the approved fail-closed contract, not a numeric failure or an inferred 100% rate. Release publication remains a separate gate from task closure.
 
-## P04 — installation
+## P04 — Analytics, Reporting & Installation
 
-### Batch P04-A (2 tasks)
+### Batch P04-A (1 task)
+
+**P04-03 — Operational Health UI/UX Refinement**
+- **Task ID:** P04-03; **Priority:** P1; **Target version:** v0.1.4; **Completion status:** IN_PROGRESS.
+- **Scope:** Redesign the existing operational health presentation using the current design system. Lead with freshness, group the last verified completed operation, show collection/deployment/pipeline states, and distinguish an unverified latest operation from its verified predecessor. Consolidate rate presentation while preserving each rate's meaning.
+- **Dependencies:** P03-02 accepted production health contract and P03-03 coverage semantics. No calculation or evidence-contract change is permitted.
+- **Expected deliverables:** Responsive EN/AR, RTL/LTR health interface, synthetic state fixtures, before/after screenshots and independent review.
+- **Acceptance criteria:** Success, failed, stale, partial, unknown and unavailable states remain distinct; unknown never becomes success; unavailable rates remain unavailable; dates and status labels wrap without horizontal overflow; light/dark/system themes and keyboard/screen-reader structure work.
+- **Testing requirements:** Synthetic health matrix including verified predecessor with unverified latest, available/unavailable rates, desktop/tablet/mobile, EN/AR, themes, accessibility and dashboard regression.
+- **Security considerations:** Render only validated public health fields as text; do not expose internal evidence or change credentials, state or live collection.
+- **Rollback considerations:** Revert the dashboard presentation commit; retain health projection, thresholds, contracts and public history unchanged.
+
+### Batch P04-B (2 tasks; after P04-A review)
+
+**P04-04 — KPI & Analytics Enhancement**
+- **Task ID:** P04-04; **Priority:** P1; **Target version:** v0.1.4; **Completion status:** TODO.
+- **Scope:** Traffic totals and accurately labeled daily unique sums; equivalent-period growth, daily averages, peaks, repository rankings/comparisons and coverage-aware calculations. Explicit missing, zero, partial and unavailable semantics.
+- **Dependencies:** P04-03 review gate and existing traffic/coverage contracts. Do not add collection metrics or reinterpret rolling windows.
+- **Expected deliverables:** Bilingual KPI/analytics UI and documented calculation rules.
+- **Acceptance criteria:** Every displayed number has a source, date window, unit and coverage; equal-length comparison periods and gaps are handled correctly; rankings do not silently treat missing observations as zero.
+- **Testing requirements:** Synthetic arithmetic oracle, sparse/partial/zero fixtures, EN/AR browser and responsive/accessibility regression.
+- **Security considerations:** Use only approved public fields, text-safe rendering and disclosure cutoffs.
+- **Rollback considerations:** Remove new presentation/calculation paths without modifying traffic history or existing exports.
+
+**P04-05 — Reports & Export**
+- **Task ID:** P04-05; **Priority:** P1; **Target version:** v0.1.4; **Completion status:** TODO.
+- **Scope:** Overview, individual repository, comparison and operational health reports for daily, weekly, monthly and custom periods; PDF and Excel export; improve existing CSV/JSON export; print-friendly bilingual output.
+- **Dependencies:** P04-04 approved calculations and P04-03 health presentation semantics.
+- **Expected deliverables:** Reproducible report views and PDF/Excel/CSV/JSON files with period, units, coverage and provenance labels.
+- **Acceptance criteria:** Exported numbers match the filtered screen and approved data; unavailable and partial values stay explicit; EN/AR layout and print output remain legible.
+- **Testing requirements:** Synthetic export round trips, date boundaries, formula-injection protection, PDF/Excel structure, print snapshots, accessibility and browser regression.
+- **Security considerations:** Never export secrets, private configuration or pre-disclosure records; neutralize spreadsheet formulas and unsafe content.
+- **Rollback considerations:** Disable new report/export entry points and revert their code while preserving existing CSV/JSON and public history.
+
+### Batch P04-C (2 tasks; after P04-B review)
 
 **P04-01 — Fresh install rehearsal**
 - **Task ID:** P04-01; **Priority:** P1; **Target version:** v0.1.4; **Completion status:** TODO.
 - **Scope:** Produce full English and Arabic guides for GitHub Pages/Actions, fine-grained PAT permissions, secrets, variables, environments, REPOPULSE_TARGETS_JSON numeric expectedId, safe examples, initialization, collection, recovery and troubleshooting.
-- **Dependencies:** P03-02.
+- **Dependencies:** P03-02 and P04-05; update installation screenshots only after the dashboard and reporting interface is accepted.
 - **Expected deliverables:** Complete bilingual installation guides, verified screenshots and synthetic rehearsal evidence.
 - **Acceptance criteria:** A new operator can distinguish demo, initialization, collection and Pages; default setup does not enable self-monitoring or expose unapproved traffic.
 - **Testing requirements:** Follow instructions in a clean synthetic installation; record ambiguities and corrections.
@@ -127,7 +161,7 @@ P03-02 closes the existing health presentation task, after P03-01 contract revie
 **P04-02 — Migration and upgrade rehearsal**
 - **Task ID:** P04-02; **Priority:** P1; **Target version:** v0.1.4; **Completion status:** TODO.
 - **Scope:** Document bilingual migration/upgrade, backups, eligible subset import, compatibility, exact replay, recovery and troubleshooting; verify screenshots against the actual interface.
-- **Dependencies:** P04-01.
+- **Dependencies:** P04-01 and P04-05.
 - **Expected deliverables:** Migration/upgrade guide and synthetic evidence.
 - **Acceptance criteria:** Existing installations do not reinitialize; import rejects excluded or conflicting records; old recovery source remains intact.
 - **Testing requirements:** Synthetic fresh-versus-migrating paths, import replay and rollback preserving newer rows.
@@ -184,7 +218,7 @@ P03-02 closes the existing health presentation task, after P03-01 contract revie
 
 ## Phase 3 — dashboard v0.3.1–v0.3.7
 
-Each target version is one independently reviewed increment; split its implementation if it grows beyond one small batch.
+Each target version is one independently reviewed increment; split its implementation if it grows beyond one small batch. P04-04 advances the traffic-only portions of D-01 (KPI cards) and D-05 (advanced comparisons); P04-05 advances report/export portions. Their IDs and TODO status remain for broader metrics, D-02 time-series, chart/interaction work and independently reviewed quality that v0.1.4 does not deliver. Reconcile specific delivered behavior against these records before starting each D task; do not mark it DONE solely from P04 evidence.
 
 ### Batch D-1 (2 tasks)
 

@@ -1,5 +1,11 @@
 # Project state
 
+## v0.1.4 P04-A local planning and presentation candidate — 2026-12-30
+
+The owner approved the revised **Analytics, Reporting & Installation** scope and order: P04-A health UI (P04-03), P04-B traffic KPI/analytics (P04-04) and reports/export (P04-05), then P04-C fresh install (P04-01) and migration/upgrade (P04-02). The stable v0.1.3 publication and its production/state refs are outside this candidate. Work began from the locally cached `origin/develop/roadmap-vNext` at `24e0951db6c64ca3c801a34f8656c37cab0d0217` in a separate worktree. GitHub connector confirmed that the remote branch exists, but local Git could not resolve `github.com`, so its current SHA was not independently fetched. The primary worktree's unrelated untracked directories were left untouched.
+
+P04-A changes presentation in `dashboard/index.html` only. Health calculation, public projection, eligibility, thresholds and verification contracts are unchanged. Roadmap and backlog updates preserve historical task IDs and completion evidence. Synthetic verification, screenshots, independent review and hosted CI are separate gates; no production collection, state mutation, settings change, merge or release is implied.
+
 ## Published v0.1.3 — 2026-12-27
 
 The latest stable release is [v0.1.3](https://github.com/abinadwan/RepoPulse/releases/tag/v0.1.3), tagged at `be538afa70290c558349f988c84a6ba9136613fe`. P03-02 is DONE after the accepted production run recorded below. The ZIP SHA-256 is `c84ac130ab2ba31c3f0207e991c6311486876999d0c554e70a829491ab1b1216`, and `SHA256SUMS.txt` SHA-256 is `91cd7c90a87cb743dff2e3f805bb155c833cff4769c26c5949f22f25383f1459`. The release assets were downloaded and verified after publication. `develop/roadmap-vNext` was synchronized through PR #47 with identical release-tree content; the publication record itself follows the tag. The production site and feed returned HTTP 200 after publication. Historical success rates remain unknown for the accepted evidence limitation; no production configuration or state was changed for publication.
