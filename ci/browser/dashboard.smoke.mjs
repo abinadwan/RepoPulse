@@ -47,7 +47,7 @@ async function assertLayout(page, width) {
     viewport: window.innerWidth,
     clientWidth: document.documentElement.clientWidth,
     scrollWidth: document.documentElement.scrollWidth,
-    boxes: ['#filters', '#repo', '#compare', '#start', '#end', '#resetDates', '#csv', '#json', '#chart', '#comparison', 'table'].map(selector => {
+    boxes: ['#filters', '#repo', '#compare', '#start', '#end', '#resetDates', '#csv', '#json', '#chart', '#comparison', '#records'].map(selector => {
       const { left, right, width, height } = document.querySelector(selector).getBoundingClientRect();
       return { left, right, width, height };
     }),
@@ -306,10 +306,39 @@ test(`${engine}: dashboard analytics, comparison and unchanged exports`, { timeo
         assert.equal(await page.locator('html').getAttribute('data-theme'), theme);
         for (const [size, width] of [['desktop', 1280], ['mobile', 375]]) {
           await assertLayout(page, width);
+          if (size === 'mobile') {
+            const hint = page.locator('#recordsScrollHint');
+            assert.equal(await hint.isVisible(), true);
+            assert.match(await hint.innerText(), language === 'en' ? /Scroll horizontally/ : /مرّر أفقيًا/);
+            const table = await page.locator('#records').evaluate(node => {
+              const viewport = node.querySelector('.records-scroll');
+              return {
+                focusable: viewport?.tabIndex === 0,
+                horizontallyScrollable: viewport ? viewport.scrollWidth > viewport.clientWidth : false,
+                namedRegion: viewport?.getAttribute('role') === 'region' && viewport.getAttribute('aria-labelledby') === 'caption',
+                described: viewport?.getAttribute('aria-describedby') === 'recordsScrollHint',
+                splitsWords: getComputedStyle(node.querySelector('th')).overflowWrap !== 'normal',
+              };
+            });
+            assert.deepEqual(table, { focusable: true, horizontallyScrollable: true, namedRegion: true, described: true, splitsWords: false });
+            const scroller = page.locator('.records-scroll');
+            await scroller.evaluate(node => { node.scrollLeft = 0; });
+            await scroller.focus();
+            assert.equal(await scroller.evaluate(node => node.ownerDocument.activeElement === node), true);
+            await page.keyboard.press(language === 'en' ? 'ArrowRight' : 'ArrowLeft');
+            await page.waitForFunction(() => Math.abs(document.querySelector('.records-scroll').scrollLeft) > 0);
+            await page.keyboard.press(language === 'en' ? 'ArrowLeft' : 'ArrowRight');
+            await page.waitForFunction(() => document.querySelector('.records-scroll').scrollLeft === 0);
+            await scroller.evaluate(node => node.blur());
+          } else {
+            assert.equal(await page.locator('#recordsScrollHint').isVisible(), false);
+          }
           assert.deepEqual(await insufficientAnalyticsContrast(page), [], `${language}/${theme}/${size} text contrast`);
-          if (output) await page.screenshot({
-            path: join(output, `p04-kpi-${language}-${theme}-${size}.png`), fullPage: true, animations: 'disabled',
-          });
+          if (output) {
+            await page.evaluate(() => window.scrollTo(0, 0));
+            await page.screenshot({ path: join(output, `p04-kpi-${language}-${theme}-${size}.png`),
+              fullPage: true, animations: 'disabled' });
+          }
         }
       }
     }

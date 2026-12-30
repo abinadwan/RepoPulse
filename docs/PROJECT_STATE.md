@@ -1,5 +1,9 @@
 # Project state
 
+## v0.1.4 P04-B development checkpoint — 2026-12-30
+
+[PR #51](https://github.com/abinadwan/RepoPulse/pull/51) carries P04-04 from the P04-03 integration baseline `3f1d4979d2f2a495a32fdff5d414b49b8640a21e`. See [PROGRESS.md](PROGRESS.md) for acceptance and integration evidence. This is development work only; v0.1.3 remains the published stable release. P04-05, P04-01 and P04-02 remain TODO.
+
 ## v0.1.4 P04-A local planning and presentation candidate — 2026-12-30
 
 The owner approved the revised **Analytics, Reporting & Installation** scope and order: P04-A health UI (P04-03), P04-B traffic KPI/analytics (P04-04) and reports/export (P04-05), then P04-C fresh install (P04-01) and migration/upgrade (P04-02). The stable v0.1.3 publication and its production/state refs are outside this candidate. Work began from `origin/develop/roadmap-vNext` at `24e0951db6c64ca3c801a34f8656c37cab0d0217` in a separate worktree. A later authenticated `git ls-remote` matched the remote development ref to that exact SHA before PR #50 was pushed. The PR targeted `develop/roadmap-vNext` and its reviewed initial head was `5ee94dc3b99ff47e84d39f50dc6d0737bb3427ba`. The primary worktree's unrelated untracked directories were left untouched.

@@ -14,6 +14,10 @@ Use UTC half-open intervals `[start,end)`: day begins at midnight, ISO week Mond
 
 The pure `dashboard/traffic-analytics.mjs` module consumes the validated public feed and returns an unlocalized model. Counts, peaks and absolute changes use exact integers (`BigInt`); averages and percentages use floating point and are rounded only for presentation. For example, complete three-day totals of 5 and 10 yield +5, +100%, and a selected average of 10/3. A zero baseline yields no percent. The module does not alter collection, stored history, health, or the primary repository's CSV/JSON exports.
 
+### P04-05 serialization requirements (no report format implemented)
+
+The model exposes selected and preceding UTC windows, repository labels and filtered source rows, per-metric totals, coverage and availability, averages, peak values and tied dates, changes, rankings, and optional daily series. Consolidated coverage distinguishes observations by repository/date from dates measured for every repository. Keep these distinctions and unavailable `null` values in any future report mapping. Keep `BigInt` internally through calculation; raw `JSON.stringify` cannot serialize it. A future versioned JSON report representation must explicitly map exact integer fields (including nested peak values, prior totals, absolute changes, ranking totals and consolidated daily values) to signed base-10 strings and validate them before decoding to `BigInt`. Never round-trip them through `Number`. For Excel, store exact integer values as text when they exceed 15 decimal digits or otherwise cannot be proven to round-trip exactly; use explicit text cells, not formulas, and document the consequence for arithmetic. Do not represent unavailable values as zero. These rules do not change current CSV/JSON exports.
+
 ## Offline legacy analytics
 
 These rules describe retained private history. The live dashboard, feed and exports do not include these metrics or operation health.

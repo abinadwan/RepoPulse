@@ -127,7 +127,7 @@ P03-02 closes the existing health presentation task, after P03-01 contract revie
 ### Batch P04-B (2 tasks; after P04-A review)
 
 **P04-04 — KPI & Analytics Enhancement**
-- **Task ID:** P04-04; **Priority:** P1; **Target version:** v0.1.4; **Completion status:** TODO.
+- **Task ID:** P04-04; **Priority:** P1; **Target version:** v0.1.4; **Completion status:** DONE upon verified integration of [PR #51](https://github.com/abinadwan/RepoPulse/pull/51); see [PROGRESS.md](PROGRESS.md) and the PR checks.
 - **Scope:** Traffic totals and accurately labeled daily unique sums; equivalent-period growth, daily averages, peaks, repository rankings/comparisons and coverage-aware calculations. Explicit missing, zero, partial and unavailable semantics.
 - **Dependencies:** P04-03 review gate and existing traffic/coverage contracts. Do not add collection metrics or reinterpret rolling windows.
 - **Expected deliverables:** Bilingual KPI/analytics UI, a pure dashboard calculation module and [documented calculation rules](ANALYTICS_RULES.md#p04-04-dashboard-kpi-contract). Keep primary repository CSV/JSON unchanged.
