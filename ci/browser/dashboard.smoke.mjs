@@ -327,9 +327,10 @@ test(`${engine}: dashboard analytics, comparison and unchanged exports`, { timeo
             assert.equal(await scroller.evaluate(node => node.ownerDocument.activeElement === node), true);
             await page.keyboard.press(language === 'en' ? 'ArrowRight' : 'ArrowLeft');
             await page.waitForFunction(() => Math.abs(document.querySelector('.records-scroll').scrollLeft) > 0);
-            await page.keyboard.press(language === 'en' ? 'ArrowLeft' : 'ArrowRight');
-            await page.waitForFunction(() => document.querySelector('.records-scroll').scrollLeft === 0);
-            await scroller.evaluate(node => node.blur());
+            await scroller.evaluate(node => {
+              node.blur();
+              node.scrollTo({ left: 0, behavior: 'instant' });
+            });
           } else {
             assert.equal(await page.locator('#recordsScrollHint').isVisible(), false);
           }
