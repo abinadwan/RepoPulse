@@ -127,11 +127,11 @@ P03-02 closes the existing health presentation task, after P03-01 contract revie
 ### Batch P04-B (2 tasks; after P04-A review)
 
 **P04-04 — KPI & Analytics Enhancement**
-- **Task ID:** P04-04; **Priority:** P1; **Target version:** v0.1.4; **Completion status:** TODO.
+- **Task ID:** P04-04; **Priority:** P1; **Target version:** v0.1.4; **Completion status:** DONE upon verified integration of [PR #51](https://github.com/abinadwan/RepoPulse/pull/51); see [PROGRESS.md](PROGRESS.md) and the PR checks.
 - **Scope:** Traffic totals and accurately labeled daily unique sums; equivalent-period growth, daily averages, peaks, repository rankings/comparisons and coverage-aware calculations. Explicit missing, zero, partial and unavailable semantics.
 - **Dependencies:** P04-03 review gate and existing traffic/coverage contracts. Do not add collection metrics or reinterpret rolling windows.
-- **Expected deliverables:** Bilingual KPI/analytics UI and documented calculation rules.
-- **Acceptance criteria:** Every displayed number has a source, date window, unit and coverage; equal-length comparison periods and gaps are handled correctly; rankings do not silently treat missing observations as zero.
+- **Expected deliverables:** Bilingual KPI/analytics UI, a pure dashboard calculation module and [documented calculation rules](ANALYTICS_RULES.md#p04-04-dashboard-kpi-contract). Keep primary repository CSV/JSON unchanged.
+- **Acceptance criteria:** Every displayed number has a source, date window, unit and coverage. Use an immediately preceding equal-length UTC window; report observed totals and measured-day averages, but require full per-metric coverage for changes and rankings. Zero prior totals permit absolute change only. Consolidated totals include all observed cells; consolidated averages and peaks use fully measured dates only. Show all tied peak dates; no changes or ranking with unknown legacy coverage.
 - **Testing requirements:** Synthetic arithmetic oracle, sparse/partial/zero fixtures, EN/AR browser and responsive/accessibility regression.
 - **Security considerations:** Use only approved public fields, text-safe rendering and disclosure cutoffs.
 - **Rollback considerations:** Remove new presentation/calculation paths without modifying traffic history or existing exports.

@@ -28,7 +28,7 @@ jobs:
       - name: Verify exact publication inventory
         run: |
           cd "$RUNNER_TEMP/repopulse-site"
-          test "$(find . -mindepth 1 | LC_ALL=C sort)" = "$(printf '%s\n' ./LICENSE ./feed.json ./index.html)"
-          for file in LICENSE feed.json index.html; do
+          test "$(find . -mindepth 1 | LC_ALL=C sort)" = "$(printf '%s\n' ./LICENSE ./feed.json ./index.html ./traffic-analytics.mjs)"
+          for file in LICENSE feed.json index.html traffic-analytics.mjs; do
             test -f "$file" && test ! -L "$file" || exit 1
           done

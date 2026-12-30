@@ -129,7 +129,8 @@ test('live files require current schema, checksum, exact inventory, visibility a
   await assert.rejects(readLiveFeed(input, '0'.repeat(64), { now }), /integrity/);
   await assert.rejects(readLiveFeed(input, digest, { now: () => now() + 49 * 3600 * 1000 }), /freshness/);
   await buildLivePages(output, input, digest, { now, verifyPublic: async label => label === 'example/old-name' });
-  assert.deepEqual((await readdir(output)).sort(), ['LICENSE', 'feed.json', 'index.html']);
+  assert.deepEqual((await readdir(output)).sort(), ['LICENSE', 'feed.json', 'index.html', 'traffic-analytics.mjs']);
+  assert.deepEqual(await readFile(join(output, 'traffic-analytics.mjs')), await readFile(new URL('../dashboard/traffic-analytics.mjs', import.meta.url)));
   assert.equal(await readFile(join(output, 'feed.json'), 'utf8'), json);
   assert.match(await readFile(join(output, 'index.html'), 'utf8'), /function validateLiveFeed\(feed\)/);
   const alias = join(root, 'alias');
