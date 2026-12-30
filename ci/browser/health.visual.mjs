@@ -8,7 +8,13 @@ import { chromium } from 'playwright-core';
 const root = new URL('../../', import.meta.url);
 const current = await readFile(new URL('dashboard/index.html', root));
 const screenshots = process.env.P04_SCREENSHOTS;
-const baseline = screenshots ? execFileSync('git', ['show', 'HEAD:dashboard/index.html'], { cwd: new URL(root) }) : current;
+const screenshotBaselineSha = '24e0951db6c64ca3c801a34f8656c37cab0d0217';
+const baseline = screenshots ? execFileSync('git', ['show', `${screenshotBaselineSha}:dashboard/index.html`], { cwd: new URL(root) }) : current;
+if (screenshots) {
+  assert.match(baseline.toString(), /\.health-item \{/);
+  assert.match(current.toString(), /health-group--lead/);
+  assert.notDeepEqual(baseline, current, 'Screenshot baseline must differ from the current dashboard');
+}
 const feed = JSON.parse(await readFile(new URL('dashboard/feed.json', root), 'utf8'));
 const server = createServer((request, response) => {
   if (request.url?.endsWith('/feed.json')) {
@@ -76,12 +82,15 @@ try {
           `${name} ${language} ${theme} overflow at ${width}px`);
       }
       if (screenshots && name === 'unknown' && language === 'en' && theme === 'light') {
+        await page.locator('.health-group--rates').waitFor();
         await page.locator('#health').screenshot({ path: join(screenshots, 'p04-health-after-mobile.png') });
         await page.goto(origin + '/before/');
+        await page.locator('#healthGrid .health-item:last-child').waitFor();
         await page.locator('#health').screenshot({ path: join(screenshots, 'p04-health-before-mobile.png') });
         await page.setViewportSize({ width: 1280, height: 900 });
         await page.locator('#health').screenshot({ path: join(screenshots, 'p04-health-before-desktop.png') });
         await page.goto(origin + '/after/');
+        await page.locator('.health-group--rates').waitFor();
         await page.locator('#health').screenshot({ path: join(screenshots, 'p04-health-after-desktop.png') });
       }
     }

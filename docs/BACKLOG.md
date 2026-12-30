@@ -115,7 +115,7 @@ P03-02 closes the existing health presentation task, after P03-01 contract revie
 ### Batch P04-A (1 task)
 
 **P04-03 — Operational Health UI/UX Refinement**
-- **Task ID:** P04-03; **Priority:** P1; **Target version:** v0.1.4; **Completion status:** IN_PROGRESS.
+- **Task ID:** P04-03; **Priority:** P1; **Target version:** v0.1.4; **Completion status:** DONE (synthetic browser and Node verification, 12/12 initial hosted checks, independent review; final integration evidence in [PROGRESS.md](PROGRESS.md)).
 - **Scope:** Redesign the existing operational health presentation using the current design system. Lead with freshness, group the last verified completed operation, show collection/deployment/pipeline states, and distinguish an unverified latest operation from its verified predecessor. Consolidate rate presentation while preserving each rate's meaning.
 - **Dependencies:** P03-02 accepted production health contract and P03-03 coverage semantics. No calculation or evidence-contract change is permitted.
 - **Expected deliverables:** Responsive EN/AR, RTL/LTR health interface, synthetic state fixtures, before/after screenshots and independent review.
