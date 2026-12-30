@@ -38,3 +38,6 @@ jobs:
         run: node node_modules/playwright-core/cli.js install --with-deps "$BROWSER_ENGINE"
       - name: Smoke-test the synthetic dashboard
         run: node --test ci/browser/dashboard.smoke.mjs
+      - name: Verify synthetic operational health presentation
+        if: matrix.engine == 'chromium'
+        run: node ci/browser/health.visual.mjs
