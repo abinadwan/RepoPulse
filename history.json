@@ -118,7 +118,7 @@
             }
           },
           "2026-12-17": {
-            "observedAt": "2026-12-30T09:37:35.593Z",
+            "observedAt": "2026-12-31T09:38:36.843Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -126,7 +126,7 @@
             }
           },
           "2026-12-18": {
-            "observedAt": "2026-12-30T09:37:35.593Z",
+            "observedAt": "2026-12-31T09:38:36.843Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -134,7 +134,7 @@
             }
           },
           "2026-12-19": {
-            "observedAt": "2026-12-30T09:37:35.593Z",
+            "observedAt": "2026-12-31T09:38:36.843Z",
             "state": "available",
             "value": {
               "count": 1,
@@ -142,7 +142,7 @@
             }
           },
           "2026-12-20": {
-            "observedAt": "2026-12-30T09:37:35.593Z",
+            "observedAt": "2026-12-31T09:38:36.843Z",
             "state": "available",
             "value": {
               "count": 2,
@@ -150,7 +150,7 @@
             }
           },
           "2026-12-21": {
-            "observedAt": "2026-12-30T09:37:35.593Z",
+            "observedAt": "2026-12-31T09:38:36.843Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -158,7 +158,7 @@
             }
           },
           "2026-12-22": {
-            "observedAt": "2026-12-30T09:37:35.593Z",
+            "observedAt": "2026-12-31T09:38:36.843Z",
             "state": "available",
             "value": {
               "count": 1,
@@ -166,7 +166,7 @@
             }
           },
           "2026-12-23": {
-            "observedAt": "2026-12-30T09:37:35.593Z",
+            "observedAt": "2026-12-31T09:38:36.843Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -174,7 +174,7 @@
             }
           },
           "2026-12-24": {
-            "observedAt": "2026-12-30T09:37:35.593Z",
+            "observedAt": "2026-12-31T09:38:36.843Z",
             "state": "available",
             "value": {
               "count": 2,
@@ -182,7 +182,7 @@
             }
           },
           "2026-12-25": {
-            "observedAt": "2026-12-30T09:37:35.593Z",
+            "observedAt": "2026-12-31T09:38:36.843Z",
             "state": "available",
             "value": {
               "count": 2,
@@ -190,7 +190,7 @@
             }
           },
           "2026-12-26": {
-            "observedAt": "2026-12-30T09:37:35.593Z",
+            "observedAt": "2026-12-31T09:38:36.843Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -198,7 +198,7 @@
             }
           },
           "2026-12-27": {
-            "observedAt": "2026-12-30T09:37:35.593Z",
+            "observedAt": "2026-12-31T09:38:36.843Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -206,7 +206,23 @@
             }
           },
           "2026-12-28": {
-            "observedAt": "2026-12-30T09:37:35.593Z",
+            "observedAt": "2026-12-31T09:38:36.843Z",
+            "state": "available",
+            "value": {
+              "count": 0,
+              "uniques": 0
+            }
+          },
+          "2026-12-29": {
+            "observedAt": "2026-12-31T09:38:36.843Z",
+            "state": "available",
+            "value": {
+              "count": 3,
+              "uniques": 3
+            }
+          },
+          "2026-12-30": {
+            "observedAt": "2026-12-31T09:38:36.843Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -328,7 +344,7 @@
             }
           },
           "2026-12-17": {
-            "observedAt": "2026-12-30T09:37:35.118Z",
+            "observedAt": "2026-12-31T09:38:36.305Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -336,7 +352,7 @@
             }
           },
           "2026-12-18": {
-            "observedAt": "2026-12-30T09:37:35.118Z",
+            "observedAt": "2026-12-31T09:38:36.305Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -344,7 +360,7 @@
             }
           },
           "2026-12-19": {
-            "observedAt": "2026-12-30T09:37:35.118Z",
+            "observedAt": "2026-12-31T09:38:36.305Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -352,7 +368,7 @@
             }
           },
           "2026-12-20": {
-            "observedAt": "2026-12-30T09:37:35.118Z",
+            "observedAt": "2026-12-31T09:38:36.305Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -360,7 +376,7 @@
             }
           },
           "2026-12-21": {
-            "observedAt": "2026-12-30T09:37:35.118Z",
+            "observedAt": "2026-12-31T09:38:36.305Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -368,7 +384,7 @@
             }
           },
           "2026-12-22": {
-            "observedAt": "2026-12-30T09:37:35.118Z",
+            "observedAt": "2026-12-31T09:38:36.305Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -376,7 +392,7 @@
             }
           },
           "2026-12-23": {
-            "observedAt": "2026-12-30T09:37:35.118Z",
+            "observedAt": "2026-12-31T09:38:36.305Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -384,7 +400,7 @@
             }
           },
           "2026-12-24": {
-            "observedAt": "2026-12-30T09:37:35.118Z",
+            "observedAt": "2026-12-31T09:38:36.305Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -392,7 +408,7 @@
             }
           },
           "2026-12-25": {
-            "observedAt": "2026-12-30T09:37:35.118Z",
+            "observedAt": "2026-12-31T09:38:36.305Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -400,7 +416,7 @@
             }
           },
           "2026-12-26": {
-            "observedAt": "2026-12-30T09:37:35.118Z",
+            "observedAt": "2026-12-31T09:38:36.305Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -408,7 +424,7 @@
             }
           },
           "2026-12-27": {
-            "observedAt": "2026-12-30T09:37:35.118Z",
+            "observedAt": "2026-12-31T09:38:36.305Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -416,11 +432,27 @@
             }
           },
           "2026-12-28": {
-            "observedAt": "2026-12-30T09:37:35.118Z",
+            "observedAt": "2026-12-31T09:38:36.305Z",
             "state": "available",
             "value": {
               "count": 0,
               "uniques": 0
+            }
+          },
+          "2026-12-29": {
+            "observedAt": "2026-12-31T09:38:36.305Z",
+            "state": "available",
+            "value": {
+              "count": 0,
+              "uniques": 0
+            }
+          },
+          "2026-12-30": {
+            "observedAt": "2026-12-31T09:38:36.305Z",
+            "state": "available",
+            "value": {
+              "count": 1,
+              "uniques": 1
             }
           }
         }
@@ -543,7 +575,7 @@
             }
           },
           "2026-12-17": {
-            "observedAt": "2026-12-30T09:37:36.836Z",
+            "observedAt": "2026-12-31T09:38:38.046Z",
             "state": "available",
             "value": {
               "count": 2,
@@ -551,7 +583,7 @@
             }
           },
           "2026-12-18": {
-            "observedAt": "2026-12-30T09:37:36.836Z",
+            "observedAt": "2026-12-31T09:38:38.046Z",
             "state": "available",
             "value": {
               "count": 2,
@@ -559,7 +591,7 @@
             }
           },
           "2026-12-19": {
-            "observedAt": "2026-12-30T09:37:36.836Z",
+            "observedAt": "2026-12-31T09:38:38.046Z",
             "state": "available",
             "value": {
               "count": 1,
@@ -567,7 +599,7 @@
             }
           },
           "2026-12-20": {
-            "observedAt": "2026-12-30T09:37:36.836Z",
+            "observedAt": "2026-12-31T09:38:38.046Z",
             "state": "available",
             "value": {
               "count": 3,
@@ -575,7 +607,7 @@
             }
           },
           "2026-12-21": {
-            "observedAt": "2026-12-30T09:37:36.836Z",
+            "observedAt": "2026-12-31T09:38:38.046Z",
             "state": "available",
             "value": {
               "count": 2,
@@ -583,7 +615,7 @@
             }
           },
           "2026-12-22": {
-            "observedAt": "2026-12-30T09:37:36.836Z",
+            "observedAt": "2026-12-31T09:38:38.046Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -591,7 +623,7 @@
             }
           },
           "2026-12-23": {
-            "observedAt": "2026-12-30T09:37:36.836Z",
+            "observedAt": "2026-12-31T09:38:38.046Z",
             "state": "available",
             "value": {
               "count": 1,
@@ -599,7 +631,7 @@
             }
           },
           "2026-12-24": {
-            "observedAt": "2026-12-30T09:37:36.836Z",
+            "observedAt": "2026-12-31T09:38:38.046Z",
             "state": "available",
             "value": {
               "count": 2,
@@ -607,7 +639,7 @@
             }
           },
           "2026-12-25": {
-            "observedAt": "2026-12-30T09:37:36.836Z",
+            "observedAt": "2026-12-31T09:38:38.046Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -615,7 +647,7 @@
             }
           },
           "2026-12-26": {
-            "observedAt": "2026-12-30T09:37:36.836Z",
+            "observedAt": "2026-12-31T09:38:38.046Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -623,7 +655,7 @@
             }
           },
           "2026-12-27": {
-            "observedAt": "2026-12-30T09:37:36.836Z",
+            "observedAt": "2026-12-31T09:38:38.046Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -631,11 +663,27 @@
             }
           },
           "2026-12-28": {
-            "observedAt": "2026-12-30T09:37:36.836Z",
+            "observedAt": "2026-12-31T09:38:38.046Z",
             "state": "available",
             "value": {
               "count": 1,
               "uniques": 1
+            }
+          },
+          "2026-12-29": {
+            "observedAt": "2026-12-31T09:38:38.046Z",
+            "state": "available",
+            "value": {
+              "count": 4,
+              "uniques": 3
+            }
+          },
+          "2026-12-30": {
+            "observedAt": "2026-12-31T09:38:38.046Z",
+            "state": "available",
+            "value": {
+              "count": 0,
+              "uniques": 0
             }
           }
         },
@@ -753,7 +801,7 @@
             }
           },
           "2026-12-17": {
-            "observedAt": "2026-12-30T09:37:36.409Z",
+            "observedAt": "2026-12-31T09:38:37.620Z",
             "state": "available",
             "value": {
               "count": 1,
@@ -761,7 +809,7 @@
             }
           },
           "2026-12-18": {
-            "observedAt": "2026-12-30T09:37:36.409Z",
+            "observedAt": "2026-12-31T09:38:37.620Z",
             "state": "available",
             "value": {
               "count": 3,
@@ -769,7 +817,7 @@
             }
           },
           "2026-12-19": {
-            "observedAt": "2026-12-30T09:37:36.409Z",
+            "observedAt": "2026-12-31T09:38:37.620Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -777,7 +825,7 @@
             }
           },
           "2026-12-20": {
-            "observedAt": "2026-12-30T09:37:36.409Z",
+            "observedAt": "2026-12-31T09:38:37.620Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -785,7 +833,7 @@
             }
           },
           "2026-12-21": {
-            "observedAt": "2026-12-30T09:37:36.409Z",
+            "observedAt": "2026-12-31T09:38:37.620Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -793,7 +841,7 @@
             }
           },
           "2026-12-22": {
-            "observedAt": "2026-12-30T09:37:36.409Z",
+            "observedAt": "2026-12-31T09:38:37.620Z",
             "state": "available",
             "value": {
               "count": 2,
@@ -801,7 +849,7 @@
             }
           },
           "2026-12-23": {
-            "observedAt": "2026-12-30T09:37:36.409Z",
+            "observedAt": "2026-12-31T09:38:37.620Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -809,7 +857,7 @@
             }
           },
           "2026-12-24": {
-            "observedAt": "2026-12-30T09:37:36.409Z",
+            "observedAt": "2026-12-31T09:38:37.620Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -817,7 +865,7 @@
             }
           },
           "2026-12-25": {
-            "observedAt": "2026-12-30T09:37:36.409Z",
+            "observedAt": "2026-12-31T09:38:37.620Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -825,7 +873,7 @@
             }
           },
           "2026-12-26": {
-            "observedAt": "2026-12-30T09:37:36.409Z",
+            "observedAt": "2026-12-31T09:38:37.620Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -833,7 +881,7 @@
             }
           },
           "2026-12-27": {
-            "observedAt": "2026-12-30T09:37:36.409Z",
+            "observedAt": "2026-12-31T09:38:37.620Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -841,7 +889,23 @@
             }
           },
           "2026-12-28": {
-            "observedAt": "2026-12-30T09:37:36.409Z",
+            "observedAt": "2026-12-31T09:38:37.620Z",
+            "state": "available",
+            "value": {
+              "count": 1,
+              "uniques": 1
+            }
+          },
+          "2026-12-29": {
+            "observedAt": "2026-12-31T09:38:37.620Z",
+            "state": "available",
+            "value": {
+              "count": 0,
+              "uniques": 0
+            }
+          },
+          "2026-12-30": {
+            "observedAt": "2026-12-31T09:38:37.620Z",
             "state": "available",
             "value": {
               "count": 1,
@@ -968,7 +1032,7 @@
             }
           },
           "2026-12-17": {
-            "observedAt": "2026-12-30T09:37:38.098Z",
+            "observedAt": "2026-12-31T09:38:39.257Z",
             "state": "available",
             "value": {
               "count": 1,
@@ -976,7 +1040,7 @@
             }
           },
           "2026-12-18": {
-            "observedAt": "2026-12-30T09:37:38.098Z",
+            "observedAt": "2026-12-31T09:38:39.257Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -984,7 +1048,7 @@
             }
           },
           "2026-12-19": {
-            "observedAt": "2026-12-30T09:37:38.098Z",
+            "observedAt": "2026-12-31T09:38:39.257Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -992,7 +1056,7 @@
             }
           },
           "2026-12-20": {
-            "observedAt": "2026-12-30T09:37:38.098Z",
+            "observedAt": "2026-12-31T09:38:39.257Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -1000,7 +1064,7 @@
             }
           },
           "2026-12-21": {
-            "observedAt": "2026-12-30T09:37:38.098Z",
+            "observedAt": "2026-12-31T09:38:39.257Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -1008,7 +1072,7 @@
             }
           },
           "2026-12-22": {
-            "observedAt": "2026-12-30T09:37:38.098Z",
+            "observedAt": "2026-12-31T09:38:39.257Z",
             "state": "available",
             "value": {
               "count": 1,
@@ -1016,7 +1080,7 @@
             }
           },
           "2026-12-23": {
-            "observedAt": "2026-12-30T09:37:38.098Z",
+            "observedAt": "2026-12-31T09:38:39.257Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -1024,7 +1088,7 @@
             }
           },
           "2026-12-24": {
-            "observedAt": "2026-12-30T09:37:38.098Z",
+            "observedAt": "2026-12-31T09:38:39.257Z",
             "state": "available",
             "value": {
               "count": 9,
@@ -1032,7 +1096,7 @@
             }
           },
           "2026-12-25": {
-            "observedAt": "2026-12-30T09:37:38.098Z",
+            "observedAt": "2026-12-31T09:38:39.257Z",
             "state": "available",
             "value": {
               "count": 3,
@@ -1040,7 +1104,7 @@
             }
           },
           "2026-12-26": {
-            "observedAt": "2026-12-30T09:37:38.098Z",
+            "observedAt": "2026-12-31T09:38:39.257Z",
             "state": "available",
             "value": {
               "count": 1,
@@ -1048,7 +1112,7 @@
             }
           },
           "2026-12-27": {
-            "observedAt": "2026-12-30T09:37:38.098Z",
+            "observedAt": "2026-12-31T09:38:39.257Z",
             "state": "available",
             "value": {
               "count": 1,
@@ -1056,11 +1120,27 @@
             }
           },
           "2026-12-28": {
-            "observedAt": "2026-12-30T09:37:38.098Z",
+            "observedAt": "2026-12-31T09:38:39.257Z",
             "state": "available",
             "value": {
               "count": 0,
               "uniques": 0
+            }
+          },
+          "2026-12-29": {
+            "observedAt": "2026-12-31T09:38:39.257Z",
+            "state": "available",
+            "value": {
+              "count": 0,
+              "uniques": 0
+            }
+          },
+          "2026-12-30": {
+            "observedAt": "2026-12-31T09:38:39.257Z",
+            "state": "available",
+            "value": {
+              "count": 1,
+              "uniques": 1
             }
           }
         },
@@ -1178,7 +1258,7 @@
             }
           },
           "2026-12-17": {
-            "observedAt": "2026-12-30T09:37:37.642Z",
+            "observedAt": "2026-12-31T09:38:38.840Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -1186,7 +1266,7 @@
             }
           },
           "2026-12-18": {
-            "observedAt": "2026-12-30T09:37:37.642Z",
+            "observedAt": "2026-12-31T09:38:38.840Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -1194,7 +1274,7 @@
             }
           },
           "2026-12-19": {
-            "observedAt": "2026-12-30T09:37:37.642Z",
+            "observedAt": "2026-12-31T09:38:38.840Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -1202,7 +1282,7 @@
             }
           },
           "2026-12-20": {
-            "observedAt": "2026-12-30T09:37:37.642Z",
+            "observedAt": "2026-12-31T09:38:38.840Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -1210,7 +1290,7 @@
             }
           },
           "2026-12-21": {
-            "observedAt": "2026-12-30T09:37:37.642Z",
+            "observedAt": "2026-12-31T09:38:38.840Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -1218,7 +1298,7 @@
             }
           },
           "2026-12-22": {
-            "observedAt": "2026-12-30T09:37:37.642Z",
+            "observedAt": "2026-12-31T09:38:38.840Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -1226,7 +1306,7 @@
             }
           },
           "2026-12-23": {
-            "observedAt": "2026-12-30T09:37:37.642Z",
+            "observedAt": "2026-12-31T09:38:38.840Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -1234,7 +1314,7 @@
             }
           },
           "2026-12-24": {
-            "observedAt": "2026-12-30T09:37:37.642Z",
+            "observedAt": "2026-12-31T09:38:38.840Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -1242,7 +1322,7 @@
             }
           },
           "2026-12-25": {
-            "observedAt": "2026-12-30T09:37:37.642Z",
+            "observedAt": "2026-12-31T09:38:38.840Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -1250,7 +1330,7 @@
             }
           },
           "2026-12-26": {
-            "observedAt": "2026-12-30T09:37:37.642Z",
+            "observedAt": "2026-12-31T09:38:38.840Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -1258,7 +1338,7 @@
             }
           },
           "2026-12-27": {
-            "observedAt": "2026-12-30T09:37:37.642Z",
+            "observedAt": "2026-12-31T09:38:38.840Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -1266,11 +1346,27 @@
             }
           },
           "2026-12-28": {
-            "observedAt": "2026-12-30T09:37:37.642Z",
+            "observedAt": "2026-12-31T09:38:38.840Z",
             "state": "available",
             "value": {
               "count": 0,
               "uniques": 0
+            }
+          },
+          "2026-12-29": {
+            "observedAt": "2026-12-31T09:38:38.840Z",
+            "state": "available",
+            "value": {
+              "count": 0,
+              "uniques": 0
+            }
+          },
+          "2026-12-30": {
+            "observedAt": "2026-12-31T09:38:38.840Z",
+            "state": "available",
+            "value": {
+              "count": 1,
+              "uniques": 1
             }
           }
         }
@@ -1385,7 +1481,7 @@
             }
           },
           "2026-12-17": {
-            "observedAt": "2026-12-30T09:37:39.368Z",
+            "observedAt": "2026-12-31T09:38:40.519Z",
             "state": "available",
             "value": {
               "count": 1,
@@ -1393,7 +1489,7 @@
             }
           },
           "2026-12-18": {
-            "observedAt": "2026-12-30T09:37:39.368Z",
+            "observedAt": "2026-12-31T09:38:40.519Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -1401,7 +1497,7 @@
             }
           },
           "2026-12-19": {
-            "observedAt": "2026-12-30T09:37:39.368Z",
+            "observedAt": "2026-12-31T09:38:40.519Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -1409,7 +1505,7 @@
             }
           },
           "2026-12-20": {
-            "observedAt": "2026-12-30T09:37:39.368Z",
+            "observedAt": "2026-12-31T09:38:40.519Z",
             "state": "available",
             "value": {
               "count": 1,
@@ -1417,7 +1513,7 @@
             }
           },
           "2026-12-21": {
-            "observedAt": "2026-12-30T09:37:39.368Z",
+            "observedAt": "2026-12-31T09:38:40.519Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -1425,7 +1521,7 @@
             }
           },
           "2026-12-22": {
-            "observedAt": "2026-12-30T09:37:39.368Z",
+            "observedAt": "2026-12-31T09:38:40.519Z",
             "state": "available",
             "value": {
               "count": 1,
@@ -1433,7 +1529,7 @@
             }
           },
           "2026-12-23": {
-            "observedAt": "2026-12-30T09:37:39.368Z",
+            "observedAt": "2026-12-31T09:38:40.519Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -1441,7 +1537,7 @@
             }
           },
           "2026-12-24": {
-            "observedAt": "2026-12-30T09:37:39.368Z",
+            "observedAt": "2026-12-31T09:38:40.519Z",
             "state": "available",
             "value": {
               "count": 1,
@@ -1449,7 +1545,7 @@
             }
           },
           "2026-12-25": {
-            "observedAt": "2026-12-30T09:37:39.368Z",
+            "observedAt": "2026-12-31T09:38:40.519Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -1457,7 +1553,7 @@
             }
           },
           "2026-12-26": {
-            "observedAt": "2026-12-30T09:37:39.368Z",
+            "observedAt": "2026-12-31T09:38:40.519Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -1465,7 +1561,7 @@
             }
           },
           "2026-12-27": {
-            "observedAt": "2026-12-30T09:37:39.368Z",
+            "observedAt": "2026-12-31T09:38:40.519Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -1473,7 +1569,7 @@
             }
           },
           "2026-12-28": {
-            "observedAt": "2026-12-30T09:37:39.368Z",
+            "observedAt": "2026-12-31T09:38:40.519Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -1481,7 +1577,15 @@
             }
           },
           "2026-12-29": {
-            "observedAt": "2026-12-30T09:37:39.368Z",
+            "observedAt": "2026-12-31T09:38:40.519Z",
+            "state": "available",
+            "value": {
+              "count": 0,
+              "uniques": 0
+            }
+          },
+          "2026-12-30": {
+            "observedAt": "2026-12-31T09:38:40.519Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -1595,7 +1699,7 @@
             }
           },
           "2026-12-17": {
-            "observedAt": "2026-12-30T09:37:38.877Z",
+            "observedAt": "2026-12-31T09:38:40.039Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -1603,7 +1707,7 @@
             }
           },
           "2026-12-18": {
-            "observedAt": "2026-12-30T09:37:38.877Z",
+            "observedAt": "2026-12-31T09:38:40.039Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -1611,7 +1715,7 @@
             }
           },
           "2026-12-19": {
-            "observedAt": "2026-12-30T09:37:38.877Z",
+            "observedAt": "2026-12-31T09:38:40.039Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -1619,7 +1723,7 @@
             }
           },
           "2026-12-20": {
-            "observedAt": "2026-12-30T09:37:38.877Z",
+            "observedAt": "2026-12-31T09:38:40.039Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -1627,7 +1731,7 @@
             }
           },
           "2026-12-21": {
-            "observedAt": "2026-12-30T09:37:38.877Z",
+            "observedAt": "2026-12-31T09:38:40.039Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -1635,7 +1739,7 @@
             }
           },
           "2026-12-22": {
-            "observedAt": "2026-12-30T09:37:38.877Z",
+            "observedAt": "2026-12-31T09:38:40.039Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -1643,7 +1747,7 @@
             }
           },
           "2026-12-23": {
-            "observedAt": "2026-12-30T09:37:38.877Z",
+            "observedAt": "2026-12-31T09:38:40.039Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -1651,7 +1755,7 @@
             }
           },
           "2026-12-24": {
-            "observedAt": "2026-12-30T09:37:38.877Z",
+            "observedAt": "2026-12-31T09:38:40.039Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -1659,7 +1763,7 @@
             }
           },
           "2026-12-25": {
-            "observedAt": "2026-12-30T09:37:38.877Z",
+            "observedAt": "2026-12-31T09:38:40.039Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -1667,7 +1771,7 @@
             }
           },
           "2026-12-26": {
-            "observedAt": "2026-12-30T09:37:38.877Z",
+            "observedAt": "2026-12-31T09:38:40.039Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -1675,7 +1779,7 @@
             }
           },
           "2026-12-27": {
-            "observedAt": "2026-12-30T09:37:38.877Z",
+            "observedAt": "2026-12-31T09:38:40.039Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -1683,7 +1787,7 @@
             }
           },
           "2026-12-28": {
-            "observedAt": "2026-12-30T09:37:38.877Z",
+            "observedAt": "2026-12-31T09:38:40.039Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -1691,11 +1795,19 @@
             }
           },
           "2026-12-29": {
-            "observedAt": "2026-12-30T09:37:38.877Z",
+            "observedAt": "2026-12-31T09:38:40.039Z",
             "state": "available",
             "value": {
               "count": 0,
               "uniques": 0
+            }
+          },
+          "2026-12-30": {
+            "observedAt": "2026-12-31T09:38:40.039Z",
+            "state": "available",
+            "value": {
+              "count": 1,
+              "uniques": 1
             }
           }
         }
@@ -1818,7 +1930,7 @@
             }
           },
           "2026-12-17": {
-            "observedAt": "2026-12-30T09:37:40.637Z",
+            "observedAt": "2026-12-31T09:38:41.891Z",
             "state": "available",
             "value": {
               "count": 2,
@@ -1826,7 +1938,7 @@
             }
           },
           "2026-12-18": {
-            "observedAt": "2026-12-30T09:37:40.637Z",
+            "observedAt": "2026-12-31T09:38:41.891Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -1834,7 +1946,7 @@
             }
           },
           "2026-12-19": {
-            "observedAt": "2026-12-30T09:37:40.637Z",
+            "observedAt": "2026-12-31T09:38:41.891Z",
             "state": "available",
             "value": {
               "count": 1,
@@ -1842,7 +1954,7 @@
             }
           },
           "2026-12-20": {
-            "observedAt": "2026-12-30T09:37:40.637Z",
+            "observedAt": "2026-12-31T09:38:41.891Z",
             "state": "available",
             "value": {
               "count": 1,
@@ -1850,7 +1962,7 @@
             }
           },
           "2026-12-21": {
-            "observedAt": "2026-12-30T09:37:40.637Z",
+            "observedAt": "2026-12-31T09:38:41.891Z",
             "state": "available",
             "value": {
               "count": 1,
@@ -1858,7 +1970,7 @@
             }
           },
           "2026-12-22": {
-            "observedAt": "2026-12-30T09:37:40.637Z",
+            "observedAt": "2026-12-31T09:38:41.891Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -1866,7 +1978,7 @@
             }
           },
           "2026-12-23": {
-            "observedAt": "2026-12-30T09:37:40.637Z",
+            "observedAt": "2026-12-31T09:38:41.891Z",
             "state": "available",
             "value": {
               "count": 5,
@@ -1874,7 +1986,7 @@
             }
           },
           "2026-12-24": {
-            "observedAt": "2026-12-30T09:37:40.637Z",
+            "observedAt": "2026-12-31T09:38:41.891Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -1882,7 +1994,7 @@
             }
           },
           "2026-12-25": {
-            "observedAt": "2026-12-30T09:37:40.637Z",
+            "observedAt": "2026-12-31T09:38:41.891Z",
             "state": "available",
             "value": {
               "count": 2,
@@ -1890,7 +2002,7 @@
             }
           },
           "2026-12-26": {
-            "observedAt": "2026-12-30T09:37:40.637Z",
+            "observedAt": "2026-12-31T09:38:41.891Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -1898,7 +2010,7 @@
             }
           },
           "2026-12-27": {
-            "observedAt": "2026-12-30T09:37:40.637Z",
+            "observedAt": "2026-12-31T09:38:41.891Z",
             "state": "available",
             "value": {
               "count": 1,
@@ -1906,7 +2018,7 @@
             }
           },
           "2026-12-28": {
-            "observedAt": "2026-12-30T09:37:40.637Z",
+            "observedAt": "2026-12-31T09:38:41.891Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -1914,11 +2026,19 @@
             }
           },
           "2026-12-29": {
-            "observedAt": "2026-12-30T09:37:40.637Z",
+            "observedAt": "2026-12-31T09:38:41.891Z",
             "state": "available",
             "value": {
               "count": 2,
               "uniques": 2
+            }
+          },
+          "2026-12-30": {
+            "observedAt": "2026-12-31T09:38:41.891Z",
+            "state": "available",
+            "value": {
+              "count": 0,
+              "uniques": 0
             }
           }
         },
@@ -2036,7 +2156,7 @@
             }
           },
           "2026-12-17": {
-            "observedAt": "2026-12-30T09:37:40.162Z",
+            "observedAt": "2026-12-31T09:38:41.353Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -2044,7 +2164,7 @@
             }
           },
           "2026-12-18": {
-            "observedAt": "2026-12-30T09:37:40.162Z",
+            "observedAt": "2026-12-31T09:38:41.353Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -2052,7 +2172,7 @@
             }
           },
           "2026-12-19": {
-            "observedAt": "2026-12-30T09:37:40.162Z",
+            "observedAt": "2026-12-31T09:38:41.353Z",
             "state": "available",
             "value": {
               "count": 3,
@@ -2060,7 +2180,7 @@
             }
           },
           "2026-12-20": {
-            "observedAt": "2026-12-30T09:37:40.162Z",
+            "observedAt": "2026-12-31T09:38:41.353Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -2068,7 +2188,7 @@
             }
           },
           "2026-12-21": {
-            "observedAt": "2026-12-30T09:37:40.162Z",
+            "observedAt": "2026-12-31T09:38:41.353Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -2076,7 +2196,7 @@
             }
           },
           "2026-12-22": {
-            "observedAt": "2026-12-30T09:37:40.162Z",
+            "observedAt": "2026-12-31T09:38:41.353Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -2084,7 +2204,7 @@
             }
           },
           "2026-12-23": {
-            "observedAt": "2026-12-30T09:37:40.162Z",
+            "observedAt": "2026-12-31T09:38:41.353Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -2092,7 +2212,7 @@
             }
           },
           "2026-12-24": {
-            "observedAt": "2026-12-30T09:37:40.162Z",
+            "observedAt": "2026-12-31T09:38:41.353Z",
             "state": "available",
             "value": {
               "count": 1,
@@ -2100,7 +2220,7 @@
             }
           },
           "2026-12-25": {
-            "observedAt": "2026-12-30T09:37:40.162Z",
+            "observedAt": "2026-12-31T09:38:41.353Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -2108,7 +2228,7 @@
             }
           },
           "2026-12-26": {
-            "observedAt": "2026-12-30T09:37:40.162Z",
+            "observedAt": "2026-12-31T09:38:41.353Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -2116,7 +2236,7 @@
             }
           },
           "2026-12-27": {
-            "observedAt": "2026-12-30T09:37:40.162Z",
+            "observedAt": "2026-12-31T09:38:41.353Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -2124,7 +2244,7 @@
             }
           },
           "2026-12-28": {
-            "observedAt": "2026-12-30T09:37:40.162Z",
+            "observedAt": "2026-12-31T09:38:41.353Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -2132,11 +2252,19 @@
             }
           },
           "2026-12-29": {
-            "observedAt": "2026-12-30T09:37:40.162Z",
+            "observedAt": "2026-12-31T09:38:41.353Z",
             "state": "available",
             "value": {
               "count": 0,
               "uniques": 0
+            }
+          },
+          "2026-12-30": {
+            "observedAt": "2026-12-31T09:38:41.353Z",
+            "state": "available",
+            "value": {
+              "count": 3,
+              "uniques": 2
             }
           }
         }
@@ -2259,7 +2387,7 @@
             }
           },
           "2026-12-17": {
-            "observedAt": "2026-12-30T09:37:41.847Z",
+            "observedAt": "2026-12-31T09:38:43.156Z",
             "state": "available",
             "value": {
               "count": 1,
@@ -2267,7 +2395,7 @@
             }
           },
           "2026-12-18": {
-            "observedAt": "2026-12-30T09:37:41.847Z",
+            "observedAt": "2026-12-31T09:38:43.156Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -2275,7 +2403,7 @@
             }
           },
           "2026-12-19": {
-            "observedAt": "2026-12-30T09:37:41.847Z",
+            "observedAt": "2026-12-31T09:38:43.156Z",
             "state": "available",
             "value": {
               "count": 2,
@@ -2283,7 +2411,7 @@
             }
           },
           "2026-12-20": {
-            "observedAt": "2026-12-30T09:37:41.847Z",
+            "observedAt": "2026-12-31T09:38:43.156Z",
             "state": "available",
             "value": {
               "count": 1,
@@ -2291,7 +2419,7 @@
             }
           },
           "2026-12-21": {
-            "observedAt": "2026-12-30T09:37:41.847Z",
+            "observedAt": "2026-12-31T09:38:43.156Z",
             "state": "available",
             "value": {
               "count": 46,
@@ -2299,7 +2427,7 @@
             }
           },
           "2026-12-22": {
-            "observedAt": "2026-12-30T09:37:41.847Z",
+            "observedAt": "2026-12-31T09:38:43.156Z",
             "state": "available",
             "value": {
               "count": 44,
@@ -2307,7 +2435,7 @@
             }
           },
           "2026-12-23": {
-            "observedAt": "2026-12-30T09:37:41.847Z",
+            "observedAt": "2026-12-31T09:38:43.156Z",
             "state": "available",
             "value": {
               "count": 10,
@@ -2315,7 +2443,7 @@
             }
           },
           "2026-12-24": {
-            "observedAt": "2026-12-30T09:37:41.847Z",
+            "observedAt": "2026-12-31T09:38:43.156Z",
             "state": "available",
             "value": {
               "count": 3,
@@ -2323,7 +2451,7 @@
             }
           },
           "2026-12-25": {
-            "observedAt": "2026-12-30T09:37:41.847Z",
+            "observedAt": "2026-12-31T09:38:43.156Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -2331,7 +2459,7 @@
             }
           },
           "2026-12-26": {
-            "observedAt": "2026-12-30T09:37:41.847Z",
+            "observedAt": "2026-12-31T09:38:43.156Z",
             "state": "available",
             "value": {
               "count": 3,
@@ -2339,7 +2467,7 @@
             }
           },
           "2026-12-27": {
-            "observedAt": "2026-12-30T09:37:41.847Z",
+            "observedAt": "2026-12-31T09:38:43.156Z",
             "state": "available",
             "value": {
               "count": 2,
@@ -2347,7 +2475,7 @@
             }
           },
           "2026-12-28": {
-            "observedAt": "2026-12-30T09:37:41.847Z",
+            "observedAt": "2026-12-31T09:38:43.156Z",
             "state": "available",
             "value": {
               "count": 3,
@@ -2355,11 +2483,19 @@
             }
           },
           "2026-12-29": {
-            "observedAt": "2026-12-30T09:37:41.847Z",
+            "observedAt": "2026-12-31T09:38:43.156Z",
             "state": "available",
             "value": {
               "count": 2,
               "uniques": 1
+            }
+          },
+          "2026-12-30": {
+            "observedAt": "2026-12-31T09:38:43.156Z",
+            "state": "available",
+            "value": {
+              "count": 0,
+              "uniques": 0
             }
           }
         },
@@ -2477,7 +2613,7 @@
             }
           },
           "2026-12-17": {
-            "observedAt": "2026-12-30T09:37:41.445Z",
+            "observedAt": "2026-12-31T09:38:42.712Z",
             "state": "available",
             "value": {
               "count": 2,
@@ -2485,7 +2621,7 @@
             }
           },
           "2026-12-18": {
-            "observedAt": "2026-12-30T09:37:41.445Z",
+            "observedAt": "2026-12-31T09:38:42.712Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -2493,7 +2629,7 @@
             }
           },
           "2026-12-19": {
-            "observedAt": "2026-12-30T09:37:41.445Z",
+            "observedAt": "2026-12-31T09:38:42.712Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -2501,7 +2637,7 @@
             }
           },
           "2026-12-20": {
-            "observedAt": "2026-12-30T09:37:41.445Z",
+            "observedAt": "2026-12-31T09:38:42.712Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -2509,7 +2645,7 @@
             }
           },
           "2026-12-21": {
-            "observedAt": "2026-12-30T09:37:41.445Z",
+            "observedAt": "2026-12-31T09:38:42.712Z",
             "state": "available",
             "value": {
               "count": 2,
@@ -2517,7 +2653,7 @@
             }
           },
           "2026-12-22": {
-            "observedAt": "2026-12-30T09:37:41.445Z",
+            "observedAt": "2026-12-31T09:38:42.712Z",
             "state": "available",
             "value": {
               "count": 41,
@@ -2525,7 +2661,7 @@
             }
           },
           "2026-12-23": {
-            "observedAt": "2026-12-30T09:37:41.445Z",
+            "observedAt": "2026-12-31T09:38:42.712Z",
             "state": "available",
             "value": {
               "count": 2,
@@ -2533,7 +2669,7 @@
             }
           },
           "2026-12-24": {
-            "observedAt": "2026-12-30T09:37:41.445Z",
+            "observedAt": "2026-12-31T09:38:42.712Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -2541,7 +2677,7 @@
             }
           },
           "2026-12-25": {
-            "observedAt": "2026-12-30T09:37:41.445Z",
+            "observedAt": "2026-12-31T09:38:42.712Z",
             "state": "available",
             "value": {
               "count": 1,
@@ -2549,7 +2685,7 @@
             }
           },
           "2026-12-26": {
-            "observedAt": "2026-12-30T09:37:41.445Z",
+            "observedAt": "2026-12-31T09:38:42.712Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -2557,7 +2693,7 @@
             }
           },
           "2026-12-27": {
-            "observedAt": "2026-12-30T09:37:41.445Z",
+            "observedAt": "2026-12-31T09:38:42.712Z",
             "state": "available",
             "value": {
               "count": 1,
@@ -2565,7 +2701,7 @@
             }
           },
           "2026-12-28": {
-            "observedAt": "2026-12-30T09:37:41.445Z",
+            "observedAt": "2026-12-31T09:38:42.712Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -2573,11 +2709,19 @@
             }
           },
           "2026-12-29": {
-            "observedAt": "2026-12-30T09:37:41.445Z",
+            "observedAt": "2026-12-31T09:38:42.712Z",
             "state": "available",
             "value": {
               "count": 0,
               "uniques": 0
+            }
+          },
+          "2026-12-30": {
+            "observedAt": "2026-12-31T09:38:42.712Z",
+            "state": "available",
+            "value": {
+              "count": 1,
+              "uniques": 1
             }
           }
         }
@@ -2700,7 +2844,7 @@
             }
           },
           "2026-12-17": {
-            "observedAt": "2026-12-30T09:37:43.029Z",
+            "observedAt": "2026-12-31T09:38:44.596Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -2708,7 +2852,7 @@
             }
           },
           "2026-12-18": {
-            "observedAt": "2026-12-30T09:37:43.029Z",
+            "observedAt": "2026-12-31T09:38:44.596Z",
             "state": "available",
             "value": {
               "count": 2,
@@ -2716,7 +2860,7 @@
             }
           },
           "2026-12-19": {
-            "observedAt": "2026-12-30T09:37:43.029Z",
+            "observedAt": "2026-12-31T09:38:44.596Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -2724,7 +2868,7 @@
             }
           },
           "2026-12-20": {
-            "observedAt": "2026-12-30T09:37:43.029Z",
+            "observedAt": "2026-12-31T09:38:44.596Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -2732,7 +2876,7 @@
             }
           },
           "2026-12-21": {
-            "observedAt": "2026-12-30T09:37:43.029Z",
+            "observedAt": "2026-12-31T09:38:44.596Z",
             "state": "available",
             "value": {
               "count": 4,
@@ -2740,7 +2884,7 @@
             }
           },
           "2026-12-22": {
-            "observedAt": "2026-12-30T09:37:43.029Z",
+            "observedAt": "2026-12-31T09:38:44.596Z",
             "state": "available",
             "value": {
               "count": 3,
@@ -2748,7 +2892,7 @@
             }
           },
           "2026-12-23": {
-            "observedAt": "2026-12-30T09:37:43.029Z",
+            "observedAt": "2026-12-31T09:38:44.596Z",
             "state": "available",
             "value": {
               "count": 1,
@@ -2756,7 +2900,7 @@
             }
           },
           "2026-12-24": {
-            "observedAt": "2026-12-30T09:37:43.029Z",
+            "observedAt": "2026-12-31T09:38:44.596Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -2764,7 +2908,7 @@
             }
           },
           "2026-12-25": {
-            "observedAt": "2026-12-30T09:37:43.029Z",
+            "observedAt": "2026-12-31T09:38:44.596Z",
             "state": "available",
             "value": {
               "count": 2,
@@ -2772,7 +2916,7 @@
             }
           },
           "2026-12-26": {
-            "observedAt": "2026-12-30T09:37:43.029Z",
+            "observedAt": "2026-12-31T09:38:44.596Z",
             "state": "available",
             "value": {
               "count": 1,
@@ -2780,7 +2924,7 @@
             }
           },
           "2026-12-27": {
-            "observedAt": "2026-12-30T09:37:43.029Z",
+            "observedAt": "2026-12-31T09:38:44.596Z",
             "state": "available",
             "value": {
               "count": 1,
@@ -2788,7 +2932,7 @@
             }
           },
           "2026-12-28": {
-            "observedAt": "2026-12-30T09:37:43.029Z",
+            "observedAt": "2026-12-31T09:38:44.596Z",
             "state": "available",
             "value": {
               "count": 1,
@@ -2796,11 +2940,19 @@
             }
           },
           "2026-12-29": {
-            "observedAt": "2026-12-30T09:37:43.029Z",
+            "observedAt": "2026-12-31T09:38:44.596Z",
             "state": "available",
             "value": {
               "count": 1,
               "uniques": 1
+            }
+          },
+          "2026-12-30": {
+            "observedAt": "2026-12-31T09:38:44.596Z",
+            "state": "available",
+            "value": {
+              "count": 6,
+              "uniques": 4
             }
           }
         },
@@ -2918,7 +3070,7 @@
             }
           },
           "2026-12-17": {
-            "observedAt": "2026-12-30T09:37:42.573Z",
+            "observedAt": "2026-12-31T09:38:44.120Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -2926,7 +3078,7 @@
             }
           },
           "2026-12-18": {
-            "observedAt": "2026-12-30T09:37:42.573Z",
+            "observedAt": "2026-12-31T09:38:44.120Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -2934,7 +3086,7 @@
             }
           },
           "2026-12-19": {
-            "observedAt": "2026-12-30T09:37:42.573Z",
+            "observedAt": "2026-12-31T09:38:44.120Z",
             "state": "available",
             "value": {
               "count": 2,
@@ -2942,7 +3094,7 @@
             }
           },
           "2026-12-20": {
-            "observedAt": "2026-12-30T09:37:42.573Z",
+            "observedAt": "2026-12-31T09:38:44.120Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -2950,7 +3102,7 @@
             }
           },
           "2026-12-21": {
-            "observedAt": "2026-12-30T09:37:42.573Z",
+            "observedAt": "2026-12-31T09:38:44.120Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -2958,7 +3110,7 @@
             }
           },
           "2026-12-22": {
-            "observedAt": "2026-12-30T09:37:42.573Z",
+            "observedAt": "2026-12-31T09:38:44.120Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -2966,7 +3118,7 @@
             }
           },
           "2026-12-23": {
-            "observedAt": "2026-12-30T09:37:42.573Z",
+            "observedAt": "2026-12-31T09:38:44.120Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -2974,7 +3126,7 @@
             }
           },
           "2026-12-24": {
-            "observedAt": "2026-12-30T09:37:42.573Z",
+            "observedAt": "2026-12-31T09:38:44.120Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -2982,7 +3134,7 @@
             }
           },
           "2026-12-25": {
-            "observedAt": "2026-12-30T09:37:42.573Z",
+            "observedAt": "2026-12-31T09:38:44.120Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -2990,7 +3142,7 @@
             }
           },
           "2026-12-26": {
-            "observedAt": "2026-12-30T09:37:42.573Z",
+            "observedAt": "2026-12-31T09:38:44.120Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -2998,7 +3150,7 @@
             }
           },
           "2026-12-27": {
-            "observedAt": "2026-12-30T09:37:42.573Z",
+            "observedAt": "2026-12-31T09:38:44.120Z",
             "state": "available",
             "value": {
               "count": 1,
@@ -3006,7 +3158,7 @@
             }
           },
           "2026-12-28": {
-            "observedAt": "2026-12-30T09:37:42.573Z",
+            "observedAt": "2026-12-31T09:38:44.120Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -3014,11 +3166,19 @@
             }
           },
           "2026-12-29": {
-            "observedAt": "2026-12-30T09:37:42.573Z",
+            "observedAt": "2026-12-31T09:38:44.120Z",
             "state": "available",
             "value": {
               "count": 0,
               "uniques": 0
+            }
+          },
+          "2026-12-30": {
+            "observedAt": "2026-12-31T09:38:44.120Z",
+            "state": "available",
+            "value": {
+              "count": 1,
+              "uniques": 1
             }
           }
         }
@@ -3125,7 +3285,7 @@
             }
           },
           "2026-12-17": {
-            "observedAt": "2026-12-30T09:37:44.230Z",
+            "observedAt": "2026-12-31T09:38:45.793Z",
             "state": "available",
             "value": {
               "count": 130,
@@ -3133,7 +3293,7 @@
             }
           },
           "2026-12-18": {
-            "observedAt": "2026-12-30T09:37:44.230Z",
+            "observedAt": "2026-12-31T09:38:45.793Z",
             "state": "available",
             "value": {
               "count": 85,
@@ -3141,7 +3301,7 @@
             }
           },
           "2026-12-19": {
-            "observedAt": "2026-12-30T09:37:44.230Z",
+            "observedAt": "2026-12-31T09:38:45.793Z",
             "state": "available",
             "value": {
               "count": 128,
@@ -3149,7 +3309,7 @@
             }
           },
           "2026-12-20": {
-            "observedAt": "2026-12-30T09:37:44.230Z",
+            "observedAt": "2026-12-31T09:38:45.793Z",
             "state": "available",
             "value": {
               "count": 177,
@@ -3157,7 +3317,7 @@
             }
           },
           "2026-12-21": {
-            "observedAt": "2026-12-30T09:37:44.230Z",
+            "observedAt": "2026-12-31T09:38:45.793Z",
             "state": "available",
             "value": {
               "count": 107,
@@ -3165,7 +3325,7 @@
             }
           },
           "2026-12-22": {
-            "observedAt": "2026-12-30T09:37:44.230Z",
+            "observedAt": "2026-12-31T09:38:45.793Z",
             "state": "available",
             "value": {
               "count": 38,
@@ -3173,7 +3333,7 @@
             }
           },
           "2026-12-23": {
-            "observedAt": "2026-12-30T09:37:44.230Z",
+            "observedAt": "2026-12-31T09:38:45.793Z",
             "state": "available",
             "value": {
               "count": 32,
@@ -3181,7 +3341,7 @@
             }
           },
           "2026-12-24": {
-            "observedAt": "2026-12-30T09:37:44.230Z",
+            "observedAt": "2026-12-31T09:38:45.793Z",
             "state": "available",
             "value": {
               "count": 123,
@@ -3189,7 +3349,7 @@
             }
           },
           "2026-12-25": {
-            "observedAt": "2026-12-30T09:37:44.230Z",
+            "observedAt": "2026-12-31T09:38:45.793Z",
             "state": "available",
             "value": {
               "count": 17,
@@ -3197,7 +3357,7 @@
             }
           },
           "2026-12-26": {
-            "observedAt": "2026-12-30T09:37:44.230Z",
+            "observedAt": "2026-12-31T09:38:45.793Z",
             "state": "available",
             "value": {
               "count": 250,
@@ -3205,7 +3365,7 @@
             }
           },
           "2026-12-27": {
-            "observedAt": "2026-12-30T09:37:44.230Z",
+            "observedAt": "2026-12-31T09:38:45.793Z",
             "state": "available",
             "value": {
               "count": 274,
@@ -3213,7 +3373,7 @@
             }
           },
           "2026-12-28": {
-            "observedAt": "2026-12-30T09:37:44.230Z",
+            "observedAt": "2026-12-31T09:38:45.793Z",
             "state": "available",
             "value": {
               "count": 66,
@@ -3221,11 +3381,19 @@
             }
           },
           "2026-12-29": {
-            "observedAt": "2026-12-30T09:37:44.230Z",
+            "observedAt": "2026-12-31T09:38:45.793Z",
             "state": "available",
             "value": {
               "count": 60,
               "uniques": 20
+            }
+          },
+          "2026-12-30": {
+            "observedAt": "2026-12-31T09:38:45.793Z",
+            "state": "available",
+            "value": {
+              "count": 120,
+              "uniques": 14
             }
           }
         },
@@ -3327,7 +3495,7 @@
             }
           },
           "2026-12-17": {
-            "observedAt": "2026-12-30T09:37:43.749Z",
+            "observedAt": "2026-12-31T09:38:45.344Z",
             "state": "available",
             "value": {
               "count": 104,
@@ -3335,7 +3503,7 @@
             }
           },
           "2026-12-18": {
-            "observedAt": "2026-12-30T09:37:43.749Z",
+            "observedAt": "2026-12-31T09:38:45.344Z",
             "state": "available",
             "value": {
               "count": 103,
@@ -3343,7 +3511,7 @@
             }
           },
           "2026-12-19": {
-            "observedAt": "2026-12-30T09:37:43.749Z",
+            "observedAt": "2026-12-31T09:38:45.344Z",
             "state": "available",
             "value": {
               "count": 92,
@@ -3351,7 +3519,7 @@
             }
           },
           "2026-12-20": {
-            "observedAt": "2026-12-30T09:37:43.749Z",
+            "observedAt": "2026-12-31T09:38:45.344Z",
             "state": "available",
             "value": {
               "count": 103,
@@ -3359,7 +3527,7 @@
             }
           },
           "2026-12-21": {
-            "observedAt": "2026-12-30T09:37:43.749Z",
+            "observedAt": "2026-12-31T09:38:45.344Z",
             "state": "available",
             "value": {
               "count": 23,
@@ -3367,7 +3535,7 @@
             }
           },
           "2026-12-22": {
-            "observedAt": "2026-12-30T09:37:43.749Z",
+            "observedAt": "2026-12-31T09:38:45.344Z",
             "state": "available",
             "value": {
               "count": 26,
@@ -3375,7 +3543,7 @@
             }
           },
           "2026-12-23": {
-            "observedAt": "2026-12-30T09:37:43.749Z",
+            "observedAt": "2026-12-31T09:38:45.344Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -3383,7 +3551,7 @@
             }
           },
           "2026-12-24": {
-            "observedAt": "2026-12-30T09:37:43.749Z",
+            "observedAt": "2026-12-31T09:38:45.344Z",
             "state": "available",
             "value": {
               "count": 41,
@@ -3391,7 +3559,7 @@
             }
           },
           "2026-12-25": {
-            "observedAt": "2026-12-30T09:37:43.749Z",
+            "observedAt": "2026-12-31T09:38:45.344Z",
             "state": "available",
             "value": {
               "count": 1,
@@ -3399,7 +3567,7 @@
             }
           },
           "2026-12-26": {
-            "observedAt": "2026-12-30T09:37:43.749Z",
+            "observedAt": "2026-12-31T09:38:45.344Z",
             "state": "available",
             "value": {
               "count": 129,
@@ -3407,7 +3575,7 @@
             }
           },
           "2026-12-27": {
-            "observedAt": "2026-12-30T09:37:43.749Z",
+            "observedAt": "2026-12-31T09:38:45.344Z",
             "state": "available",
             "value": {
               "count": 72,
@@ -3415,7 +3583,7 @@
             }
           },
           "2026-12-28": {
-            "observedAt": "2026-12-30T09:37:43.749Z",
+            "observedAt": "2026-12-31T09:38:45.344Z",
             "state": "available",
             "value": {
               "count": 0,
@@ -3423,11 +3591,19 @@
             }
           },
           "2026-12-29": {
-            "observedAt": "2026-12-30T09:37:43.749Z",
+            "observedAt": "2026-12-31T09:38:45.344Z",
             "state": "available",
             "value": {
               "count": 0,
               "uniques": 0
+            }
+          },
+          "2026-12-30": {
+            "observedAt": "2026-12-31T09:38:45.344Z",
+            "state": "available",
+            "value": {
+              "count": 39,
+              "uniques": 1
             }
           }
         }
